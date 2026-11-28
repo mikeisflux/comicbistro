@@ -18,6 +18,7 @@
  * Users & access (admins). Nobody can lock themselves out or remove the
  * last admin.
  */
+import { sendActivationEmail, sendVerificationEmail } from '../../lib/email-verification.js';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
@@ -282,6 +283,23 @@ router.post('/:id/password-reset', async (req, res) => {
   }
   await logEvent(req, id, 'password_reset_sent', { emailed: sent, copied: send === false });
   res.json({ link, sent, expiresAt: expiresAt ?? new Date(Date.now() + 3600_000), user: await detail(id) });
+});
+
+/**
+ * Send the account its activation email again: the sign-in-and-choose-a-password
+ * link for one that never set a password, the confirm-your-address link for one
+ * that has a password but never confirmed.
+ */
+router.post('/:id/activation', async (req, res) => {
+  const id = String(req.params.id);
+  const target = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, firstName: true, active: true, passwordSetAt: true, emailVerifiedAt: true } });
+  if (!target) throw new HttpError(404, 'Account not found');
+  if (!target.active) throw new HttpError(409, 'This account is disabled. Enable it first.');
+  if (target.passwordSetAt !== null && target.emailVerifiedAt !== null) throw new HttpError(409, 'This account is already active: it has a password and a confirmed email address.');
+  const kind = target.passwordSetAt === null ? 'activate' : 'confirm';
+  const mail = kind === 'activate' ? await sendActivationEmail(target) : await sendVerificationEmail(target);
+  await logEvent(req, id, 'activation_sent', { kind, sent: mail.sent });
+  res.json({ sent: mail.sent, kind, link: mail.link, error: mail.error ?? null, user: await detail(id) });
 });
 
 router.post('/:id/sign-in-link', async (req, res) => {

@@ -28,7 +28,7 @@ interface UserDetail extends UserRow {
 const ACTION_LABEL: Record<string, string> = {
   created: 'Account created', invite_sent: 'Invitation emailed', login: 'Signed in', updated: 'Details changed', role_changed: 'Role changed',
   permissions_changed: 'Admin areas changed', enabled: 'Account enabled', disabled: 'Account disabled', password_set: 'Password set by staff',
-  password_reset_sent: 'Password reset link issued', password_reset_used: 'Password reset by the user', sign_in_link: 'Sign-in link issued', signed_out_everywhere: 'Signed out everywhere',
+  activation_sent: 'Activation link emailed', email_verified: 'Email address confirmed', password_reset_sent: 'Password reset link issued', password_reset_used: 'Password reset by the user', sign_in_link: 'Sign-in link issued', signed_out_everywhere: 'Signed out everywhere',
 };
 function describeEvent(e: UserEvent): string {
   const d = e.details ?? {};
@@ -53,6 +53,7 @@ export function AdminUserEdit() {
   const canManage = can(me, 'users');
   const [user, setUser] = useState<UserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sendingActivation, setSendingActivation] = useState(false);
   const [tab, setTab] = useState<'profile' | 'access' | 'password' | 'orders' | 'activity'>('profile');
 
   const load = async () => {
@@ -93,6 +94,16 @@ export function AdminUserEdit() {
     } catch (e) { toast.error(errorMessage(e, 'Could not delete')); }
   };
 
+  const activated = user.hasPassword && Boolean(user.emailVerifiedAt);
+  const resendActivation = async () => {
+    setSendingActivation(true);
+    try {
+      const r = await api.post<{ sent: boolean; link: string; error: string | null; user: UserDetail }>(`/admin/users/${user.id}/activation`);
+      setUser(r.user);
+      if (r.sent) toast.success(`Activation link emailed to ${user.email}.`);
+      else { void navigator.clipboard?.writeText(r.link); toast.error(`The email could not be sent (${r.error ?? 'unknown reason'}). The link was copied so you can send it yourself.`); }
+    } catch (e) { toast.error(errorMessage(e, 'Could not send')); } finally { setSendingActivation(false); }
+  };
   return (
     <div>
       <div style={{ marginBottom: '1rem' }}><Link to="/admin/users" className="admin-back">← Users &amp; access</Link></div>
@@ -102,8 +113,15 @@ export function AdminUserEdit() {
           <div className="muted" style={{ fontSize: '.9rem' }}>
             {user.email} · <RoleBadge role={user.role} active={user.active} />
             {isMe && <span className="badge" style={{ marginLeft: '.35rem' }}>you</span>}
-            {user.partner && <> · <Link to={`/admin/partners/${user.partner.id}`}>Partner: {user.partner.name}</Link></>}
+            {user.partner && <> · <Link to={`/admin/pod/publishers/${user.partner.id}`}>Publisher: {user.partner.name}</Link></>}
+            {' · '}{activated ? <span style={{ color: '#15803d' }}>✓ activated</span> : <span style={{ color: '#b45309' }}>{user.hasPassword ? 'email not confirmed' : 'not activated yet'}</span>}
           </div>
+          {!activated && user.active && (
+            <div style={{ marginTop: '.6rem' }}>
+              <button className="btn" disabled={sendingActivation} onClick={() => void resendActivation()} data-testid="resend-activation">{sendingActivation ? 'Sending…' : 'Resend activation link'}</button>
+              <span className="muted" style={{ fontSize: '.82rem', marginLeft: '.6rem' }}>{user.hasPassword ? 'Emails the link to confirm their address.' : 'Emails a link that signs them in to choose a password (good for 7 days).'}</span>
+            </div>
+          )}
         </div>
         <div className="muted" style={{ fontSize: '.85rem', textAlign: 'right' }}>
           Last sign-in {ago(user.lastLoginAt)}{user.lastLoginIp ? ` · ${user.lastLoginIp}` : ''}<br />
