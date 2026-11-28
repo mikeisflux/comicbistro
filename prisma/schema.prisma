@@ -1,0 +1,1221 @@
+// Comic Bistro schema: Distribution plus the shared account, email and settings machinery.
+generator client {
+  provider             = "prisma-client"
+  output               = "../server/src/generated/prisma"
+  runtime              = "nodejs"
+  moduleFormat         = "esm"
+  importFileExtension  = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  IN_PRODUCTION
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum PartnerStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum PartnerApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String?
+  lastName     String?
+  phone        String?
+  role         Role      @default(CUSTOMER)
+  // Null for accounts created automatically at checkout (the customer has
+  // never chosen a password and signs in through emailed links until they
+  // do). Existing accounts get their creation time on push.
+  passwordSetAt DateTime? @default(now())
+  // A disabled account cannot sign in, and its open sessions stop working.
+  active       Boolean   @default(true)
+  // Which admin areas a STAFF account may use (see server/src/lib/permissions.ts).
+  // Admins have every area; customers none.
+  permissions  String[]  @default([])
+  // Bumped to sign the account out everywhere: a session whose version is
+  // older than this is refused.
+  sessionVersion Int     @default(0)
+  lastLoginAt  DateTime?
+  lastLoginIp  String?
+  // Staff-only notes about the account (never shown to the customer).
+  notes        String?
+  // The staff member who created this account from the admin, if any.
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // A publisher's member: signs into the publisher portal. Independent of the Role enum.
+  partner   Partner? @relation("PartnerMembers", fields: [partnerId], references: [id])
+  partnerId String?
+  // A comic shop's member: signs into the retailer portal.
+  retailer   Retailer? @relation("RetailerMembers", fields: [retailerId], references: [id])
+  retailerId String?
+
+  orders                 Order[]
+  mediaUploads           MediaFile[]
+  passwordResets         PasswordReset[]
+  partnersCreated        Partner[]            @relation("PartnerCreator")
+  applicationsReviewed   PartnerApplication[] @relation("ApplicationReviewer")
+  events                 UserEvent[]
+  listingsCreated        Listing[]            @relation("ListingCreator")
+
+  @@index([retailerId])
+  @@index([role, active])
+}
+
+// What happened to an account and who did it: created, signed in, role or
+// permissions changed, password set, reset link sent, disabled, deleted…
+model UserEvent {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  // The staff member who acted (null for the user's own actions, e.g. signing in).
+  actorEmail String?
+  action     String
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Single-use password reset tokens. tokenHash is sha256(rawToken) so
+// even DB access doesn't leak a working reset link.
+model PasswordReset {
+  id         String    @id @default(cuid())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Configurable option on a product. Options are grouped into "sections"
+// (Your Cover, Your Pages, Finalize Setup) and can be made conditionally
+// visible by another option's selected value.
+// A specific variant SKU (e.g. page count 48, soft cover).
+model Order {
+  id              String        @id @default(cuid())
+  number          String        @unique
+  user            User?         @relation(fields: [userId], references: [id])
+  userId          String?
+  email           String
+  status          OrderStatus   @default(PENDING)
+  paymentStatus   PaymentStatus @default(PENDING)
+
+  subtotalCents   Int
+  shippingCents   Int           @default(0)
+  taxCents        Int           @default(0)
+  discountCents   Int           @default(0)
+  // The discount code behind discountCents; counted as a redemption once the order is paid.
+  couponCode      String?
+  totalCents      Int
+
+  shippingAddress Json
+  billingAddress  Json
+  // Latest shipment's carrier+service, for the customer-facing summary and
+  // shipping-notification email. See the Shipment table for the full list —
+  // an order can have multiple shipments when split across boxes.
+  shippingMethod  String?
+  // What checkout quoted for the method the customer paid for: each box with
+  // its carrier rate, the box costs and any adjustment — so staff can match
+  // the labels they buy against what was charged.
+  shippingQuote   Json?
+  trackingNumber  String?
+  notes           String?
+
+
+  items           OrderItem[]
+  payments        Payment[]
+  events          OrderStatusEvent[]
+  shipments       Shipment[]
+
+  source          String?       // "web" | "api"
+
+  // A shop's wholesale order in a catalog cycle, or the
+  // internal print run a production order raised. `source` is "retailer" or
+  // "production" for these.
+  retailer        Retailer?     @relation(fields: [retailerId], references: [id])
+  retailerId      String?
+  cycle           CatalogCycle? @relation(fields: [cycleId], references: [id])
+  cycleId         String?
+  productionOrder ProductionOrder?
+  wholesale       Json?
+  retailerReturns RetailerReturn[]
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([retailerId])
+  @@index([cycleId])
+}
+
+// A publisher: the Partner model keeps its name from the shared origin of
+// this code, but every row here is a publisher listing books with us.
+model Partner {
+  id           String        @id @default(cuid())
+  slug         String        @unique
+  name         String
+  // Always "publisher" here; kept so rows and queries stay the same shape.
+  platform     String?
+  contactEmail String?
+  contactName  String?
+  website      String?
+  status       PartnerStatus @default(ACTIVE)
+  notes        String?
+  // CSS color tag used to color-code the partner in lists/badges. e.g. "#1e74fc".
+  color        String?
+
+  // Our commission on wholesale sales, in basis points; null = the default in Settings.
+  commissionBps Int?
+  // Publisher profile: shown on the catalog and in the portal.
+  phone         String?
+  address       Json?
+  bio           String?
+  printerInfo   String?
+  payoutMethod  String?
+  payoutDetails String?
+  logo          MediaFile? @relation("PartnerLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  logoId        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy   User?   @relation("PartnerCreator", fields: [createdById], references: [id])
+  createdById String?
+
+  members           User[]                   @relation("PartnerMembers")
+  applications      PartnerApplication[]
+  uploads           MediaFile[]
+  listings          Listing[]
+  purchaseOrders    PurchaseOrder[]
+  ledgerEntries     PartnerLedgerEntry[]
+  payoutStatements  PayoutStatement[]
+  assets            PublisherAsset[]
+  barcodes          Barcode[]
+
+  @@index([status])
+  @@index([platform])
+}
+
+// A publisher application from the public site; approval creates the Partner and invites the contact.
+model PartnerApplication {
+  id                     String                   @id @default(cuid())
+  name                   String                   // partner / project / campaign name
+  contactName            String
+  contactEmail           String
+  platform               String?
+  website                String?
+  scopes                 String[]                 @default([])
+  estimatedMonthlyOrders Int?
+  message                String?
+  status                 PartnerApplicationStatus @default(PENDING)
+  reviewer               User?                    @relation("ApplicationReviewer", fields: [reviewerId], references: [id])
+  reviewerId             String?
+  reviewNotes            String?
+  partner                Partner?                 @relation(fields: [partnerId], references: [id])
+  partnerId              String?
+  ipAddress              String?
+  userAgent              String?
+  createdAt              DateTime                 @default(now())
+  reviewedAt             DateTime?
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([contactEmail])
+}
+
+// Append-only log of order status / payment / tracking changes. Lets the
+// admin and the customer both see when each transition happened and
+// optionally who made the change (null actor = automated).
+model OrderStatusEvent {
+  id         String   @id @default(cuid())
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  fromStatus String?
+  toStatus   String?
+  kind       String   // "status" | "payment" | "tracking" | "note" | "email" | "fulfillment"
+  message    String?
+  actorId    String?
+  actorName  String?
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
+}
+
+// Available shipping containers the fulfillment team can use. Drives the
+// ShipStation rate-quote API (which needs dimensions + weight to price)
+// and the per-order packing slip.
+model OrderItem {
+  id         String          @id @default(cuid())
+  order      Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  name       String
+  options    Json?
+  quantity   Int
+  unitPriceCents Int
+  totalCents Int
+
+  shipmentItems ShipmentItem[]
+  // The catalog listing this line sells, and the wholesale
+  // snapshot (msrp, tier, discount) it was priced from.
+  listing       Listing?        @relation(fields: [listingId], references: [id])
+  listingId     String?
+  wholesale     Json?
+
+  @@index([orderId])
+  @@index([listingId])
+}
+
+// Print files attached to an order line item — covers, interior PDFs, dust
+// jackets, etc. A line item can have any number; `purpose` is free-form so
+// new product types don't require a schema migration. The MediaFile carries
+// the actual storage details + tagging.
+// A PDF proof uploaded by staff for the customer to approve before production.
+// Proofs are per order ITEM (and per kind — books need a cover proof and an
+// interior proof; prints a single artwork proof), each independently versioned
+// after change requests. The order cannot move into production/shipping until
+// every required proof slot's latest version is approved. Legacy rows have
+// orderItemId/kind null (one order-level proof).
+// A customer review, solicited automatically once an order is delivered.
+// Created in `invited` state with an unguessable token so the customer can
+// leave feedback from an email link with no account. Nothing appears on the
+// storefront until staff approve it.
+// A staff request for the customer to (re-)upload corrected artwork. Emails the
+// customer a tokenized return link; uploaded files attach back to the order.
+// A physical box going out for an order. Orders may require multiple
+// shipments when contents don't fit in one parcel; each shipment tracks its
+// A box that left for a shop, from us or from the publisher: carrier,
+// tracking and which lines were in it.
+model Shipment {
+  id               String   @id @default(cuid())
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId          String
+
+  trackingCode     String?
+  carrier          String?
+  service          String?
+
+  weightOz   Float?
+  lengthIn   Float?
+  widthIn    Float?
+  heightIn   Float?
+
+  // CREATED → PURCHASED → IN_TRANSIT → DELIVERED. Terminal: REFUNDED / VOIDED.
+  status     String   @default("CREATED")
+
+  items      ShipmentItem[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([orderId])
+}
+
+// Which OrderItems (and how many of each) went into a given Shipment.
+// quantity is bounded by the OrderItem.quantity; the sum of ShipmentItem
+// quantities across shipments for one OrderItem should equal OrderItem.quantity
+// once the order is fully packed.
+model ShipmentItem {
+  id          String    @id @default(cuid())
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  shipmentId  String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+  orderItemId String
+  quantity    Int
+
+  @@index([shipmentId])
+  @@index([orderItemId])
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId         String
+  provider        String        @default("paypal")
+  providerRef     String?
+  amountCents     Int
+  status          PaymentStatus @default(PENDING)
+  rawPayload      Json?
+  createdAt       DateTime      @default(now())
+
+  @@index([orderId])
+  @@index([providerRef])
+}
+
+// A staff-made change to a paid order's items (cover, paper, page count …),
+// repriced through the pricing engine. When the new price is higher the
+// change waits in `pending` until the customer pays the difference through
+// the tokenized /pay/<token> link; then it is `applied` to the order. A
+// change that costs the same or less is applied immediately and the credit
+// is left for staff to refund.
+model Coupon {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  description    String?
+  // Either percent off (bps) or fixed amount off (cents).
+  percentOffBps  Int?
+  amountOffCents Int?
+  // The discount also comes off the shipping charge (so a 100% code makes
+  // the whole order free). Off = goods only, the customer still pays shipping.
+  appliesToShipping Boolean @default(true)
+  minSubtotalCents Int    @default(0)
+  usageLimit     Int?
+  usageCount     Int      @default(0)
+  expiresAt      DateTime?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+}
+
+model Setting {
+  key        String   @id
+  value      Json
+  // If true, `value` is AES-GCM encrypted ciphertext stored as hex "iv:ct:tag".
+  encrypted  Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+}
+
+// ============================================================
+// Media Library (ported patterns from indiecrowdfund_2.0 /admin/media)
+// ============================================================
+
+model MediaFile {
+  id           String   @id @default(cuid())
+  filename     String   @unique // storage key on disk (randomized)
+  originalName String
+  mimeType     String
+  size         Int
+  url          String   // public URL (starts with /uploads/)
+  thumbnailUrl String?
+  width        Int?
+  height       Int?
+  duration     Int?     // seconds, for video/audio
+  folder       String   @default("/") // flat virtual hierarchy — use "/subfolder" strings
+  tags         String[]
+  altText      String?
+  uploaderId   String?
+  uploader     User?    @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  partnerId    String?
+  partner      Partner? @relation(fields: [partnerId], references: [id])
+  // SHA-256 of the file contents. Lets us detect identical re-uploads and
+  // gives partners something stable to log.
+  contentHash  String?
+  // sha256(filename + JWT_SECRET) — used to gate /uploads/* downloads behind
+  // a token so a leaked filename alone can't be enumerated.
+  accessToken  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  listingFiles   ListingFile[]
+  listingCovers  Listing[]       @relation("ListingCover")
+  retailerCerts  Retailer[]      @relation("RetailerCert")
+  partnerLogos   Partner[]       @relation("PartnerLogo")
+  publisherAssets PublisherAsset[]
+
+  @@index([folder])
+  @@index([mimeType])
+  @@index([createdAt])
+  @@index([contentHash])
+}
+
+// ============================================================
+// Bot blocker (ported from indiecrowdfund_2.0)
+// ============================================================
+
+// ============================================================
+// SEO (Claude-powered)
+// ============================================================
+
+// ============================================================
+// Email (SendGrid + CRUD)
+// ============================================================
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum EmailSendStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  BOUNCED
+  FAILED
+  UNSUBSCRIBED
+}
+
+model EmailTemplate {
+  id           String   @id @default(cuid())
+  name         String
+  subject      String
+  html         String
+  text         String?
+  // Free-form placeholder docs, e.g. {{first_name}}
+  variables    Json?
+  archived     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  campaigns    EmailCampaign[]
+}
+
+model EmailSubscriber {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  firstName   String?
+  lastName    String?
+  optedIn     Boolean  @default(true)
+  unsubscribedAt DateTime?
+  tags        String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lists       EmailListMember[]
+  sends       EmailSend[]
+}
+
+model EmailList {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members     EmailListMember[]
+  campaigns   EmailCampaign[]
+}
+
+model EmailListMember {
+  list         EmailList       @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listId       String
+  subscriber   EmailSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  subscriberId String
+  addedAt      DateTime        @default(now())
+
+  @@id([listId, subscriberId])
+  @@index([subscriberId])
+}
+
+model EmailCampaign {
+  id              String          @id @default(cuid())
+  name            String
+  subject         String
+  fromName        String?
+  fromEmail       String?
+  replyTo         String?
+  html            String
+  text            String?
+  template        EmailTemplate?  @relation(fields: [templateId], references: [id])
+  templateId      String?
+  list            EmailList?      @relation(fields: [listId], references: [id])
+  listId          String?
+  // Optional: list of subscriber ids beyond the list (e.g. manual picks).
+  extraRecipients String[]
+  scheduledAt     DateTime?
+  sentAt          DateTime?
+  status          CampaignStatus  @default(DRAFT)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  attachments     EmailAttachment[]
+  sends           EmailSend[]
+}
+
+model EmailAttachment {
+  id          String        @id @default(cuid())
+  campaign    EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId  String
+  filename    String
+  contentType String
+  sizeBytes   Int
+  storageKey  String        // path relative to UPLOADS_DIR
+  createdAt   DateTime      @default(now())
+
+  @@index([campaignId])
+}
+
+model EmailSend {
+  id            String          @id @default(cuid())
+  campaign      EmailCampaign?  @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaignId    String?
+  subscriber    EmailSubscriber? @relation(fields: [subscriberId], references: [id], onDelete: SetNull)
+  subscriberId  String?
+  toEmail       String
+  subject       String
+  status        EmailSendStatus @default(QUEUED)
+  providerRef   String?         // SendGrid x-message-id
+  openedAt      DateTime?
+  clickedAt     DateTime?
+  errorMessage  String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([campaignId])
+  @@index([subscriberId])
+  @@index([status])
+  @@index([providerRef])
+}
+
+// One conversation with one outside address: every message they sent us and
+// every reply we sent them, in order. The inbox lists threads, not messages,
+// so a reply never makes the conversation vanish. Threads are matched by the
+// mail headers (In-Reply-To / References against our stored message ids) and,
+// failing that, by the same address and subject.
+model EmailThread {
+  id            String   @id @default(cuid())
+  subject       String
+  contactEmail  String
+  contactName   String?
+  // "open" (needs us) | "closed" (dealt with) — a new message from the
+  // contact reopens a closed thread.
+  status        String   @default("open")
+  // Messages from the contact not yet read by staff.
+  unreadCount   Int      @default(0)
+  lastMessageAt DateTime @default(now())
+  // "in" when the contact spoke last, "out" when we did.
+  lastDirection String   @default("in")
+  lastSnippet   String?
+  // Staff-only notes about the conversation (not emailed).
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  messages      InboundEmail[]
+
+  @@index([status, lastMessageAt])
+  @@index([contactEmail])
+}
+
+// A message in a thread: delivered by Mailgun Routes → /api/webhooks/mailgun/inbound
+// (direction "in"), or a reply staff sent from the inbox (direction "out",
+// messageId = Mailgun's id for it, so the contact's next reply threads back).
+model InboundEmail {
+  id             String   @id @default(cuid())
+  thread         EmailThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  threadId       String?
+  direction      String   @default("in")   // "in" | "out"
+  sentBy         String?                   // staff email, for "out"
+  providerRef    String?                   // Mailgun id of an outbound message
+  messageId      String?  @unique
+  inReplyTo      String?
+  references     String?
+  fromEmail      String
+  fromName       String?
+  toEmail        String
+  subject        String
+  textBody       String?
+  strippedText   String?  // Mailgun's auto-stripped "just the new reply" text
+  htmlBody       String?
+  rawHeaders     Json?
+  attachments    Json?    // [{ filename, url, size, contentType }]
+  kind           String   @default("inbound")  // "inbound" | "bounce" | "complaint" | "reply"
+  bounceType     String?  // "hard" | "soft" | null
+  linkedSendId   String?
+  handled        Boolean  @default(false)
+  readAt         DateTime?
+  receivedAt     DateTime @default(now())
+
+  @@index([receivedAt])
+  @@index([kind])
+  @@index([fromEmail])
+  @@index([inReplyTo])
+  @@index([threadId, receivedAt])
+}
+
+// ===========================================================================
+// Distribution — publisher listings, catalog cycles, retailer wholesale,
+// production runs, purchase orders and partner payouts. Costs and margins
+// never leave /admin; the public and partner views see MSRP, wholesale and
+// commission only. Spec: docs/philbo-portal-integration.md.
+// ===========================================================================
+
+enum ListingStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  SCHEDULED
+  LIVE
+  REJECTED
+  ARCHIVED
+}
+
+enum ListingFulfillment {
+  PRINTED_BY_US   // we print and ship; printing is charged against the payout
+  PARTNER_SHIPS   // the publisher ships from a purchase order we send them
+  CONSIGNMENT     // the publisher stocks us; we ship from that inventory at the consignment rate
+}
+
+enum CatalogCycleStatus {
+  DRAFT        // being set up; publishers may be let in
+  OPEN         // publishers can attach listings
+  PUBLISHED    // public + retailer ordering open until FOC
+  FOC_LOCKED   // final order cutoff passed; production + purchase orders raised
+  CLOSED       // shipped and settled
+}
+
+enum RetailerStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ProductionOrderStatus {
+  PLANNED
+  FILES_NEEDED
+  PREFLIGHT
+  APPROVED
+  IN_PRODUCTION
+  DONE
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  ACKNOWLEDGED
+  FULFILLED
+  CANCELLED
+}
+
+enum PayoutStatementStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+enum LedgerKind {
+  SALE           // wholesale revenue owed to the publisher
+  COMMISSION     // our cut (negative)
+  PRINTING       // what we charged to print (negative)
+  RETURN_CREDIT  // a retailer return credited back (negative)
+  PAYOUT         // a payment we made (negative)
+  ADJUSTMENT     // anything staff typed, either sign
+}
+
+/// One catalog = one set of dates: catalog (solicitation) date, final order
+/// cutoff, in-store date. Publishers pick a cycle; they never type the dates.
+model CatalogCycle {
+  id              String             @id @default(cuid())
+  slug            String             @unique
+  name            String
+  catalogDate     DateTime
+  focDate         DateTime
+  inStoreDate     DateTime
+  status          CatalogCycleStatus @default(DRAFT)
+  publisherOpen   Boolean            @default(true)
+  retailerOpen    Boolean            @default(false)
+  /// Staff reopened ordering after the FOC date passed.
+  focOverrideOpen Boolean            @default(false)
+  publishedAt     DateTime?
+  lockedAt        DateTime?
+  closedAt        DateTime?
+  /// Bumped on every publish; snapshots carry the version they were taken at.
+  version         Int                @default(0)
+  notes           String?
+  /// The designed catalog, for shops to download (uploaded or linked).
+  catalogPdfUrl   String?
+  catalogCoverUrl String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  listings         Listing[]
+  items            CatalogCycleItem[]
+  orders           Order[]
+  productionOrders ProductionOrder[]
+  purchaseOrders   PurchaseOrder[]
+  ledgerEntries    PartnerLedgerEntry[]
+  payoutStatements PayoutStatement[]
+
+  @@index([status])
+  @@index([catalogDate])
+}
+
+/// A sellable book (one row per cover / SKU) a publisher partner lists with
+/// us. Approved listings become storefront Products; the cycle snapshot is
+/// what retailers order from.
+model Listing {
+  id                String             @id @default(cuid())
+  partner           Partner            @relation(fields: [partnerId], references: [id])
+  partnerId         String
+  cycle             CatalogCycle?      @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId           String?
+
+  /// Our catalog id: SERIESCODE-last5(UPC), unique across every publisher.
+  catalogKey        String             @unique
+  title             String
+  seriesName        String?
+  seriesCode        String?
+  issueNumber       String?
+  coverDescription  String?            // "Main Cover", "Cover B — Virgin"
+  variantNumber     String?
+  upc               String?
+  format            String             @default("comic")   // comic | graphic_novel | magazine | other
+  seriesType        String?            // ongoing | limited | one_shot
+  frequency         String?
+  language          String             @default("English")
+  ageRating         String?
+  pageCount         Int?
+  trimWidthIn       Float?
+  trimHeightIn      Float?
+  interiorColor     String?            // color | bw
+  weightOz          Float?
+  msrpCents         Int                @default(0)
+  description       String?
+  synopsis          String?
+  writer            String?
+  artist            String?
+  coverArtist       String?
+  genres            String[]           @default([])
+  bisac             String[]           @default([])
+  /// "1:10" — a retailer incentive cover earned per N copies of the qualifier.
+  incentiveRatio    String?
+  incentiveQualifierKey String?
+  reorderable       Boolean            @default(true)
+  /// Consignment stock we hold for the publisher (copies on the shelf, damaged).
+  inventoryUnits    Int                @default(0)
+  inventoryDamaged  Int                @default(0)
+  inventoryLocation String?
+  inventoryIncoming Int                @default(0)
+  inventoryReorderLevel Int            @default(0)
+  fulfillment       ListingFulfillment @default(PRINTED_BY_US)
+  status            ListingStatus      @default(DRAFT)
+  /// What staff asked the publisher to change (shown on the listing).
+  reviewNote        String?
+  submittedAt       DateTime?
+  approvedAt        DateTime?
+  publishedAt       DateTime?
+  rejectedAt        DateTime?
+  archivedAt        DateTime?
+  coverImage        MediaFile?         @relation("ListingCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  coverImageId      String?
+  createdBy         User?              @relation("ListingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  files            ListingFile[]
+  cycleItems       CatalogCycleItem[]
+  orderItems       OrderItem[]
+  productionOrders ProductionOrder[]
+  ledgerEntries    PartnerLedgerEntry[]
+  barcode          Barcode?
+  returnItems      RetailerReturn[]
+
+  @@index([cycleId])
+  @@index([status])
+}
+
+/// A versioned file on a listing: the cover PDF, interior PDF, the web cover
+/// image, or extras. Only the newest version per kind is in play; older rows
+/// stay for the record.
+model ListingFile {
+  id           String    @id @default(cuid())
+  listing      Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId    String
+  kind         String    // cover | interior | cover_image | extra
+  media        MediaFile @relation(fields: [mediaFileId], references: [id])
+  mediaFileId  String
+  version      Int       @default(1)
+  reviewStatus String    @default("uploaded")   // uploaded | approved | rejected
+  /// The automatic checks run on upload (page count, trim, bleed, spreads).
+  preflight    Json?
+  note         String?
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+
+  @@index([listingId, kind])
+  @@index([mediaFileId])
+}
+
+/// What a published cycle sold: an immutable copy of each live listing at
+/// publish time. Retailer orders and the CSV read this, not the live row.
+model CatalogCycleItem {
+  id        String       @id @default(cuid())
+  cycle     CatalogCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  cycleId   String
+  listing   Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+  version   Int
+  snapshot  Json
+  /// Units already raised for this listing at FOC lock (runs, purchase
+  /// orders, consignment pulls); a re-lock or a cancel posts the difference.
+  raisedUnits Int        @default(0)
+  /// Consignment copies actually taken off the publisher's shelf for this
+  /// listing (a short pull takes fewer than raised); a cancel returns at most this.
+  pulledUnits Int        @default(0)
+  createdAt DateTime     @default(now())
+
+  @@unique([cycleId, listingId, version])
+  @@index([cycleId])
+}
+
+/// A comic shop in the wholesale programme. Its people log in with ordinary
+/// User accounts that carry `retailerId`.
+model Retailer {
+  id                 String         @id @default(cuid())
+  slug               String         @unique
+  name               String
+  contactName        String?
+  contactEmail       String
+  phone              String?
+  website            String?
+  address            Json?
+  status             RetailerStatus @default(PENDING)
+  /// Force a tier (1-based index into the tier table) regardless of order size.
+  tierOverride       Int?
+  resaleCertNumber   String?
+  resaleCertState    String?
+  resaleCertExpires  DateTime?
+  resaleCert         MediaFile?     @relation("RetailerCert", fields: [resaleCertMediaId], references: [id], onDelete: SetNull)
+  resaleCertMediaId  String?
+  resaleCertStatus   String         @default("not_submitted")  // not_submitted | submitted | approved | rejected
+  taxExempt          Boolean        @default(false)
+  applicationMessage String?
+  /// Store credit from approved returns, applied to the next order (cents).
+  creditCents        Int            @default(0)
+  taxId              String?
+  /// Publishers this shop follows (Partner ids): a catalog filter and a highlight.
+  followedPartnerIds String[]       @default([])
+  notes              String?
+  /// POS integration. The integration key (`pcr_…`) is the shop's bearer
+  /// credential for /api/v1/retail and its feed URLs; only its sha256 and a
+  /// display prefix are kept. Webhooks POST order/invoice/shipment events to
+  /// the shop's URL, HMAC-signed with the secret when one is set.
+  posSystem               String?
+  integrationKeyHash      String?
+  integrationKeyPrefix    String?
+  integrationKeyCreatedAt DateTime?
+  webhookUrl              String?
+  webhookSecret           String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  members User[]  @relation("RetailerMembers")
+  orders  Order[]
+  returns RetailerReturn[]
+  webhookDeliveries RetailerWebhookDelivery[]
+  posConnection     RetailerPosConnection?
+
+  @@index([status])
+  @@index([contactEmail])
+  @@index([integrationKeyHash])
+}
+
+/// A live link to the shop's point of sale (Shopify, Lightspeed): what we
+/// push shipped copies and new titles into, with the credentials encrypted.
+model RetailerPosConnection {
+  id          String   @id @default(cuid())
+  retailer    Retailer @relation(fields: [retailerId], references: [id], onDelete: Cascade)
+  retailerId  String   @unique
+  /// shopify | lightspeed_x | lightspeed_r
+  kind        String
+  /// oauth | client_credentials | token
+  mode        String
+  /// The store: myshopify domain, X-Series domain prefix, or R-Series account id.
+  shop        String
+  /// AES-GCM encrypted JSON of tokens and secrets (lib/crypto.ts).
+  secrets     String
+  /// Where stock lands: a Shopify location gid, an X-Series outlet id, an R-Series shop id.
+  locationId  String?
+  locationName String?
+  /// Push shipped copies as inventory when a box ships.
+  syncShipments Boolean @default(true)
+  /// Create the titles (zero stock) as soon as the shop orders them, so pre-orders can be taken.
+  syncOrders    Boolean @default(true)
+  status      String   @default("connected") // connected | error
+  lastError   String?
+  lastSyncAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  syncs       RetailerPosSync[]
+}
+
+/// One push into the shop's POS: which order or shipment, what happened.
+model RetailerPosSync {
+  id           String   @id @default(cuid())
+  connection   RetailerPosConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  connectionId String
+  retailerId   String
+  kind         String   // shipment | order | catalog | test
+  orderId      String?
+  shipmentId   String?
+  succeeded    Boolean  @default(false)
+  summary      String
+  detail       Json?
+  createdAt    DateTime @default(now())
+
+  @@index([retailerId, createdAt])
+  @@index([shipmentId])
+}
+
+/// One attempt to tell a shop's POS about an event (order placed, invoice ready, shipment…).
+model RetailerWebhookDelivery {
+  id           String    @id @default(cuid())
+  retailer     Retailer  @relation(fields: [retailerId], references: [id], onDelete: Cascade)
+  retailerId   String
+  event        String
+  orderId      String?
+  url          String
+  payload      Json
+  statusCode   Int?
+  responseBody String?
+  error        String?
+  succeeded    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  @@index([retailerId, createdAt])
+}
+
+/// A print run we owe for a PRINTED_BY_US listing after FOC: retailer copies
+/// plus whatever the publisher added on. Preflight sees this without prices.
+model ProductionOrder {
+  id              String                @id @default(cuid())
+  number          String                @unique
+  cycle           CatalogCycle?         @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId         String?
+  listing         Listing               @relation(fields: [listingId], references: [id])
+  listingId       String
+  /// The internal order that carries this run through production and fulfillment.
+  order           Order?                @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderId         String?               @unique
+  retailerQty     Int                   @default(0)
+  partnerAddOnQty Int                   @default(0)
+  totalQty        Int                   @default(0)
+  /// What we charge the publisher per copy, and the whole run, in cents.
+  printUnitCents  Int?
+  printTotalCents Int?
+  status          ProductionOrderStatus @default(PLANNED)
+  deadline        DateTime?
+  notes           String?
+  internalNotes   String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([cycleId])
+  @@index([listingId])
+  @@index([status])
+}
+
+/// What a PARTNER_SHIPS publisher owes retailers after FOC. Lines carry
+/// quantities per listing and ship-to addresses; retailer identities are
+/// left off the publisher-facing copy.
+model PurchaseOrder {
+  id              String              @id @default(cuid())
+  number          String              @unique
+  cycle           CatalogCycle        @relation(fields: [cycleId], references: [id])
+  cycleId         String
+  partner         Partner             @relation(fields: [partnerId], references: [id])
+  partnerId       String
+  status          PurchaseOrderStatus @default(DRAFT)
+  lines           Json
+  unitsTotal      Int                 @default(0)
+  wholesaleCents  Int                 @default(0)
+  commissionCents Int                 @default(0)
+  netCents        Int                 @default(0)
+  sentAt          DateTime?
+  acknowledgedAt  DateTime?
+  fulfilledAt     DateTime?
+  notes           String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([cycleId])
+}
+
+/// Money owed to or by a publisher, one row per event. A statement sweeps the
+/// unassigned rows for a partner into an immutable snapshot.
+model PartnerLedgerEntry {
+  id          String           @id @default(cuid())
+  partner     Partner          @relation(fields: [partnerId], references: [id])
+  partnerId   String
+  kind        LedgerKind
+  /// Positive = owed to the partner; negative = deducted.
+  amountCents Int
+  description String
+  cycle       CatalogCycle?    @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId     String?
+  listing     Listing?         @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  listingId   String?
+  orderId     String?
+  statement   PayoutStatement? @relation(fields: [statementId], references: [id], onDelete: SetNull)
+  statementId String?
+  actorName   String?
+  /// What this entry is the running total of, so later locks and cancels can
+  /// post deltas against it: "sale:<cycle>:<listing>", "commission:…",
+  /// "printing:<run>:retailer", "printing:<run>:addon".
+  ref         String?
+  createdAt   DateTime         @default(now())
+
+  @@index([partnerId, statementId])
+  @@index([cycleId])
+  @@index([ref])
+}
+
+model PayoutStatement {
+  id              String                @id @default(cuid())
+  number          String                @unique
+  partner         Partner               @relation(fields: [partnerId], references: [id])
+  partnerId       String
+  cycle           CatalogCycle?         @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId         String?
+  periodStart     DateTime
+  periodEnd       DateTime
+  status          PayoutStatementStatus @default(DRAFT)
+  lines           Json
+  grossCents      Int                   @default(0)
+  commissionCents Int                   @default(0)
+  printingCents   Int                   @default(0)
+  creditsCents    Int                   @default(0)
+  adjustmentCents Int                   @default(0)
+  netCents        Int                   @default(0)
+  issuedAt        DateTime?
+  paidAt          DateTime?
+  paymentMethod   String?
+  paymentRef      String?
+  notes           String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  entries PartnerLedgerEntry[]
+
+  @@index([status])
+}
+
+/// What happened in Distribution: listing reviews, cycle
+/// publishes and locks, retailer approvals, production and purchase order
+/// status changes. One table, keyed by subject.
+model PodEvent {
+  id          String   @id @default(cuid())
+  subjectType String   // listing | cycle | retailer | production | purchase_order | statement
+  subjectId   String
+  kind        String
+  message     String?
+  actorId     String?
+  actorName   String?
+  createdAt   DateTime @default(now())
+
+  @@index([subjectType, subjectId, createdAt])
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  CREDITED
+}
+
+enum BarcodeStatus {
+  AVAILABLE
+  RESERVED   // held for one publisher
+  ASSIGNED   // on a listing
+  RETIRED
+}
+
+/// A shop's return or damage claim on a wholesale order. Approval credits the
+/// shop (store credit on the next order) and charges the publisher's ledger.
+model RetailerReturn {
+  id          String       @id @default(cuid())
+  number      String       @unique
+  retailer    Retailer     @relation(fields: [retailerId], references: [id])
+  retailerId  String
+  order       Order        @relation(fields: [orderId], references: [id])
+  orderId     String
+  listing     Listing?     @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  listingId   String?
+  kind        String       @default("return")   // return | damage
+  quantity    Int
+  unitCreditCents Int      @default(0)
+  creditCents Int          @default(0)
+  reason      String
+  status      ReturnStatus @default(REQUESTED)
+  reviewNote  String?
+  decidedAt   DateTime?
+  receivedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([retailerId])
+  @@index([orderId])
+  @@index([status])
+}
+
+/// A publisher's logo, marketing images, press kit and other non-print files.
+model PublisherAsset {
+  id          String    @id @default(cuid())
+  partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId   String
+  kind        String    @default("marketing")   // logo | marketing | press | other
+  title       String?
+  media       MediaFile @relation(fields: [mediaFileId], references: [id])
+  mediaFileId String
+  createdAt   DateTime  @default(now())
+
+  @@index([partnerId, kind])
+}
+
+/// One barcode from a block we bought. Loaded in blocks, reserved for a
+/// publisher, assigned to one listing (which takes it as its UPC).
+model Barcode {
+  id          String        @id @default(cuid())
+  code        String        @unique   // 12 digits (UPC-A) or 13 (EAN-13), with check digit
+  symbology   String        @default("UPC-A")
+  block       String?       // the batch it came in with, e.g. "GS1 block 2026-A"
+  status      BarcodeStatus @default(AVAILABLE)
+  partner     Partner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  partnerId   String?
+  listing     Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  listingId   String?       @unique
+  notes       String?
+  assignedAt  DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([status])
+  @@index([partnerId, status])
+  @@index([block])
+}
