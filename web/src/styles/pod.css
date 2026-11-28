@@ -38,10 +38,17 @@
   font-family: var(--p-font);
   color: var(--p-text);
 }
-.pod h1, .pod h2, .pod h3, .pod .display { font-family: var(--p-font-display); letter-spacing: -.02em; }
-.pod .display-xl { font-size: clamp(2.6rem, 6vw, 5rem); line-height: .98; font-weight: 800; margin: 0; }
-.pod .display-lg { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.02; font-weight: 800; margin: 0; }
-.pod .display-md { font-size: clamp(1.4rem, 2.4vw, 2rem); line-height: 1.1; font-weight: 700; margin: 0; }
+/* The display face (Anton) ships in one weight. Asking for bold makes the browser smear a fake one,
+   which is what made headings hard to read: keep it at 400 and never synthesize. Small headings use the
+   text face instead, since a condensed display face is cramped below about 1.5rem. */
+.pod h1, .pod h2, .pod .display { font-family: var(--p-font-display); font-weight: 400; letter-spacing: .01em; font-synthesis: none; }
+.pod h3, .pod h4 { font-family: var(--p-font); font-weight: 700; letter-spacing: -.01em; }
+.pod .door h3 { font-family: var(--p-font-display); font-weight: 400; letter-spacing: .015em; line-height: 1.15; font-synthesis: none; }
+.pod .legal h2 { font-family: var(--p-font); font-weight: 700; letter-spacing: -.01em; }
+.pod [class*="display-"] { font-synthesis: none; }
+.pod .display-xl { font-size: clamp(2.6rem, 6vw, 5rem); line-height: .98; font-weight: 400; margin: 0; }
+.pod .display-lg { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.02; font-weight: 400; margin: 0; }
+.pod .display-md { font-size: clamp(1.4rem, 2.4vw, 2rem); line-height: 1.1; font-weight: 400; margin: 0; }
 .pod .eyebrow { font-size: .74rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--p-violet); }
 .pod .grad-text { background: var(--p-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pod .lead { font-size: clamp(1.05rem, 1.4vw, 1.25rem); color: var(--p-text-dim); line-height: 1.55; max-width: 60ch; }
@@ -159,7 +166,7 @@
 .pod .kpi:hover { transform: translateY(-2px); box-shadow: var(--p-shadow); text-decoration: none; }
 .pod .kpi::after { content: ''; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: var(--kpi-glow, var(--p-grad)); opacity: .14; filter: blur(16px); }
 .pod .kpi .kpi-label { font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--p-text-dim); display: flex; justify-content: space-between; align-items: center; }
-.pod .kpi .kpi-value { font-family: var(--p-font-display); font-size: clamp(1.6rem, 2.4vw, 2.2rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.pod .kpi .kpi-value { font-family: var(--p-font-display); font-size: clamp(1.6rem, 2.4vw, 2.2rem); font-weight: 400; letter-spacing: 0; line-height: 1; }
 .pod .kpi .kpi-sub { font-size: .8rem; color: var(--p-text-dim); }
 .pod .kpi.hot { --kpi-glow: var(--p-grad-hot); }
 .pod .kpi.dark { background: var(--p-ink-2); color: var(--p-text-inv); border-color: var(--p-line-inv); }
@@ -178,7 +185,7 @@
 .pod .cover-card .cover-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pod .cover-card .cover-art .spine { position: absolute; inset: 0 auto 0 0; width: 8px; background: linear-gradient(90deg, rgba(0,0,0,.35), transparent); }
 .pod .cover-card .cover-art .gloss { position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.18) 0%, transparent 35%, transparent 65%, rgba(255,255,255,.08) 100%); pointer-events: none; }
-.pod .cover-card .cover-art .fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 1rem; color: #fff; background: linear-gradient(160deg, hsl(var(--h, 260) 70% 45%), hsl(calc(var(--h, 260) + 60) 70% 30%)); font-family: var(--p-font-display); font-weight: 800; font-size: 1.1rem; line-height: 1.1; }
+.pod .cover-card .cover-art .fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 1rem; color: #fff; background: linear-gradient(160deg, hsl(var(--h, 260) 70% 45%), hsl(calc(var(--h, 260) + 60) 70% 30%)); font-family: var(--p-font-display); font-weight: 400; font-size: 1.1rem; line-height: 1.1; }
 .pod .cover-card .cover-art .tag { position: absolute; top: .6rem; left: .6rem; }
 .pod .cover-card .cover-meta { padding: .7rem .15rem 0; }
 .pod .cover-card .cover-title { font-weight: 700; font-size: .95rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -205,7 +212,7 @@
 .pod .timeline .tl-step.done .tl-dot { background: var(--p-violet); border-color: var(--p-violet); }
 .pod .timeline .tl-step.now .tl-dot { background: #fff; border-color: var(--p-violet); animation: pod-pulse 2s ease-out infinite; }
 .pod .timeline .tl-label { font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--p-text-dim); }
-.pod .timeline .tl-date { font-family: var(--p-font-display); font-weight: 800; font-size: 1.05rem; margin-top: .15rem; }
+.pod .timeline .tl-date { font-family: var(--p-font-display); font-weight: 400; font-size: 1.05rem; margin-top: .15rem; }
 .pod .timeline .tl-hint { font-size: .78rem; color: var(--p-text-dim); }
 .pod .hero-dark .timeline::before { background: rgba(255,255,255,.14); }
 .pod .hero-dark .timeline .tl-dot { background: var(--p-ink); border-color: rgba(255,255,255,.25); }
@@ -215,13 +222,13 @@
 /* Countdown */
 .pod .countdown { display: inline-flex; gap: .5rem; }
 .pod .countdown .cd { text-align: center; min-width: 58px; padding: .5rem .4rem; border-radius: 10px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
-.pod .countdown .cd b { display: block; font-family: var(--p-font-display); font-size: 1.5rem; line-height: 1; font-weight: 800; }
+.pod .countdown .cd b { display: block; font-family: var(--p-font-display); font-size: 1.5rem; line-height: 1; font-weight: 400; }
 .pod .countdown .cd span { font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
 
 /* --- Tier ladder --------------------------------------------------------- */
 .pod .ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
 .pod .ladder .rung { padding: 1rem; border-radius: var(--p-radius-sm); border: 1px solid var(--p-line); background: var(--p-paper-2); position: relative; overflow: hidden; transition: transform .2s ease, border-color .2s ease; }
-.pod .ladder .rung .big { font-family: var(--p-font-display); font-size: 2.2rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.pod .ladder .rung .big { font-family: var(--p-font-display); font-size: 2.2rem; font-weight: 400; letter-spacing: 0; line-height: 1; }
 .pod .ladder .rung .nm { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--p-text-dim); }
 .pod .ladder .rung .from { font-size: .8rem; color: var(--p-text-dim); margin-top: .3rem; }
 .pod .ladder .rung.on { border-color: var(--p-violet); transform: translateY(-3px); box-shadow: 0 16px 30px -18px rgba(200,135,26,.5); }
@@ -338,7 +345,7 @@
 .pod .hero-pod .hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: center; }
 @media (max-width: 900px) { .pod .hero-pod .hero-grid { grid-template-columns: 1fr; } }
 .pod .stat-strip { display: flex; gap: 2.5rem; flex-wrap: wrap; margin-top: 2.5rem; }
-.pod .stat-strip .st b { display: block; font-family: var(--p-font-display); font-size: 2rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.pod .stat-strip .st b { display: block; font-family: var(--p-font-display); font-size: 2rem; font-weight: 400; letter-spacing: 0; line-height: 1; }
 .pod .stat-strip .st span { font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--p-text-inv-dim); font-weight: 700; }
 .pod .two-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
 @media (max-width: 800px) { .pod .two-doors { grid-template-columns: 1fr; } }
@@ -358,7 +365,7 @@
 @media (max-width: 900px) { .pod .howit { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .pod .howit { grid-template-columns: 1fr; } }
 .pod .howit .hs { counter-increment: step; padding: 1.25rem; border-radius: var(--p-radius); background: var(--p-paper-2); border: 1px solid var(--p-line); position: relative; }
-.pod .howit .hs::before { content: counter(step, decimal-leading-zero); font-family: var(--p-font-display); font-weight: 800; font-size: 2.4rem; letter-spacing: -.04em; background: var(--p-grad); -webkit-background-clip: text; background-clip: text; color: transparent; display: block; line-height: 1; margin-bottom: .6rem; }
+.pod .howit .hs::before { content: counter(step, decimal-leading-zero); font-family: var(--p-font-display); font-weight: 400; font-size: 2.4rem; letter-spacing: 0; background: var(--p-grad); -webkit-background-clip: text; background-clip: text; color: transparent; display: block; line-height: 1; margin-bottom: .6rem; }
 .pod .howit .hs b { display: block; font-size: 1.02rem; margin-bottom: .25rem; }
 .pod .howit .hs span { font-size: .88rem; color: var(--p-text-dim); }
 .pod .faq details { border-top: 1px solid var(--p-line); padding: .9rem 0; }
@@ -430,7 +437,7 @@
 .pod .spec dt { color: var(--p-text-dim); font-weight: 600; }
 .pod .spec dd { margin: 0; font-weight: 600; }
 .pod .cover-hero { width: 100%; aspect-ratio: 170/262; object-fit: cover; border-radius: 12px; box-shadow: 0 24px 40px -24px rgba(0,0,0,.6); background: var(--p-ink-2); }
-.pod .cover-hero.ph { display: grid; place-items: center; color: #fff; font-family: var(--p-font-display); font-weight: 800; font-size: 1.4rem; text-align: center; padding: 1rem; background: linear-gradient(160deg, hsl(var(--h, 260) 70% 45%), hsl(calc(var(--h, 260) + 60) 70% 30%)); }
+.pod .cover-hero.ph { display: grid; place-items: center; color: #fff; font-family: var(--p-font-display); font-weight: 400; font-size: 1.4rem; text-align: center; padding: 1rem; background: linear-gradient(160deg, hsl(var(--h, 260) 70% 45%), hsl(calc(var(--h, 260) + 60) 70% 30%)); }
 .pod .money-row { display: flex; justify-content: space-between; padding: .45rem 0; border-bottom: 1px dashed var(--p-line); font-size: .92rem; }
 .pod .money-row.total { border-bottom: 0; font-weight: 800; font-size: 1.1rem; padding-top: .7rem; }
 .pod .money-row .neg { color: #c81e24; }
