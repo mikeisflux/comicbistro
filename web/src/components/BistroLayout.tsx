@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 import { isPodStaff } from '../lib/view-as';
+import { MascotFlyby } from './MascotFlyby';
 
 export function BistroLayout() {
   const { user, loaded, load, logout } = useAuth();
@@ -45,9 +46,11 @@ export function BistroLayout() {
   );
   return (
     <>
+      <MascotFlyby />
       <header className="cb-header">
         <div className="container">
           <Link to="/" className="cb-wordmark" aria-label="Comic Bistro home">
+            <img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={40} height={40} />
             <span className="cb-word cb-word-1">Comic</span><span className="cb-word cb-word-2">Bistro</span>
             <span className="cb-hex" aria-hidden="true" />
           </Link>
@@ -68,7 +71,7 @@ export function BistroLayout() {
       <footer className="cb-footer">
         <div className="container cols">
           <div>
-            <div className="cb-wordmark small"><span className="cb-word cb-word-1">Comic</span><span className="cb-word cb-word-2">Bistro</span></div>
+            <div className="cb-wordmark small"><img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={32} height={32} loading="lazy" /><span className="cb-word cb-word-1">Comic</span><span className="cb-word cb-word-2">Bistro</span></div>
             <p className="dim">Independent comics, served to every shop. A monthly catalog, wholesale ordering, printing to the count, and payouts that add up.</p>
           </div>
           <div>
