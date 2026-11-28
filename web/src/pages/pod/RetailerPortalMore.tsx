@@ -125,7 +125,7 @@ export function RetailerReturns() {
   return (
     <>
       {node}
-      <div className="ptop"><div><div className="eyebrow">Returns &amp; damages</div><h1>Claims</h1><div className="sub">Damaged, misprinted or wrong copies can be claimed on any shipped order. Unsold returns are limited per order by your tier. Approved claims become store credit on your next order.</div></div></div>
+      <div className="ptop"><div><div className="eyebrow">Returns &amp; damages</div><h1>Claims</h1><div className="sub">Damaged, misprinted, wrong or missing copies can be claimed on any shipped order. Unsold copies are not returnable. Approved claims become store credit on your next order.</div></div></div>
       <div className="grid cols-3" style={{ marginBottom: '1rem' }}>
         <Kpi label="Store credit" value={money(data?.creditCents ?? 0)} sub="applied to your next order" dark />
         <Kpi label="Open claims" value={(data?.claims ?? []).filter((c) => ['REQUESTED', 'APPROVED', 'RECEIVED'].includes(c.status)).length} />
@@ -138,7 +138,7 @@ export function RetailerReturns() {
               <div className="stack" style={{ marginTop: '.5rem' }}>
                 {data.orders.map((o) => (
                   <div key={o.id} className="panel tight">
-                    <div className="between"><b>{o.number}</b><span className="dim" style={{ fontSize: '.8rem' }}>{o.cycle?.name} · returns allowance {o.allowance.remaining} of {o.allowance.allowance} left</span></div>
+                    <div className="between"><b>{o.number}</b><span className="dim" style={{ fontSize: '.8rem' }}>{o.cycle?.name}</span></div>
                     <table className="ptable" style={{ marginTop: '.4rem' }}><tbody>{o.items.map((it) => <tr key={it.id}><td>{it.name}</td><td className="num mono dim">{it.quantity} bought · {it.claimed} claimed</td><td style={{ textAlign: 'right' }}>{it.remaining > 0 ? <button className="pbtn soft xs" onClick={() => { setSel({ orderId: o.id, itemId: it.id }); setQty('1'); }}>Claim</button> : <span className="dim">—</span>}</td></tr>)}</tbody></table>
                   </div>
                 ))}
@@ -157,8 +157,8 @@ export function RetailerReturns() {
           {!item || !order ? <p className="dim" style={{ fontSize: '.9rem' }}>Pick a title on the left.</p> : (
             <div className="stack" style={{ marginTop: '.5rem' }}>
               <div><b>{item.name}</b><div className="dim" style={{ fontSize: '.8rem' }}>Order {order.number} · {item.remaining} of {item.quantity} can be claimed · {money(item.unitPriceCents)} credit each</div></div>
-              <div className="field"><label>What happened</label><div className="seg"><button className={kind === 'damage' ? 'on' : ''} onClick={() => { setKind('damage'); setReasonKey('damaged'); }}>Damaged / wrong</button><button className={kind === 'return' ? 'on' : ''} onClick={() => { setKind('return'); setReasonKey('unsold'); }}>Return unsold</button></div></div>
-              <div className="field"><label>Reason</label><select value={reasonKey} onChange={(e) => setReasonKey(e.target.value)}>{(data?.reasons ?? []).filter((r) => (kind === 'return' ? r.key === 'unsold' || r.key === 'other' : r.key !== 'unsold')).map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}</select></div>
+              
+              <div className="field"><label>Reason</label><select value={reasonKey} onChange={(e) => setReasonKey(e.target.value)}>{(data?.reasons ?? []).map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}</select></div>
               <div className="field"><label>Copies</label><input type="number" min={1} max={item.remaining} value={qty} onChange={(e) => setQty(e.target.value)} /></div>
               <div className="field"><label>Details</label><textarea rows={3} value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Which copies, what's wrong, box condition…" /></div>
               <div className="money-row total"><span>Credit requested</span><b className="mono">{money(item.unitPriceCents * (Number(qty) || 0))}</b></div>

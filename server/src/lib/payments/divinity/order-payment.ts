@@ -41,7 +41,7 @@ export async function startOrderCheckout(orderId: string, surface: CheckoutSurfa
     platformUserId: order.userId ?? order.retailerId ?? order.id,
     email: order.email,
     amountCents: order.totalCents,
-    description: `Comic Bistro wholesale order ${order.number}`,
+    description: order.source === 'shop' ? `Comic Bistro order ${order.number}` : `Comic Bistro wholesale order ${order.number}`,
     returnUrl,
     cancelUrl: returnUrl,
     partnerLogoUrl: await logoUrl(),

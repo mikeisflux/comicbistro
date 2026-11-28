@@ -113,7 +113,7 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   our own app credentials are the `pod.posApps` setting (`/admin/pod/pos-apps`). In tests
   `POS_MOCK_BASE` points every adapter at a local stand-in.
 - Admin permissions: `pod`, `preflight` (the price-free file desk), `email`, `marketing`
-  (discount codes), `products` (media library), `settings`, `users`. `/admin` is the
+  (discount codes), `products` (media library), `shop` (the merch shop), `settings`, `users`. `/admin` is the
   Distribution overview. `npm run db:seed:pod` creates the Distribution admin
   (`POD_ADMIN_EMAIL`/`POD_ADMIN_PASSWORD`) with `passwordSetAt: null`, so the first login is
   forced through `/account/setup`.
@@ -122,6 +122,17 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   Legal pages (`web/src/pages/Legal.tsx`): `/terms`, `/privacy`, `/returns`, `/copyright`; they point at
   the portals for rates and allowances instead of quoting them, so keep numbers out of them.
   `/distribution/*` and `/print-on-demand/*` redirect to the same pages at the root.
+- The merch shop sells to anyone, no account needed. `ShopProduct` / `ShopVariant` (stock and SKU live on the
+  variant; `stock` null = not counted); `lib/shop.ts` prices carts from the database, creates the order
+  (`source: "shop"`), takes stock when it is paid (`takeShopStock`, called from `settlePaidOrder`) and sends
+  the shop receipt. Public API `routes/shop.ts` (`/api/shop`), pages `web/src/pages/shop/Shop.tsx` (`/shop`,
+  `/shop/:slug`, `/shop/cart`), cart in `web/src/store/cart.ts` (localStorage). Checkout lands on the normal
+  order page and pays through the same card checkout. Every control is `/admin/shop`
+  (`routes/admin/shop.ts`, `web/src/pages/admin/Shop.tsx`, permission `shop`): products, stock, orders
+  (ship / cancel / record refund) and settings (`shop.settings`: open or closed, flat shipping, free-shipping
+  threshold, one-state sales tax). The Shop menu link only shows while the shop is open.
+- Wholesale books are not returnable: `requestReturn` refuses unsold returns; claims are for damaged,
+  misprinted, wrong or short copies only.
 - Brand art lives in `web/public/brand/`: `logo.webp` (header, footer, landing band; dark surfaces only, its
   silver half vanishes on cream), `logo-small.png` (emails), `book-flourish.png`, `cup-scene.webp` (keeps its
   own dark background), `mascot.webp` / `mascot-head.*` and the first-load fly-in (`MascotFlyby.tsx`).

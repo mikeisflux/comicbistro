@@ -8,6 +8,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 import { isPodStaff } from '../lib/view-as';
 import { MascotFlyby } from './MascotFlyby';
+import { api } from '../api/client';
+import { cartCount, useCart } from '../store/cart';
 
 export function BistroLayout() {
   const { user, loaded, load, logout } = useAuth();
@@ -32,12 +34,17 @@ export function BistroLayout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
   const staff = isPodStaff(user);
+  // The merch shop shows in the menu only while it is open (Admin → Shop → Settings).
+  const [shopOpen, setShopOpen] = useState(false);
+  useEffect(() => { api.get<{ enabled: boolean }>('/shop').then((r) => setShopOpen(r.enabled)).catch(() => undefined); }, []);
+  const inCart = cartCount(useCart((s) => s.lines));
   const links = (
     <>
       <NavLink to="/catalog">Catalog</NavLink>
       <NavLink to="/publishers">For publishers</NavLink>
       <NavLink to="/retailers">For comic shops</NavLink>
       <NavLink to="/handbook">Handbook</NavLink>
+      {shopOpen && <NavLink to="/shop">Shop{inCart ? ` (${inCart})` : ''}</NavLink>}
     </>
   );
   const doors = user ? (
@@ -108,6 +115,7 @@ export function BistroLayout() {
             <ul>
               <li><Link to="/about">About</Link></li>
               <li><Link to="/contact">Contact</Link></li>
+              {shopOpen && <li><Link to="/shop">Shop</Link></li>}
               <li><Link to="/login">Sign in</Link></li>
             </ul>
           </div>

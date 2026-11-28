@@ -63,7 +63,8 @@ export function Terms() {
       intro={<>These terms are the agreement between you and Comic Bistro (“Comic Bistro,” “we,” “us”) when you use comicbistro.com, the publisher portal or the wholesale portal. By creating an account, applying, listing a title or placing an order, you agree to them.</>}
     >
       <S n={1} title="What Comic Bistro is">
-        <p>Comic Bistro is a distributor for independent comics. Publishers list titles, comic shops order them at wholesale from a monthly catalog, and we print and ship each order or the publisher ships it from a purchase order. We are a business-to-business service: the wholesale portal is for retailers buying for resale, not for the general public.</p>
+        <p>Comic Bistro is a distributor for independent comics. Publishers list titles, comic shops order them at wholesale from a monthly catalog, and we print and ship each order or the publisher ships it from a purchase order. The wholesale portal is a business-to-business service: it is for retailers buying for resale, not for the general public.</p>
+        <p>We also run a merch shop on the site, which is open to everyone. Shop orders are paid by card at checkout and ship within the United States. Prices, shipping and any sales tax are shown before you pay. An order is accepted when payment succeeds; if we cannot fill it we will refund it. Returns of shop items are covered in <Link to="/returns">Returns &amp; Refunds</Link>.</p>
       </S>
 
       <S n={2} title="Accounts">
@@ -83,7 +84,7 @@ export function Terms() {
           <li><strong>Pricing.</strong> You set the cover price. Shops buy at the wholesale discount for their tier. The commission we keep, and the printing charge for titles we print, are shown in your portal and on the listing before you submit it.</li>
           <li><strong>Catalog cycles.</strong> An approved listing goes into a monthly catalog. When the catalog reaches its final order cutoff, the shops’ orders are locked. For titles we print, we print the quantity ordered. For titles you ship, you receive a purchase order and agree to ship it complete, on time, with tracking.</li>
           <li><strong>Payouts.</strong> Wholesale sales are credited to your statement for the cycle, less commission, printing charges, and any returns or adjustments charged to you. Statements are paid by the method on your profile. You are responsible for your own taxes and for giving us the tax information we ask for.</li>
-          <li><strong>Returns and damage.</strong> Misprints and transit damage on books we printed or shipped are our cost. Returns of unsold copies within a shop’s allowance, and damage to titles you shipped yourself, may be charged against your statement. See <Link to="/returns">Returns &amp; Refunds</Link>.</li>
+          <li><strong>Damage claims.</strong> Misprints and transit damage on books we printed or shipped are our cost. Damage to titles you shipped yourself may be charged against your statement. Unsold copies are not returned to you or charged to you. See <Link to="/returns">Returns &amp; Refunds</Link>.</li>
           <li><strong>Withdrawing a title.</strong> You may withdraw a listing at any time. Orders already locked at a final order cutoff will still be printed, shipped and paid out.</li>
         </ul>
       </S>
@@ -95,7 +96,7 @@ export function Terms() {
           <li><strong>Prices and discounts.</strong> You pay cover price less the wholesale discount for your tier. The tiers and your current discount are shown in the wholesale portal. We may change tiers for future catalogs; a change never applies to an order already locked.</li>
           <li><strong>Shipping and invoices.</strong> Shipping is billed at cost when the order ships unless a flat rate is shown. Payment is due on the invoice. Unpaid invoices may lead us to hold future orders or close the account.</li>
           <li><strong>Payment.</strong> Invoices are paid by card through our payment processor’s secure checkout, or another method we agree with you. We do not see or store your full card number.</li>
-          <li><strong>Returns and damage claims.</strong> Handled under <Link to="/returns">Returns &amp; Refunds</Link>. Approved returns become store credit unless that page says otherwise.</li>
+          <li><strong>No returns of unsold books; damage claims.</strong> Books are printed to your order and unsold copies cannot be returned. Copies that arrive damaged, misprinted, wrong or missing are handled under <Link to="/returns">Returns &amp; Refunds</Link>, and approved claims become store credit unless that page says otherwise.</li>
           <li><strong>Street dates and resale.</strong> Where a catalog gives an in-store date, do not sell a title before it. Sell only to end customers; wholesale accounts may not be used to supply other distributors.</li>
           <li><strong>Point-of-sale connections.</strong> If you connect a point-of-sale system or use an integration key, you authorize us to exchange order, invoice, shipment and catalog data with that system on your behalf. You can disconnect it at any time.</li>
         </ul>
@@ -246,11 +247,11 @@ export function Privacy() {
 /* ------------------------------------------------------------------ Returns */
 
 export function Returns() {
-  useSeo({ title: 'Returns & Refunds', description: 'How returns, damage claims, cancellations and refunds work for wholesale orders at Comic Bistro.' });
+  useSeo({ title: 'Returns & Refunds', description: 'How damage claims, cancellations and refunds work at Comic Bistro. Unsold wholesale copies are not returnable.' });
   return (
     <LegalPage
       title="Returns & Refunds"
-      intro={<>Books are printed to the count each shop orders, so this is not a returnable-stock program. It is built to make things right when something arrives wrong, and to give shops a small, clear allowance for copies that do not sell.</>}
+      intro={<>Books are printed to the count each shop orders, so wholesale orders are not returnable and unsold copies cannot be sent back. This policy is here to make things right when something arrives wrong.</>}
     >
       <S n={1} title="Changing or canceling an order">
         <p>You can change or cancel a wholesale order in the portal until the catalog’s final order cutoff. After the cutoff the order is final: the books are being printed for you. If something has gone badly wrong after the cutoff, write to {mail} and we will see what can be done.</p>
@@ -265,13 +266,12 @@ export function Returns() {
         </ul>
       </S>
 
-      <S n={3} title="Returning unsold copies">
-        <p>Each wholesale tier carries a return allowance: a number of copies per order that may be returned unsold. Your allowance, and how much of it you have used on an order, is shown in the wholesale portal when you start a return. Returns beyond the allowance are not accepted unless we agree otherwise in writing.</p>
-        <p>Returned copies must be in resalable condition. Unless we tell you otherwise, return shipping is at the shop’s cost.</p>
+      <S n={3} title="Unsold copies">
+        <p>Unsold copies are not returnable and are not credited. Order the count you expect to sell; you can change your order freely until the final order cutoff.</p>
       </S>
 
       <S n={4} title="How approved claims are settled">
-        <p>Our staff review every return and damage claim. An approved claim is settled as <strong>store credit</strong> on your account, applied automatically to your next order. Where a replacement copy makes more sense and can be printed, we may offer that instead.</p>
+        <p>Our staff review every damage claim. An approved claim is settled as <strong>store credit</strong> on your account, applied automatically to your next order. Where a replacement copy makes more sense and can be printed, we may offer that instead.</p>
       </S>
 
       <S n={5} title="Refunds to your card">
@@ -279,10 +279,20 @@ export function Returns() {
       </S>
 
       <S n={6} title="For publishers">
-        <p>Returns of unsold copies within a shop’s allowance, and damage to titles you shipped yourself, are deducted from your statement for the cycle in which the claim is approved. Misprints and transit damage on books we printed or shipped are never charged to you. Every adjustment appears as its own line on your statement.</p>
+        <p>You are never charged for unsold copies, and none are returned to you. Damage to titles you shipped yourself is deducted from your statement for the cycle in which the claim is approved. Misprints and transit damage on books we printed or shipped are never charged to you. Every adjustment appears as its own line on your statement.</p>
       </S>
 
-      <S n={7} title="Questions">
+      <S n={7} title="Merch shop orders">
+        <p>This section covers items bought in the <Link to="/shop">shop</Link>, not wholesale book orders.</p>
+        <ul>
+          <li><strong>Damaged, defective or wrong item:</strong> write to {mail} within 30 days of delivery with your order number and a photo. We will replace it or refund it, including shipping.</li>
+          <li><strong>Changed your mind:</strong> unused items in their original condition may be returned within 30 days of delivery for a refund of the item price. Return shipping is at your cost, and original shipping is not refunded.</li>
+          <li><strong>Canceling:</strong> write to us before the order ships and we will cancel and refund it in full.</li>
+          <li>Refunds go back to the card that paid, normally within 5 to 10 business days.</li>
+        </ul>
+      </S>
+
+      <S n={8} title="Questions">
         <p>Write to {mail} with your order number. The full agreement is in the <Link to="/terms">Terms of Service</Link>.</p>
       </S>
     </LegalPage>
@@ -312,6 +322,7 @@ export function Copyright() {
           <li>anything misrepresented to shops, such as a title whose listing does not match the book.</li>
         </ul>
         <p>Parody and satire are welcome where the law protects them. The publisher is responsible for that judgment and for any claim that follows from it.</p>
+        <p><strong>AI-generated and AI-assisted work is welcome.</strong> We place no restriction on how a book was made. Art, writing, lettering, colors or covers created with or by AI tools may be listed on exactly the same terms as any other work, and listings are not reviewed, labeled or ranked differently because of it. The same rules above apply to every title, however it was made.</p>
       </S>
 
       <S n={3} title="Mature titles">

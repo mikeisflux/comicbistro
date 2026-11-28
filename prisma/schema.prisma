@@ -165,7 +165,7 @@ model Order {
   events          OrderStatusEvent[]
   shipments       Shipment[]
 
-  source          String?       // "web" | "api"
+  source          String?       // "retailer" | "production" | "admin" | "shop" (a merch shop order)
 
   // A shop's wholesale order in a catalog cycle, or the
   // internal print run a production order raised. `source` is "retailer" or
@@ -298,9 +298,53 @@ model OrderItem {
   listing       Listing?        @relation(fields: [listingId], references: [id])
   listingId     String?
   wholesale     Json?
+  // The merch shop variant this line sells (orders with source "shop").
+  shopVariant   ShopVariant?    @relation(fields: [shopVariantId], references: [id], onDelete: SetNull)
+  shopVariantId String?
 
   @@index([orderId])
   @@index([listingId])
+  @@index([shopVariantId])
+}
+
+// ---- The merch shop: products the site sells to anyone, managed under /admin/shop ----
+model ShopProduct {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  name        String
+  description String?
+  // What a variant costs unless it sets its own price.
+  priceCents  Int
+  // Image URLs (media library or uploads); the first is the main picture.
+  images      String[]      @default([])
+  category    String?
+  // Only active products appear in the shop.
+  active      Boolean       @default(false)
+  sortOrder   Int           @default(0)
+  variants    ShopVariant[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+// What is actually bought: a size, a color, or the single "One size" of a
+// product without options. Stock and SKU live here.
+model ShopVariant {
+  id         String      @id @default(cuid())
+  product    ShopProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId  String
+  name       String      @default("One size")
+  sku        String?
+  // Overrides the product price when set.
+  priceCents Int?
+  // Copies on hand; null means stock is not tracked (never sells out).
+  stock      Int?
+  active     Boolean     @default(true)
+  sortOrder  Int         @default(0)
+  orderItems OrderItem[]
+
+  @@index([productId])
 }
 
 // Print files attached to an order line item — covers, interior PDFs, dust

@@ -5,6 +5,7 @@
 export const PERMISSIONS = [
   { key: 'pod', label: 'Distribution', description: 'Publishers and their listings, catalog cycles, comic shops, wholesale orders, production runs, purchase orders, returns and payouts.' },
   { key: 'preflight', label: 'Preflight', description: 'Production files for runs only — no prices, quantities or money.' },
+  { key: 'shop', label: 'Shop', description: 'The merch shop: products, stock, shop orders and shop settings.' },
   { key: 'email', label: 'Email', description: 'The inbox, campaigns, templates and subscribers.' },
   { key: 'marketing', label: 'Marketing', description: 'Discount codes for wholesale orders.' },
   { key: 'products', label: 'Media', description: 'The media library.' },
@@ -30,6 +31,7 @@ export function permissionForPath(path: string): PermissionKey | null {
   if (p.startsWith('users')) return 'users';
   if (p.startsWith('email')) return 'email';
   if (p.startsWith('coupons')) return 'marketing';
+  if (p.startsWith('shop')) return 'shop';
   if (p.startsWith('settings') || p.startsWith('security')) return 'settings';
   if (p.startsWith('pod/preflight')) return 'preflight';
   if (p.startsWith('pod')) return 'pod';

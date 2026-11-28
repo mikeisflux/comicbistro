@@ -87,7 +87,7 @@ export function PublisherHandbook() {
         <p>Shops buy at a tier discount off your cover price{top ? ` (up to ${pct(top.discountBps)} on orders from ${money(top.minCents)} at cover)` : ''}. Your ledger records every sale, our commission, printing and any return credits as they happen; <Link to="/publisher/statements">Sales &amp; payouts</Link> shows what is pending. After each cycle we issue a statement that sweeps those entries up and pay the net by the method on your profile. Set your cover price with printing in mind: at the top tier, after commission, it must clear our per-copy print price or you would owe us on every sale; we tell you at review.</p>
 
         <H id="returns" icon={<FileCheck size={22} style={{ color: 'var(--p-violet)' }} />}>9. Returns &amp; damages</H>
-        <p>Shops may claim damaged, misprinted or wrong copies on any shipped order, and return unsold copies within a small allowance per order set by their tier{s ? ` (${s.returnAllowanceByTier.join(' / ')} copies)` : ''}. Approved claims are credited to the shop and charged to the publisher's ledger at the wholesale price of the copies.</p>
+        <p>Shops may claim damaged, misprinted, wrong or missing copies on any shipped order. Unsold copies are not returnable: every book is printed to the count the shops ordered. Approved claims are credited to the shop. A misprint or transit damage on a book we printed or shipped is our cost; damage on a title you shipped yourself is charged to your ledger at the wholesale price of the copies.</p>
 
         <H id="rules" icon={<ShieldCheck size={22} style={{ color: 'var(--p-violet)' }} />}>10. Rules</H>
         <ul>

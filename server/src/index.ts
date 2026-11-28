@@ -23,6 +23,7 @@ import accountRoutes from './routes/account.js';
 import contactRoutes from './routes/contact.js';
 import mailgunWebhookRoutes from './routes/webhooks/mailgun.js';
 import divinityWebhookRoutes from './routes/webhooks/divinity.js';
+import shopRoutes from './routes/shop.js';
 import fileRoutes from './routes/files.js';
 import { retailerApi } from './routes/pod.js';
 import podRoutes from './routes/pod.js';
@@ -72,6 +73,7 @@ app.use('/api/auth', (req, res, next) => (req.method === 'GET' && req.path === '
 app.use('/api/config', configRoutes);
 app.use('/api/previews', previewRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/shop', shopRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/contact', contactRoutes);

@@ -441,3 +441,30 @@
 .pod .money-row .neg { color: #c81e24; }
 .pod .toast-inline { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--p-ink); color: #fff; padding: .8rem 1.2rem; border-radius: 999px; z-index: 200; box-shadow: var(--p-shadow); animation: pod-rise .3s ease both; font-weight: 600; font-size: .9rem; display: flex; gap: .6rem; align-items: center; }
 .pod .toast-inline.bad { background: #991b1b; }
+
+/* ---- The merch shop ---- */
+.pod .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.25rem; }
+.pod .shop-card { display: block; background: var(--p-paper-2); border: 1px solid var(--p-line); border-radius: var(--p-radius); overflow: hidden; color: inherit; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease; }
+.pod .shop-card:hover { transform: translateY(-3px); box-shadow: var(--p-shadow-soft); text-decoration: none; }
+.pod .shop-card-art { position: relative; aspect-ratio: 1; background: var(--p-paper); display: grid; place-items: center; color: var(--p-text-dim); font-weight: 600; text-align: center; padding: .5rem; }
+.pod .shop-card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pod .shop-card-art em { position: absolute; left: .6rem; top: .6rem; background: #2A170B; color: #fff; font-style: normal; font-size: .72rem; font-weight: 700; padding: .2rem .5rem; border-radius: 6px; text-transform: uppercase; letter-spacing: .04em; }
+.pod .shop-card-body { display: flex; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; }
+.pod .shop-card-body span { color: var(--p-text-dim); white-space: nowrap; }
+.pod .shop-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+@media (max-width: 800px) { .pod .shop-item { grid-template-columns: 1fr; } }
+.pod .shop-item-art { aspect-ratio: 1; background: var(--p-paper-2); border: 1px solid var(--p-line); border-radius: var(--p-radius); overflow: hidden; display: grid; place-items: center; color: var(--p-text-dim); }
+.pod .shop-item-art img { width: 100%; height: 100%; object-fit: contain; }
+.pod .shop-thumbs { display: flex; gap: .5rem; margin-top: .6rem; flex-wrap: wrap; }
+.pod .shop-thumbs button { width: 64px; height: 64px; padding: 0; border: 2px solid var(--p-line); border-radius: 8px; overflow: hidden; background: none; cursor: pointer; }
+.pod .shop-thumbs button.on { border-color: var(--brand); }
+.pod .shop-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.pod .shop-options { display: flex; gap: .5rem; flex-wrap: wrap; }
+.pod .shop-options button { padding: .5rem .9rem; border-radius: 9px; border: 2px solid var(--p-line); background: var(--p-paper-2); font: 600 .9rem var(--p-font); cursor: pointer; color: inherit; }
+.pod .shop-options button.on { border-color: var(--brand); background: #fff; }
+.pod .shop-options button:disabled { opacity: .45; cursor: not-allowed; }
+.pod .shop-checkout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 900px) { .pod .shop-checkout { grid-template-columns: 1fr; } }
+.pod .shop-line { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--p-line); flex-wrap: wrap; }
+.pod .shop-line-art { width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--p-paper); flex: none; }
+.pod .shop-line-art img { width: 100%; height: 100%; object-fit: cover; }

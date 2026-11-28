@@ -11,6 +11,7 @@ import security from './security.js';
 import backup from './backup.js';
 import media from './media.js';
 import coupons from './coupons.js';
+import shop from './shop.js';
 import pod from './pod.js';
 import podPreflight from './pod-preflight.js';
 import { requireAdmin } from '../../middleware/auth.js';
@@ -26,6 +27,7 @@ router.use('/security', requirePermission('settings'), security);
 router.use('/backup', requirePermission('settings'), backup);
 router.use('/media', requirePermission('products'), media);
 router.use('/coupons', requirePermission('marketing'), coupons);
+router.use('/shop', requirePermission('shop'), shop);
 // Preflight first: it has its own guard (pod OR preflight) and must not be
 // swallowed by the pod router's permission check.
 router.use('/pod/preflight', podPreflight);

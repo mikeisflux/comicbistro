@@ -14,7 +14,6 @@ export const RETURN_REASONS = [
   { key: 'misprint', label: 'Printing defect' },
   { key: 'wrong_item', label: 'Wrong title or cover shipped' },
   { key: 'short', label: 'Short shipped (fewer copies than invoiced)' },
-  { key: 'unsold', label: 'Unsold copies (within allowance)' },
   { key: 'other', label: 'Other' },
 ];
 
@@ -36,10 +35,9 @@ export async function requestReturn(args: { retailerId: string; orderId: string;
   if (!Number.isInteger(args.quantity) || args.quantity < 1 || args.quantity > item.quantity) throw new HttpError(400, `Enter between 1 and ${item.quantity} copies`);
   const already = await prisma.retailerReturn.aggregate({ where: { orderId: args.orderId, listingId: item.listing.id, status: { not: 'REJECTED' } }, _sum: { quantity: true } });
   if ((already._sum.quantity ?? 0) + args.quantity > item.quantity) throw new HttpError(400, `Only ${item.quantity - (already._sum.quantity ?? 0)} copies of this title can still be claimed`);
-  if (args.kind === 'return') {
-    const a = await returnAllowance(args.retailerId, args.orderId);
-    if (args.quantity > a.remaining) throw new HttpError(400, `Your tier allows ${a.allowance} returned copies on this order; ${a.used} already claimed.`);
-  }
+  // Books are printed to the count ordered: unsold copies are not returnable.
+  // Claims are for copies that arrived damaged, misprinted, wrong or short.
+  if (args.kind === 'return') throw new HttpError(400, 'Unsold copies cannot be returned. Claims are for damaged, misprinted, wrong or missing copies.');
   const r = await prisma.retailerReturn.create({ data: {
     number: await nextNumber('PS', () => prisma.retailerReturn.count(), async (n) => !!(await prisma.retailerReturn.findUnique({ where: { number: n.replace('PS-', 'RT-') }, select: { id: true } }))).then((n) => n.replace('PS-', 'RT-')),
     retailerId: args.retailerId, orderId: args.orderId, listingId: item.listing.id, kind: args.kind, quantity: args.quantity, unitCreditCents: item.unitPriceCents, creditCents: item.unitPriceCents * args.quantity, reason: args.reason.trim(),

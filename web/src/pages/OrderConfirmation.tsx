@@ -111,11 +111,13 @@ export function OrderConfirmation() {
   }
   if (!order) return <div className="container" style={{ padding: '2rem 0' }}>Loading…</div>;
 
-  const currentIdx = Math.max(0, STATUS_PIPELINE.indexOf(order.status as any));
+  const pipeline: readonly string[] = order.source === 'shop' ? STATUS_PIPELINE.filter((x) => x !== 'IN_PRODUCTION') : STATUS_PIPELINE;
+  const currentIdx = Math.max(0, pipeline.indexOf(order.status));
   const isCancelled = order.status === 'CANCELLED' || order.status === 'REFUNDED';
   const paid = order.paymentStatus === 'CAPTURED';
   const payable = !!order.payable && !paid && !isCancelled;
   const wholesale = order.source === 'retailer';
+  const shopOrder = order.source === 'shop';
   const shipped = order.status === 'SHIPPED' || order.status === 'DELIVERED';
 
   return (
@@ -146,7 +148,7 @@ export function OrderConfirmation() {
           <p className="muted" style={{ margin: '.75rem auto 0', maxWidth: 560 }}>
             {wholesale
               ? (shipped ? 'Your books have shipped. This is the invoice for them: pay securely with any card.' : 'Your wholesale order, with shipping at cost. Check it over below, then pay securely with any card.')
-              : 'We set this order up for you. Check it over below, then pay securely with any card — no account needed.'}
+              : shopOrder ? 'Almost done. Check your order below, then pay securely with any card.' : 'We set this order up for you. Check it over below, then pay securely with any card — no account needed.'}
           </p>
         )}
         {!paid && !isCancelled && !payable && wholesale && (
@@ -180,10 +182,10 @@ export function OrderConfirmation() {
             }} />
             <div style={{
               position: 'absolute', top: 16, left: 20,
-              width: `calc((100% - 40px) * ${currentIdx / (STATUS_PIPELINE.length - 1)})`,
+              width: `calc((100% - 40px) * ${currentIdx / (pipeline.length - 1)})`,
               height: 2, background: 'var(--brand)', zIndex: 1, transition: 'width .4s',
             }} />
-            {STATUS_PIPELINE.map((s, i) => (
+            {pipeline.map((s, i) => (
               <div key={s} style={{ position: 'relative', zIndex: 2, textAlign: 'center', flex: 1 }}>
                 <div style={{
                   width: 32, height: 32, borderRadius: '50%',
@@ -301,13 +303,18 @@ export function OrderConfirmation() {
         </div>
       )}
 
-      {viewer === 'link' && (
+      {viewer === 'link' && !shopOrder && (
         <p className="muted" style={{ textAlign: 'center', marginTop: '1.5rem' }}>
           To see every order, sign in to the wholesale portal.
         </p>
       )}
+      {shopOrder && (
+        <p className="muted" style={{ textAlign: 'center', marginTop: '1.5rem' }}>
+          Keep this page: the link in your receipt email opens it again. We email tracking when your order ships.
+        </p>
+      )}
       <div className="row" style={{ justifyContent: 'center', marginTop: '1.5rem', flexWrap: 'wrap' }}>
-        <Link to={`/retailer/orders/${encodeURIComponent(order.number)}`} className="btn">Open in the wholesale portal</Link>
+        {shopOrder ? <Link to="/shop" className="btn">Back to the shop</Link> : <Link to={`/retailer/orders/${encodeURIComponent(order.number)}`} className="btn">Open in the wholesale portal</Link>}
         <Link to="/" className="btn secondary">Comic Bistro home</Link>
       </div>
     </div>
