@@ -66,7 +66,7 @@ export function BistroLayout() {
         <div className="container">
           <Link to="/" className="cb-wordmark" aria-label="Comic Bistro home">
             <img ref={beeSpot} className={`cb-bee${flying ? ' away' : ''}`} src="/brand/mascot-fly.webp" alt="" width={1000} height={667} data-testid="mascot-landed" />
-            <img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={900} height={263} />
+            <img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={1200} height={354} />
           </Link>
           <nav className="cb-nav">{links}</nav>
           <div className="cb-doors">{doors}</div>
@@ -85,7 +85,7 @@ export function BistroLayout() {
       <footer className="cb-footer">
         <div className="container cols">
           <div>
-            <div className="cb-wordmark small"><img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={32} height={32} loading="lazy" /><img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={900} height={263} loading="lazy" /></div>
+            <div className="cb-wordmark small"><img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={32} height={32} loading="lazy" /><img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={1200} height={354} loading="lazy" /></div>
             <p className="dim">Independent comics, served to every shop. A quarterly catalog, wholesale ordering, printing to the count, and payouts that add up.</p>
           </div>
           <div>
