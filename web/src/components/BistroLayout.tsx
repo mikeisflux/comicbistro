@@ -96,8 +96,16 @@ export function BistroLayout() {
             <ul>
               <li><Link to="/about">About</Link></li>
               <li><Link to="/contact">Contact</Link></li>
-              <li><Link to="/terms">Terms</Link></li>
               <li><Link to="/login">Sign in</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4>Legal</h4>
+            <ul>
+              <li><Link to="/terms">Terms of Service</Link></li>
+              <li><Link to="/privacy">Privacy Policy</Link></li>
+              <li><Link to="/returns">Returns &amp; Refunds</Link></li>
+              <li><Link to="/copyright">Copyright &amp; Content</Link></li>
             </ul>
           </div>
         </div>

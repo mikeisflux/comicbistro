@@ -686,7 +686,7 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
 .cb-nav.vertical a, .cb-doors.vertical .door { display: block; text-align: left; }
 .cb-main { min-height: 60vh; }
 .cb-footer { background: var(--coffee); color: #e9dcc3; padding: 3rem 0 1.5rem; margin-top: 3rem; border-top: 4px solid var(--honey); }
-.cb-footer .cols { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 2rem; }
+.cb-footer .cols { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 2rem; }
 .cb-footer h4 { color: var(--honey); font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; margin-bottom: .6rem; }
 .cb-footer ul { list-style: none; padding: 0; margin: 0; }
 .cb-footer li { margin-bottom: .45rem; }
@@ -699,3 +699,8 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
   .cb-footer .cols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 520px) { .cb-footer .cols { grid-template-columns: 1fr; } }
+
+/* ---- Legal pages ---- */
+.legal p, .legal li { line-height: 1.65; }
+.legal ul, .legal ol { padding-left: 1.25rem; }
+.legal li { margin: .35rem 0; }

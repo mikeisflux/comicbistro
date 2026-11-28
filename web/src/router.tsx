@@ -10,7 +10,8 @@ import { ResetPassword } from './pages/ResetPassword';
 import { AccountLayout, AccountProfile, AccountPassword } from './pages/Account';
 import { AccountSetup } from './pages/AccountSetup';
 import { OrderConfirmation } from './pages/OrderConfirmation';
-import { About, Contact, Terms } from './pages/StaticPages';
+import { About, Contact } from './pages/StaticPages';
+import { Copyright, Privacy, Returns, Terms } from './pages/Legal';
 import { Specs } from './pages/Specs';
 
 import { PrintOnDemand } from './pages/pod/PrintOnDemand';
@@ -132,6 +133,9 @@ export const router = createBrowserRouter([
       },
       { path: 'about', element: <About /> },
       { path: 'terms', element: <Terms /> },
+      { path: 'privacy', element: <Privacy /> },
+      { path: 'returns', element: <Returns /> },
+      { path: 'copyright', element: <Copyright /> },
       { path: 'contact', element: <Contact /> },
     ],
   },

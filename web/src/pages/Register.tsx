@@ -63,6 +63,7 @@ export function Register() {
         <button className="btn" style={{ width: '100%', marginTop: '1rem' }} disabled={busy}>
           {busy ? 'Creating account…' : 'Register'}
         </button>
+        <p className="muted" style={{ fontSize: '.82rem', margin: '.75rem 0 0' }}>By registering you agree to our <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
       </form>
       <p style={{ marginTop: '1rem' }} className="muted">
         Already have one? <Link to="/login">Log in</Link>

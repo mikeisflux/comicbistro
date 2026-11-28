@@ -119,5 +119,7 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   forced through `/account/setup`.
 - Public URLs: `/` (landing; `/publishers` and `/retailers` scroll to their sections),
   `/catalog`, `/catalog/:key`, `/apply`, `/handbook`, `/specs`, `/pos`, `/publishers/:slug`.
+  Legal pages (`web/src/pages/Legal.tsx`): `/terms`, `/privacy`, `/returns`, `/copyright`; they point at
+  the portals for rates and allowances instead of quoting them, so keep numbers out of them.
   `/distribution/*` and `/print-on-demand/*` redirect to the same pages at the root.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.
