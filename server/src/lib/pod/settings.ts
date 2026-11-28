@@ -25,7 +25,13 @@ export interface PodSettings {
   programName: string;
   intro: string;
   tiers: RetailerTier[];
-  /** Our commission on wholesale sales when we print and ship (bps). */
+  /**
+   * Our commission: one rate on what shops pay at wholesale, the same however the book is printed or shipped
+   * (bps). Printing is charged separately and never changes it. The three fields below mirror this rate; they
+   * are kept because the ledger code reads them by fulfillment.
+   */
+  commissionBps: number;
+  /** Mirrors commissionBps. */
   commissionBpsPrintedByUs: number;
   /** …and when the publisher ships from a purchase order (bps). */
   commissionBpsPartnerShips: number;
@@ -44,6 +50,8 @@ export interface PodSettings {
   publisherTerms: string;
   /** Where applications and FOC notices go; the store email when blank. */
   notifyEmail: string;
+  /** The lowest cover price a listing may carry (cents); 0 = no floor. */
+  minMsrpCents: number;
   /** One-time fee a publisher pays per series once it is accepted (cents); 0 turns it off. */
   listingFeeCents: number;
   /** Interior page counts a listing may use (must match our press). */
@@ -124,16 +132,18 @@ export const DEFAULT_POD_SETTINGS: PodSettings = {
     { name: 'Tier II', minCents: 10100, discountBps: 4500 },
     { name: 'Tier III', minCents: 25100, discountBps: 5000 },
   ],
-  commissionBpsPrintedByUs: 500,
-  commissionBpsPartnerShips: 1000,
+  commissionBps: 1500,
+  commissionBpsPrintedByUs: 1500,
+  commissionBpsPartnerShips: 1500,
   commissionBpsConsignment: 1500,
   returnAllowanceByTier: [2, 4, 8],
   publishersSelfAssignBarcodes: true,
   retailerMinOrderCents: 0,
   retailerShipping: { mode: 'billed_later', flatCents: 0 },
   retailerTerms: 'Orders are final at the catalog’s final order cutoff (FOC). Shipping is billed at cost when the order ships. Payment is due on invoice.',
-  publisherTerms: 'Approved listings appear in the next open catalog. Wholesale sales are paid out per catalog cycle, less our commission and any printing charges.',
+  publisherTerms: 'Approved listings appear in the next open catalog. Wholesale sales are paid out per catalog cycle, less our 15% commission on wholesale. Printing, when we print, is charged separately.',
   notifyEmail: '',
+  minMsrpCents: 999,
   listingFeeCents: 15000,
   pageCountStep: 4,
   minPageCount: 8,
@@ -162,14 +172,17 @@ export function normalizePodSettings(raw: unknown): PodSettings {
     .sort((a, b) => a.minCents - b.minCents);
   const ship = (r.retailerShipping && typeof r.retailerShipping === 'object' ? r.retailerShipping : {}) as Record<string, unknown>;
   const step = int(r.pageCountStep, d.pageCountStep, 1, 64);
+  const rate = int(r.commissionBps, d.commissionBps, 0, 9999);
   return {
     enabled: r.enabled === undefined ? d.enabled : Boolean(r.enabled),
     programName: String(r.programName ?? d.programName).trim() || d.programName,
     intro: String(r.intro ?? d.intro),
     tiers: tiers.length ? tiers : d.tiers,
-    commissionBpsPrintedByUs: int(r.commissionBpsPrintedByUs, d.commissionBpsPrintedByUs, 0, 9999),
-    commissionBpsPartnerShips: int(r.commissionBpsPartnerShips, d.commissionBpsPartnerShips, 0, 9999),
-    commissionBpsConsignment: int(r.commissionBpsConsignment, d.commissionBpsConsignment, 0, 9999),
+    // One rate. Per-fulfillment rates saved before this was a single setting are ignored on purpose.
+    commissionBps: rate,
+    commissionBpsPrintedByUs: rate,
+    commissionBpsPartnerShips: rate,
+    commissionBpsConsignment: rate,
     returnAllowanceByTier: (Array.isArray(r.returnAllowanceByTier) ? r.returnAllowanceByTier : d.returnAllowanceByTier).map((n) => int(n, 0, 0, 10_000)),
     publishersSelfAssignBarcodes: r.publishersSelfAssignBarcodes === undefined ? d.publishersSelfAssignBarcodes : Boolean(r.publishersSelfAssignBarcodes),
     retailerMinOrderCents: int(r.retailerMinOrderCents, d.retailerMinOrderCents),
@@ -177,6 +190,7 @@ export function normalizePodSettings(raw: unknown): PodSettings {
     retailerTerms: String(r.retailerTerms ?? d.retailerTerms),
     publisherTerms: String(r.publisherTerms ?? d.publisherTerms),
     notifyEmail: String(r.notifyEmail ?? '').trim(),
+    minMsrpCents: int(r.minMsrpCents, d.minMsrpCents, 0, 100_000),
     listingFeeCents: int(r.listingFeeCents, d.listingFeeCents, 0, 10_000_00),
     pageCountStep: step,
     minPageCount: int(r.minPageCount, d.minPageCount, 1),
@@ -231,6 +245,7 @@ export function publicPodSettings(s: PodSettings) {
     intro: s.intro,
     tiers: s.tiers,
     // Our commission is a selling point for publishers, so it is public.
+    commissionBps: s.commissionBps,
     commissionBpsPrintedByUs: s.commissionBpsPrintedByUs,
     commissionBpsPartnerShips: s.commissionBpsPartnerShips,
     commissionBpsConsignment: s.commissionBpsConsignment,
@@ -240,6 +255,7 @@ export function publicPodSettings(s: PodSettings) {
     retailerShipping: s.retailerShipping,
     retailerTerms: s.retailerTerms,
     publisherTerms: s.publisherTerms,
+    minMsrpCents: s.minMsrpCents,
     listingFeeCents: s.listingFeeCents,
     pageCountStep: s.pageCountStep,
     minPageCount: s.minPageCount,

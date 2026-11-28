@@ -58,7 +58,8 @@ function Done({ title, body, cta }: { title: string; body: string; cta?: { to: s
 function PublisherForm() {
   const { user } = useAuth();
   const [f, setF] = useState({ name: '', contactName: user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '', contactEmail: user?.email ?? '', website: '', titles: '', finishedIssues: '', sampleUrl: '', salesHistory: '', message: '', fulfillment: 'PRINTED_BY_US' });
-  const { data: landing } = useLoad<{ settings: { listingFeeCents?: number } }>('/pod');
+  const { data: landing } = useLoad<{ settings: { listingFeeCents?: number; minMsrpCents?: number } }>('/pod');
+  const minPrice = '$' + ((landing?.settings.minMsrpCents ?? 999) / 100).toFixed(2);
   const fee = landing?.settings.listingFeeCents ?? 15000;
   const feeText = `$${(fee / 100).toFixed(fee % 100 ? 2 : 0)}`;
   const [busy, setBusy] = useState(false);
@@ -74,7 +75,7 @@ function PublisherForm() {
     <form onSubmit={submit} className="split wide-left">
       <div className="panel rise stack" style={{ gap: '1rem' }}>
         <div><h2 className="display-md">About your imprint</h2><p className="dim tight" style={{ fontSize: '.9rem' }}>Tell us who you are and show us the work. Applying is free and nothing here is binding.</p></div>
-        <div className="notice info" data-testid="juried-note"><div><b>This is a juried catalog.</b> Not every application is approved. We look for titles with two or three issues already finished and production quality that holds up next to the mainstream books on a shop's shelf. We would rather carry fewer books we can stand behind than list everything sent to us.</div></div>
+        <div className="notice info" data-testid="juried-note"><div><b>This is a juried catalog.</b> Not every application is approved. We look for titles with two or three issues already finished and production quality that holds up next to the mainstream books on a shop's shelf. We would rather carry fewer books we can stand behind than list everything sent to us. Every book in the catalog carries a cover price of at least {minPrice}.</div></div>
         <div className="form-grid">
           <div className="field span-2"><label>Publisher / imprint name</label><input required value={f.name} onChange={set('name')} placeholder="Midnight Press" /></div>
           <div className="field"><label>Your name</label><input required value={f.contactName} onChange={set('contactName')} /></div>
@@ -98,7 +99,7 @@ function PublisherForm() {
       <aside className="stack rise rise-1">
         <div className="panel accent"><h3>What happens next</h3><ol style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>Our review team reads the work and replies by email. Not every title is accepted.</li><li>If you're accepted, you get a portal login and list your first title.</li><li>Each listing is reviewed; PDFs are preflighted on upload.</li><li>Once a series is approved, you pay its one-time {feeText} listing fee.</li><li>Paid series go into the next catalog.</li></ol></div>
         {fee > 0 && <div className="panel" data-testid="fee-panel"><h3>The listing fee</h3><p className="dim tight" style={{ fontSize: '.92rem' }}><b>{feeText} per series, once.</b> It covers every issue and every cover of that series. You pay it only after we approve the series, never to apply, and it is not refundable once the series is listed.</p></div>}
-        <div className="panel"><h3>What you'll need</h3><ul style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>Cover image (JPG/PNG) for the catalog</li><li>Cover and interior PDFs with 0.125" bleed</li><li>Cover price, page count, trim size</li><li>A UPC if you have one (we can work without)</li></ul><Link to="/specs" className="pbtn soft sm" style={{ marginTop: '.75rem' }}>File prep guide</Link></div>
+        <div className="panel"><h3>What you'll need</h3><ul style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>Cover image (JPG/PNG) for the catalog</li><li>Cover and interior PDFs with 0.125" bleed</li><li>Cover price ({minPrice} minimum), page count, trim size</li><li>A UPC if you have one (we can work without)</li></ul><Link to="/specs" className="pbtn soft sm" style={{ marginTop: '.75rem' }}>File prep guide</Link></div>
       </aside>
     </form>
   );

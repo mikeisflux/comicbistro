@@ -254,7 +254,7 @@ const listingBody = z.object({
   description: opt(5000), synopsis: opt(5000), writer: opt(200), artist: opt(200), coverArtist: opt(200),
   genres: z.array(str(40)).max(10).optional(), bisac: z.array(str(20)).max(5).optional(),
   incentiveRatio: opt(20), incentiveQualifierKey: opt(40), reorderable: z.boolean().optional(),
-  fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS', 'CONSIGNMENT']).optional(),
+  fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS']).optional(),
   catalogKey: opt(40),
 });
 
@@ -326,6 +326,12 @@ for (const [action, to] of [['approve', 'APPROVED'], ['changes', 'CHANGES_REQUES
     const id = String(req.params.id);
     const l = await prisma.listing.findUnique({ where: { id }, select: { id: true, cycleId: true, cycle: { select: { status: true } } } });
     if (!l) throw new HttpError(404, 'Listing not found');
+    if (to === 'APPROVED' || to === 'SCHEDULED') {
+      const { minMsrpCents } = await getPodSettings();
+      const price = (await prisma.listing.findUnique({ where: { id: l.id }, select: { msrpCents: true } }))?.msrpCents ?? 0;
+      const usd = (c: number) => '$' + (c / 100).toFixed(2);
+      if (price < minMsrpCents) throw new HttpError(400, `The cover price is ${usd(price)}; the catalog minimum is ${usd(minMsrpCents)}. Raise the price (or change the minimum in Distribution settings) before approving.`);
+    }
     let target: ListingStatusKey = to;
     // Approving raises the one-time listing fee for a new series; the listing waits for it.
     const fee = to === 'APPROVED' || to === 'SCHEDULED' ? await ensureListingFee(l.id, actorOf(req)) : null;
@@ -458,7 +464,7 @@ router.post('/listings/import', csvUpload.single('file'), async (req, res) => {
     const colorRaw = get(r, C.color).toLowerCase();
     const interiorColor = /b\s*&\s*w|black|grey|gray|bw/.test(colorRaw) ? 'bw' : colorRaw ? 'color' : null;
     const fulRaw = get(r, C.fulfillment).toLowerCase();
-    const fulfillment = /publisher|ships|partner/.test(fulRaw) ? 'PARTNER_SHIPS' : /consign|stock|inventory/.test(fulRaw) ? 'CONSIGNMENT' : 'PRINTED_BY_US';
+    const fulfillment = /publisher|ships|partner/.test(fulRaw) ? 'PARTNER_SHIPS' : 'PRINTED_BY_US';
     preview.push({ row: i + 1, title, msrpCents, pageCount, problems: rowProblems });
     if (dryRun) continue;
     try {

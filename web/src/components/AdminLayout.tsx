@@ -115,7 +115,6 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('pod') && <Item to="/admin/pod/fulfillment">Fulfillment</Item>}
         {show('pod') && <Item to="/admin/pod/production">Production</Item>}
         {show('pod') && <Item to="/admin/pod/purchase-orders">Purchase orders</Item>}
-        {show('pod') && <Item to="/admin/pod/inventory">Inventory</Item>}
         {show('pod') && <Item to="/admin/pod/returns">Returns</Item>}
         {show('pod') && <Item to="/admin/pod/payouts">Payouts</Item>}
         {show('pod') && <Item to="/admin/pod/files">Files</Item>}

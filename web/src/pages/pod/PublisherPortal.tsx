@@ -10,7 +10,7 @@ import { useAuth } from '../../store/auth';
 import { getViewAs, isPodStaff, onViewAsChange } from '../../lib/view-as';
 import { ViewAsBanner, ViewAsPicker } from '../../components/pod/view-as';
 import { useSeo } from '../../lib/seo';
-import { money, dateShort, dateTime, pct, LISTING_STATUS, FORMAT_LABELS, FULFILLMENT_LABELS, TRIM_PRESETS, AGE_RATINGS, GENRES, type Listing, type PublicSettings, type PodEvent, type ListingFeeView } from '../../lib/pod';
+import { money, dateShort, dateTime, pct, LISTING_STATUS, FORMAT_LABELS, FULFILLMENT_LABELS, FULFILLMENT_CHOICES, TRIM_PRESETS, AGE_RATINGS, GENRES, type Listing, type PublicSettings, type PodEvent, type ListingFeeView } from '../../lib/pod';
 import { Avatar, Barcode, Bars, CoverArt, CycleTimeline, Drawer, Empty, Events, FileSlot, Kpi, Pill, StatusPill, Thumb, TonePill, errText, useFlash, useLoad } from '../../components/pod/ui';
 import { PURCHASE_STATUS, STATEMENT_STATUS, CYCLE_STATUS } from '../../lib/pod';
 
@@ -168,7 +168,7 @@ export function PublisherDashboard() {
           </div>
           <div className="panel">
             <div className="panel-head"><h3>Your terms</h3></div>
-            <dl className="spec"><dt>Commission, we print</dt><dd>{pct(me.partner.commissionBpsPrintedByUs)}</dd><dt>Commission, you ship</dt><dd>{pct(me.partner.commissionBpsPartnerShips)}</dd><dt>Printing</dt><dd>Charged per copy against your payout</dd><dt>Payout</dt><dd>A statement per catalog cycle</dd></dl>
+            <dl className="spec"><dt>Commission</dt><dd>{pct(me.partner.commissionBpsPrintedByUs)} of wholesale, however the book is printed or shipped</dd><dt>Printing</dt><dd>Charged per copy, separately from the commission</dd><dt>Payout</dt><dd>A statement per catalog cycle</dd></dl>
           </div>
           {me.statements.length > 0 && (
             <div className="panel">
@@ -274,7 +274,7 @@ export function ListingForm({ value, onChange, cycles, settings, disabled, admin
       <div className="panel">
         <h3>Specs &amp; price</h3>
         <div className="form-grid" style={{ marginTop: '.75rem' }}>
-          <div className="field"><label>Cover price (USD)</label><input required type="number" min="0" step="0.01" value={value.msrp} onChange={set('msrp')} /><span className="hint">What a reader pays. Shops buy at a tier discount off this.</span></div>
+          <div className="field"><label>Cover price (USD)</label><input required type="number" min={admin ? 0 : (settings?.minMsrpCents ?? 999) / 100} step="0.01" value={value.msrp} onChange={set('msrp')} /><span className="hint">What a reader pays. Shops buy at a tier discount off this. <b>Minimum {money(settings?.minMsrpCents ?? 999)}</b> for every book in the catalog.</span></div>
           <div className="field"><label>Interior pages {!pagesOk && <span className="err">multiple of {step}, {settings?.minPageCount ?? 8}–{settings?.maxPageCount ?? 200}</span>}</label><input required type="number" min={settings?.minPageCount ?? 8} step={step} value={value.pageCount} onChange={set('pageCount')} /></div>
           <div className="field span-2"><label>Trim size</label>
             <div className="seg" style={{ marginBottom: '.5rem' }}>{TRIM_PRESETS.map((t) => <button type="button" key={t.label} className={preset?.label === t.label ? 'on' : ''} onClick={() => onChange({ ...value, trimWidthIn: String(t.w), trimHeightIn: String(t.h) })}>{t.label}</button>)}</div>
@@ -283,8 +283,8 @@ export function ListingForm({ value, onChange, cycles, settings, disabled, admin
           <div className="field"><label>Interior</label><div className="seg">{[['color', 'Full color'], ['bw', 'Black & white']].map(([k, l]) => <button type="button" key={k} className={value.interiorColor === k ? 'on' : ''} onClick={() => onChange({ ...value, interiorColor: k! })}>{l}</button>)}</div></div>
           <div className="field"><label>Language</label><input value={value.language} onChange={set('language')} /></div>
           <div className="field span-2"><label>Fulfillment</label>
-            <div className="seg">{Object.entries(FULFILLMENT_LABELS).map(([k, l]) => <button type="button" key={k} className={value.fulfillment === k ? 'on' : ''} onClick={() => onChange({ ...value, fulfillment: k })}>{l}</button>)}</div>
-            <span className="hint">{value.fulfillment === 'PRINTED_BY_US' ? `We print to the ordered count and ship; printing is charged per copy, commission ${settings ? pct(settings.commissionBpsPrintedByUs) : '5%'}.` : value.fulfillment === 'CONSIGNMENT' ? `You send us stock; we store it and ship every order from it; commission ${settings ? pct(settings.commissionBpsConsignment) : '15%'} covers receiving, storage and handling.` : `You ship from stock on the purchase order we send after FOC; commission ${settings ? pct(settings.commissionBpsPartnerShips) : '10%'}.`}</span>
+            <div className="seg">{FULFILLMENT_CHOICES.map((k) => <button type="button" key={k} className={value.fulfillment === k ? 'on' : ''} onClick={() => onChange({ ...value, fulfillment: k })}>{FULFILLMENT_LABELS[k]}</button>)}</div>
+            <span className="hint">{value.fulfillment === 'PRINTED_BY_US' ? 'We print to the ordered count and ship. Printing is charged per copy.' : 'You ship from stock on the purchase order we send after FOC.'} Our commission is {settings ? pct(settings.commissionBps) : '15%'} of wholesale either way; printing never changes it.</span>
           </div>
         </div>
       </div>

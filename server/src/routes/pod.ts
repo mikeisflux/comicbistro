@@ -259,6 +259,8 @@ partner.get('/listings', async (req, res) => {
   res.json({ listings: rows.map((l) => ({ ...presentListing(l, 'partner'), unitsSold: soldBy[l.id] ?? 0 })), statuses: Object.entries(LISTING_STATUS_LABELS).map(([key, label]) => ({ key, label })) });
 });
 
+const dollars = (cents: number) => '$' + (cents / 100).toFixed(2);
+
 const partnerListingBody = z.object({
   cycleId: str(40).nullable().optional(),
   title: str(200), seriesName: opt(200), seriesCode: opt(12), issueNumber: opt(20), coverDescription: opt(200), variantNumber: opt(20), upc: opt(20),
@@ -266,7 +268,7 @@ const partnerListingBody = z.object({
   pageCount: num.int().min(1).max(2000).nullable().optional(), trimWidthIn: num.min(1).max(30).nullable().optional(), trimHeightIn: num.min(1).max(30).nullable().optional(),
   interiorColor: z.enum(['color', 'bw']).nullable().optional(), weightOz: num.min(0).nullable().optional(), msrpCents: num.int().min(0).max(1_000_000).optional(),
   description: opt(5000), synopsis: opt(5000), writer: opt(200), artist: opt(200), coverArtist: opt(200), genres: z.array(str(40)).max(10).optional(),
-  incentiveRatio: opt(20), incentiveQualifierKey: opt(40), reorderable: z.boolean().optional(), fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS', 'CONSIGNMENT']).optional(),
+  incentiveRatio: opt(20), incentiveQualifierKey: opt(40), reorderable: z.boolean().optional(), fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS']).optional(),
 });
 
 async function ownListing(req: Request) {
@@ -345,6 +347,8 @@ partner.post('/listings/:id/submit', async (req, res) => {
   const problems: string[] = [];
   if (!l.title) problems.push('a title');
   if (!l.msrpCents) problems.push('a cover price');
+  const { minMsrpCents } = await getPodSettings();
+  if (l.msrpCents && l.msrpCents < minMsrpCents) throw new HttpError(400, `The cover price must be at least ${dollars(minMsrpCents)}. That is the minimum for every book in our catalog.`);
   if (!l.pageCount) problems.push('the page count');
   if (!l.trimWidthIn || !l.trimHeightIn) problems.push('the trim size');
   if (!l.cycleId) problems.push('a catalog to go in');

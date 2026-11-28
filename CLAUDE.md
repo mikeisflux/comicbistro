@@ -166,4 +166,10 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
 - Press releases live in `web/src/pages/Press.tsx` (`/press`, `/press/:slug`; add new ones to `RELEASES`). The
   Divinity Comics network banner (`components/NetworkBanner.tsx`, served by IndieCrowdfund) sits in the public
   footer only: never on the portals, cart, account or pay pages.
+- Every listing has a cover-price floor (`PodSettings.minMsrpCents`, $9.99): refused at publisher submit and at
+  staff approve, and stated on `/apply`, the handbook, the landing FAQ and the listing form.
+- Commission is one rate (`PodSettings.commissionBps`, 15%) on the wholesale total, the same whether we print or the
+  publisher ships; printing is a separate ledger line and never changes it. The three per-fulfillment fields mirror
+  it. Consignment is not offered: the enum value and its code paths remain for safety, but no form offers it and the
+  Inventory page is out of the menu.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

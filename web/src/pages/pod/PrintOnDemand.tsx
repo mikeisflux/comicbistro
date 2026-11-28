@@ -116,7 +116,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
             <ul>
               <li>A juried catalog: we look for 2 to 3 finished issues and mainstream-quality work</li>
               <li>No print minimums, no inventory, no fulfillment</li>
-              <li>Keep {s ? `${(100 - s.commissionBpsPrintedByUs / 100).toFixed(0)}%` : '95%'} of wholesale when we print &amp; ship{s ? `, ${(100 - s.commissionBpsPartnerShips / 100).toFixed(0)}% when you ship` : ''}</li>
+              <li>One flat {s ? pct(s.commissionBps) : '15%'} commission on wholesale, whether we print or you ship</li>
               <li>Automatic preflight on every PDF before it reaches the press</li>
               <li>A statement every cycle: units, wholesale, printing, your payout</li>
             </ul>
@@ -206,7 +206,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
         <div className="faq">
           <details><summary>Does every title get in?</summary><p>No. The catalog is juried: our review team reads every submission, and we accept titles with two or three issues already finished and production quality that holds up next to mainstream books. Shops trust the catalog because we do not list everything sent to us.</p></details>
           <details><summary>What does it cost a publisher to list?</summary><p>Applying is free. Once a series is accepted there is a one-time listing fee of {s ? money(s.listingFeeCents) : '$150'} for that series, covering every issue and cover. After that we earn a commission on wholesale sales, and when we print your title the printing is charged per copy against your payout at our public price. If nothing sells, you owe nothing.</p></details>
-          <details><summary>Who sets the cover price?</summary><p>You do. Shops buy at a discount off that cover price, by tier. Your payout is the wholesale total less our commission and any printing.</p></details>
+          <details><summary>Who sets the cover price?</summary><p>You do, starting at {s ? money(s.minMsrpCents) : '$9.99'}, the minimum for every book in the catalog. Shops buy at a discount off that cover price, by tier. Your payout is the wholesale total less our commission and any printing.</p></details>
           <details><summary>Can a shop change its order?</summary><p>Yes, freely, until the final order cutoff. After FOC the order is final: we print to the count and the publisher is paid on it.</p></details>
           <details><summary>What file checks do you run?</summary><p>Every cover and interior PDF is checked for opening, page count, consistent page size, two-page spreads, trim size and bleed the moment it is uploaded. Fonts, color and resolution are checked by a person before press.</p></details>
           <details><summary>Do you carry inventory?</summary><p>No. Each cycle prints exactly what shops ordered plus any extra copies the publisher adds on. Publisher-shipped titles never touch our warehouse.</p></details>

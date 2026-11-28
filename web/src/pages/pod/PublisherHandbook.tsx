@@ -54,7 +54,7 @@ export function PublisherHandbook() {
         <p>One listing per sellable cover. A variant cover is its own listing (use <em>Duplicate as variant</em> on the dashboard). Each listing needs:</p>
         <ul>
           <li><b>The book:</b> title, series, issue number, cover description, format, series code (3–6 letters), UPC.</li>
-          <li><b>Specs &amp; price:</b> cover price (shops buy at a discount off it), page count (a multiple of {s?.pageCountStep ?? 4}, {s?.minPageCount ?? 8}–{s?.maxPageCount ?? 200}), trim size, color or black &amp; white, fulfillment method.</li>
+          <li><b>Specs &amp; price:</b> cover price (<b>{s ? money(s.minMsrpCents) : '$9.99'} minimum</b> for every book we list; shops buy at a discount off it), page count (a multiple of {s?.pageCountStep ?? 4}, {s?.minPageCount ?? 8}–{s?.maxPageCount ?? 200}), trim size, color or black &amp; white, fulfillment method.</li>
           <li><b>Copy &amp; credits:</b> synopsis (shown to shops and readers), description, writer, artist, cover artist, genres, rating.</li>
           <li><b>Catalog &amp; rules:</b> which catalog cycle, incentive ratio for retailer-incentive covers, whether shops may reorder.</li>
           <li><b>Files:</b> a cover image for the catalog, and for titles we print a cover PDF and an interior PDF.</li>
@@ -79,10 +79,10 @@ export function PublisherHandbook() {
 
         <H id="fulfillment" icon={<Truck size={22} style={{ color: 'var(--p-violet)' }} />}>7. Fulfillment options</H>
         <ul>
-          <li><b>Printed &amp; shipped by Comic Bistro</b> — commission {s ? pct(s.commissionBpsPrintedByUs) : '5%'}; printing charged per copy at our public price.</li>
-          <li><b>Shipped by the publisher</b> — commission {s ? pct(s.commissionBpsPartnerShips) : '10%'}; after FOC you get a purchase order with ship-to addresses; acknowledge it and mark it shipped in the portal.</li>
-          <li><b>Consignment</b> — you send stock to us, we store and ship it; commission {s ? pct(s.commissionBpsConsignment) : '15%'} covers receiving, storage and handling.</li>
+          <li><b>Printed &amp; shipped by Comic Bistro</b> — we print to the count the shops ordered and ship; printing is charged per copy at our public price.</li>
+          <li><b>Shipped by the publisher</b> — after FOC you get a purchase order with ship-to addresses; acknowledge it and mark it shipped in the portal.</li>
         </ul>
+        <p><b>Commission is {s ? pct(s.commissionBps) : '15%'} of what shops pay at wholesale, the same for both.</b> It is taken on the wholesale total. Printing charges are a separate line and never raise or lower it.</p>
         <p>You can also order printed copies of any approved title for yourself from <Link to="/publisher/print-orders">Print copies</Link>; they are priced at our public rate and charged against your next payout.</p>
 
         <H id="money" icon={<HandCoins size={22} style={{ color: 'var(--p-violet)' }} />}>8. Money &amp; payouts</H>
