@@ -1,7 +1,7 @@
 /**
- * The mascot's hello: every time the site loads she flies a loop across the
- * page and lands on the wordmark. Moving between pages inside the site does
- * not replay it; a fresh load or a return visit does. Never for visitors who
+ * The mascot's hello, on the home page only (BistroLayout mounts this at `/`):
+ * every time the home page opens she flies a loop across it and lands on the
+ * wordmark. Other pages never show it. Never for visitors who
  * ask for reduced motion, and she never takes a click (pointer-events: none). The path lives in global.css
  * (`mascot-path`); swap `/brand/mascot.webp` to change the art.
  */

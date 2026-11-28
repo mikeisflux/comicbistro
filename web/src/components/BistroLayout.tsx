@@ -46,7 +46,7 @@ export function BistroLayout() {
   );
   return (
     <>
-      <MascotFlyby />
+      {pathname === '/' && <MascotFlyby />}
       <header className="cb-header">
         <div className="container">
           <Link to="/" className="cb-wordmark" aria-label="Comic Bistro home">
