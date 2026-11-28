@@ -3,7 +3,7 @@
  * the doors into the portals) and the footer. Everything public renders
  * inside it; the admin has its own shell (AdminLayout).
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 import { isPodStaff } from '../lib/view-as';
@@ -15,6 +15,16 @@ export function BistroLayout() {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!loaded) void load(); }, [loaded, load]);
   useEffect(() => { setOpen(false); }, [pathname]);
+  // The mascot sits beside the logo. On the home page she flies in first and
+  // lands there (MascotFlyby); until she lands her spot is held but empty.
+  const beeSpot = useRef<HTMLImageElement>(null);
+  const wantsFlight = () => pathname === '/' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [flying, setFlying] = useState(wantsFlight);
+  useEffect(() => {
+    setFlying(wantsFlight());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+  const land = useCallback(() => setFlying(false), []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -46,11 +56,11 @@ export function BistroLayout() {
   );
   return (
     <>
-      {pathname === '/' && <MascotFlyby />}
+      {flying && <MascotFlyby landingSpot={beeSpot} onLand={land} />}
       <header className="cb-header">
         <div className="container">
           <Link to="/" className="cb-wordmark" aria-label="Comic Bistro home">
-            <img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={40} height={40} />
+            <img ref={beeSpot} className={`cb-bee${flying ? ' away' : ''}`} src="/brand/mascot-fly.webp" alt="" width={1000} height={667} data-testid="mascot-landed" />
             <img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={900} height={263} />
           </Link>
           <nav className="cb-nav">{links}</nav>

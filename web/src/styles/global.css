@@ -714,20 +714,14 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
 .hero-pod .container { position: relative; z-index: 1; }
 @media (max-width: 1100px) { .hero-mascot { display: none; } }
 
-/* The hello: on every load she flies a loop across the page and lands on the wordmark. */
-.mascot-flyby { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; width: clamp(110px, 16vw, 210px); will-change: transform, opacity; animation: mascot-path 5.2s cubic-bezier(.45, .05, .35, 1) forwards; }
+/* She sits beside the logo. On the home page MascotFlyby flies her in and lands her exactly here. */
+.cb-bee { display: block; height: 58px; width: auto; margin: -8px .35rem -8px -.25rem; flex: none; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); transition: opacity .12s linear; }
+.cb-bee.away { opacity: 0; }
+@media (max-width: 520px) { .cb-bee { height: 46px; margin: -6px .25rem -6px -.2rem; } }
+/* The flight itself is computed in MascotFlyby.tsx; this is only the flyer and her bob. */
+.mascot-flyby { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; width: clamp(150px, 20vw, 280px); will-change: transform, opacity; opacity: 0; }
 .mascot-flyby img { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 18px rgba(0,0,0,.35)); animation: mascot-bob .42s ease-in-out infinite alternate; }
-@keyframes mascot-bob { from { transform: translateY(-5px) rotate(-3deg); } to { transform: translateY(5px) rotate(3deg); } }
-@keyframes mascot-path {
-  0%   { transform: translate(-25vw, 62vh) scale(.8) rotate(8deg); opacity: 0; }
-  6%   { opacity: 1; }
-  24%  { transform: translate(22vw, 30vh) scale(1) rotate(-6deg); }
-  44%  { transform: translate(62vw, 46vh) scale(1.08) rotate(7deg); }
-  60%  { transform: translate(78vw, 16vh) scale(.95) rotate(-8deg); }
-  76%  { transform: translate(44vw, 9vh) scale(.8) rotate(-12deg); }
-  92%  { transform: translate(6vw, 1vh) scale(.36) rotate(-4deg); opacity: 1; }
-  100% { transform: translate(1vw, -2vh) scale(.16) rotate(0deg); opacity: 0; }
-}
+@keyframes mascot-bob { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .mascot-flyby { display: none; } }
 
 /* ---- Brand art cut from the banner: the logo, the open-book flourish, the cup-and-honey scene ---- */
