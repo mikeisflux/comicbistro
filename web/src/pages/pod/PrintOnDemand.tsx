@@ -36,6 +36,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
       {/* ---------------------------------------------------------------- Hero */}
       <section className="hero-dark hero-pod">
         <div className="grain" />
+        <img className="hero-mascot" src="/brand/mascot.webp" alt="The Comic Bistro bee" width={665} height={824} />
         <div className="container">
           <div className="hero-grid">
             <div>
