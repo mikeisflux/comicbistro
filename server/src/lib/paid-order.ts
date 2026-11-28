@@ -2,7 +2,7 @@ import { redeemCouponForOrder } from './coupons.js';
 
 /**
  * Everything that follows an order becoming paid, whichever path got it
- * there — the browser's capture, the PayPal webhook, "check with PayPal":
+ * there — the browser's confirm, the payment webhook, staff mark-paid:
  * the discount code, if one was used, counts one more redemption.
  *
  * Callers guard with the paid compare-and-set so this runs once per order.
@@ -17,7 +17,7 @@ export function paidStatusFor(status: string): string {
 /**
  * The "you paid" email for whichever kind of order this is: the storefront
  * confirmation, or the wholesale receipt for a shop. Every path that marks an
- * order paid (browser capture, PayPal webhook, staff mark-paid) sends through
+ * order paid (browser confirm, payment webhook, staff mark-paid) sends through
  * here so a shop never gets the storefront's proofs-and-printing email.
  */
 export async function sendPaidReceipt(orderId: string): Promise<void> {

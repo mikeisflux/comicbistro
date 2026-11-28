@@ -223,47 +223,37 @@ function StoreSection() {
 
 function PaymentsSection() {
   const { settings, save } = useSettings();
-  const clientIdSet = Boolean(String(settings['paypal.clientId'] ?? '').trim());
-  const clientSecretSet = Boolean(String(settings['paypal.clientSecret'] ?? '').trim());
+  const set = (key: string) => Boolean(String(settings[key] ?? '').trim());
+  const webhookUrl = `${window.location.origin}/api/webhooks/divinity`;
   return (
     <>
       <div className="admin-card">
-        <h3>PayPal</h3>
+        <h3>Card payments (Divinity)</h3>
         <p className="muted">
-          Configure your PayPal credentials here — they're stored encrypted (AES-GCM).
-          Mode <code>sandbox</code> uses <code>api-m.sandbox.paypal.com</code>; <code>live</code> uses <code>api-m.paypal.com</code>.
+          Shops pay their invoices in a white-label checkout embedded on the order page. The card form is
+          served by Divinity inside a frame, so no card data and no processor script touches this site.
+          Credentials are stored encrypted (AES-GCM).
         </p>
         {/* Decoy fields: some browsers ignore autoComplete="off" but will dump
             saved logins into the FIRST email/password fields they see in a form.
-            Sacrificing two hidden inputs spares the real PayPal fields below. */}
+            Sacrificing two hidden inputs spares the real fields below. */}
         <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
           <input type="text" name="username" autoComplete="username" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
           <input type="password" name="password" autoComplete="current-password" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
-          <div>
-            <label>Environment</label>
-            <select value={(settings['paypal.environment'] as string) ?? 'sandbox'} onChange={(e) => save('paypal.environment', e.target.value)}>
-              <option value="sandbox">Sandbox</option>
-              <option value="live">Live</option>
-            </select>
-          </div>
-          <Field
-            label="Client ID"
-            value={settings['paypal.clientId']}
-            onSave={(v) => save('paypal.clientId', v)}
-            placeholder="A21AA…"
-          />
+          <Field label="Partner ID" value={settings['divinity.partnerId']} onSave={(v) => save('divinity.partnerId', v)} />
+          <Field label="API key" value={settings['divinity.apiKey']} onSave={(v) => save('divinity.apiKey', v)} type="password" placeholder="paste to update (encrypted)" />
           <p className="muted" style={{ fontSize: '.8rem', margin: '-.25rem 0 .75rem' }}>
-            {clientIdSet
-              ? '✓ Client ID saved.'
-              : 'Not saved yet. Paste the long Client ID from your PayPal app (looks like A21AA…), then click out of the field.'}
+            {set('divinity.apiKey') ? '✓ API key saved (encrypted). Card payments are on.' : 'Not saved yet. Until it is, the order page says online payment is unavailable.'}
           </p>
-          <Field label="Client secret" value={settings['paypal.clientSecret']} onSave={(v) => save('paypal.clientSecret', v)} type="password" placeholder="paste to update (encrypted)" />
+          <Field label="Webhook secret" value={settings['divinity.webhookSecret']} onSave={(v) => save('divinity.webhookSecret', v)} type="password" placeholder="paste to update (encrypted)" />
           <p className="muted" style={{ fontSize: '.8rem', margin: '-.25rem 0 .75rem' }}>
-            {clientSecretSet ? '✓ Client secret saved (encrypted).' : 'Not saved yet.'}
+            {set('divinity.webhookSecret') ? '✓ Webhook secret saved (encrypted).' : 'Not saved yet.'} Webhook URL to register with Divinity: <code>{webhookUrl}</code>
           </p>
-          <Field label="Webhook ID" value={settings['paypal.webhookId']} onSave={(v) => save('paypal.webhookId', v)} />
-          <Toggle label="Enable PayPal button" value={settings['paypal.enablePaypalButton'] ?? true} onSave={(v) => save('paypal.enablePaypalButton', v)} />
-          <Toggle label="Enable credit/debit card fields" value={settings['paypal.enableCard'] ?? true} onSave={(v) => save('paypal.enableCard', v)} />
+          <Field label="API URL (optional)" value={settings['divinity.apiUrl']} onSave={(v) => save('divinity.apiUrl', v)} placeholder="https://divinitycoin.com/internal" />
+          <p className="muted" style={{ fontSize: '.8rem', margin: '-.25rem 0 0' }}>
+            The checkout shows the store logo (Store → Logo URL) and takes its colors from this site.
+            Divinity must allow this site’s address to embed the checkout.
+          </p>
         </form>
       </div>
     </>

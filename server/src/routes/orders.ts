@@ -1,14 +1,15 @@
 /**
  * A shop's order as the pay link opens it: whoever holds the link (`?t=`) or
  * the signed-in owner sees it and, while it waits for its money, pays it
- * with PayPal or a card.
+ * by card in the checkout embedded on the page.
  */
 import { Router, type Request } from 'express';
 import { prisma } from '../db.js';
 import { HttpError } from '../middleware/error.js';
 import { verifyOrderView } from '../lib/order-view.js';
 import { orderPayable } from '../lib/manual-order.js';
-import { createPaypalApprovalForOrder, capturePaypalOrder } from '../lib/payments/paypal/index.js';
+import { checkoutSurfaceFor } from '../lib/payments/divinity/checkout.js';
+import { confirmOrderCheckout, startOrderCheckout } from '../lib/payments/divinity/order-payment.js';
 
 const router = Router();
 
@@ -53,7 +54,7 @@ router.get('/:number', async (req, res) => {
 // ---- Paying for an order staff set up (the pay link's page) ----
 // Whoever holds the link (`?t=`), or the signed-in owner, may pay — and only
 // while the order is still waiting for its money.
-async function orderForPayer(req: Request) {
+async function orderForPayer(req: Request, opts: { mustBePayable: boolean } = { mustBePayable: true }) {
   const number = String(req.params.number);
   const sessionUser = req.session?.sub;
   const linkedOrderId = verifyOrderView(req.query.t ?? (req.body as { t?: unknown } | undefined)?.t);
@@ -68,26 +69,28 @@ async function orderForPayer(req: Request) {
     },
   });
   if (!order) throw new HttpError(404, 'Order not found');
-  if (!(await orderPayable(order))) throw new HttpError(409, 'This order is not waiting for a payment.');
+  if (opts.mustBePayable && !(await orderPayable(order))) throw new HttpError(409, 'This order is not waiting for a payment.');
   return order;
 }
 
-// The PayPal SDK on the order page calls this when the customer clicks Pay.
-router.post('/:number/pay/paypal/create', async (req, res) => {
+// The order page calls this to open the checkout it embeds. Phones on
+// WebKit and in-app browsers get the same checkout as a full page instead.
+router.post('/:number/pay/checkout', async (req, res) => {
   const order = await orderForPayer(req);
-  const r = await createPaypalApprovalForOrder({ orderId: order.id, description: `Comic Bistro wholesale order ${order.number}` });
-  res.json({ paypalOrderId: r.paypalOrderId });
+  const asked = (req.body as { surface?: unknown } | undefined)?.surface;
+  const surface = asked === 'embed' || asked === 'redirect' ? asked : checkoutSurfaceFor(req.headers['user-agent']);
+  res.json(await startOrderCheckout(order.id, surface));
 });
 
-// …and this once PayPal has the customer's approval. The capture marks the
-// order paid, settles stock and the code, and sends the confirmation.
-router.post('/:number/pay/paypal/capture/:paypalOrderId', async (req, res) => {
-  const order = await orderForPayer(req);
-  const paypalOrderId = String(req.params.paypalOrderId);
-  const payment = await prisma.payment.findFirst({ where: { orderId: order.id, providerRef: paypalOrderId } });
-  if (!payment) throw new HttpError(404, 'That payment does not belong to this order.');
-  const result = await capturePaypalOrder(paypalOrderId);
-  res.json({ status: result.status, orderNumber: result.orderNumber });
+// ...and this when the checkout says it is done (or the payer comes back from
+// the full-page checkout with ?session_id=). The answer comes from the
+// payment service, never from the browser: a completed session marks the
+// order paid, settles the code and sends the receipt.
+router.post('/:number/pay/confirm', async (req, res) => {
+  const order = await orderForPayer(req, { mustBePayable: false });
+  const sessionId = String((req.body as { sessionId?: unknown } | undefined)?.sessionId ?? '');
+  if (!sessionId) throw new HttpError(400, 'Which checkout session?');
+  res.json(await confirmOrderCheckout(order.id, sessionId));
 });
 
 

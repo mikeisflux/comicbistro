@@ -22,7 +22,7 @@ import newsletterRoutes from './routes/newsletter.js';
 import accountRoutes from './routes/account.js';
 import contactRoutes from './routes/contact.js';
 import mailgunWebhookRoutes from './routes/webhooks/mailgun.js';
-import paypalWebhookRoutes from './routes/webhooks/paypal.js';
+import divinityWebhookRoutes from './routes/webhooks/divinity.js';
 import fileRoutes from './routes/files.js';
 import { retailerApi } from './routes/pod.js';
 import podRoutes from './routes/pod.js';
@@ -78,7 +78,7 @@ app.use('/api/contact', contactRoutes);
 // Stable, never-expiring URLs for stored files (signs R2 links on demand).
 app.use('/api/files', fileRoutes);
 app.use('/api/webhooks/mailgun', mailgunWebhookRoutes);
-app.use('/api/webhooks/paypal', paypalWebhookRoutes);
+app.use('/api/webhooks/divinity', divinityWebhookRoutes);
 app.use('/api/pod', podRoutes);
 app.use('/api/admin', adminRoutes);
 

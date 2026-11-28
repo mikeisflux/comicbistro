@@ -19,3 +19,18 @@ npm run dev                 # API :4100, site :5200
 
 Production: `/opt/comicbistro`, pm2 (`ecosystem.config.cjs`) behind nginx
 (`deploy/nginx.conf`), deployed with `npm run deploy`.
+
+## Card payments
+
+Shops pay their invoices by card in Divinity's white-label hosted checkout,
+embedded on the order page. To switch it on for a deployment:
+
+1. Put the partner ID, API key and webhook secret in Admin → Settings →
+   Payments (stored encrypted), or `DIVINITY_PARTNER_ID`, `DIVINITY_API_KEY`
+   and `DIVINITY_WEBHOOK_SECRET` in `.env`.
+2. Register `https://<site>/api/webhooks/divinity` as the webhook URL with
+   Divinity.
+3. Have Divinity allow the site's address to embed the checkout in a frame.
+
+Until the API key is set, the order page says online payment is unavailable
+and staff can still mark orders paid by hand.

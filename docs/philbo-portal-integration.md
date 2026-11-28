@@ -84,7 +84,7 @@ Judged against what Printing Comics already has (configurator pricing, cart/chec
 |---|---|
 | The React app itself (pages, inline styles, hand-rolled routing, `firebase-mock.js`) | React 18 JSX against a localStorage mock; ours is React 19 TypeScript with a router, auth, and an API. Porting components one-for-one costs more than rebuilding pages on our `web/` conventions using their logic. |
 | Supabase (Auth, RLS, Storage, Edge Functions) | We already have users/roles, API keys, sessions, media storage and email in Express + Prisma. Running a second database and auth system next to ours doubles ops. Take the *schema* and the PL/pgSQL *logic* as reference for Prisma models and TypeScript. |
-| Stripe checkout + webhook | We are on PayPal (cart, pay links, manual orders). Skip. |
+| Stripe checkout + webhook | We take cards through Divinity hosted checkout (pay links, manual orders). Skip. |
 | Google Drive upload function | Our media is on disk behind nginx with `MediaFile` rows; no need. |
 | POD ordering page and its price table | Our configurator already does this better (real paper/cover options, spreadsheet-driven pricing, packing, shipping). The crowdfunding vs public schedule idea is the only takeaway (see §6). |
 | Brand assets, catalogs, videos, bundled HTML | Not ours, and not needed. |
@@ -121,7 +121,7 @@ Judged against what Printing Comics already has (configurator pricing, cart/chec
 | incentive eligibility | — | port `incentive-variants.js` as-is (pure TS). |
 | CSV catalog export / order-form upload | — | port `retailer-csv.js` + `csv-order.js`; mount as `GET /api/retailer/cycles/:id/catalog.csv` and `POST …/order-upload`. |
 | standing orders | — | later. |
-| invoices, payment | PayPal pay link (`manual-order.ts`) | reuse the pay-link flow; retailer orders are created unpaid and paid from the order page, or marked paid by staff. Net terms later. |
+| invoices, payment | card pay link (`manual-order.ts`) | reuse the pay-link flow; retailer orders are created unpaid and paid from the order page, or marked paid by staff. Net terms later. |
 
 ### 5.4 Production
 

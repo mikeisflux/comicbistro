@@ -31,8 +31,9 @@ export async function orderPayLink(orderId: string, number: string): Promise<str
 
 /**
  * Can the customer pay for this order on its page? Only a staff-created order
- * that is still waiting for its money — and not one whose PayPal payment is
- * already in flight (an eCheck clearing), which must not be paid twice.
+ * that is still waiting for its money — and not one with a payment already
+ * in flight (a pending row holding the processor's answer), which must not
+ * be paid twice.
  */
 export async function orderPayable(order: { id: string; source: string | null; status: string; paymentStatus: string; totalCents: number }): Promise<boolean> {
   // Staff-placed orders are paid before anything prints. Wholesale (retailer)
@@ -55,8 +56,8 @@ export async function markOrderPaid(orderId: string, how: { provider: string; re
   const by = actor.name ?? actor.email ?? 'staff';
   const label = PAYMENT_METHODS.find((m) => m.key === how.provider)?.label ?? how.provider;
   await prisma.$transaction(async (tx) => {
-    // A PayPal approval the customer never finished is just clutter now; a
-    // payment PayPal is still clearing (it has PayPal's answer stored) stays.
+    // A checkout the customer never finished is just clutter now; a payment
+    // still clearing (it has the processor's answer stored) stays.
     const pending = await tx.payment.findMany({ where: { orderId, status: 'PENDING' }, select: { id: true, rawPayload: true } });
     const stale = pending.filter((p) => p.rawPayload == null).map((p) => p.id);
     if (stale.length) await tx.payment.deleteMany({ where: { id: { in: stale } } });

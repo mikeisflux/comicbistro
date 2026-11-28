@@ -367,7 +367,7 @@ model Payment {
   id              String        @id @default(cuid())
   order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   orderId         String
-  provider        String        @default("paypal")
+  provider        String        @default("divinity")
   providerRef     String?
   amountCents     Int
   status          PaymentStatus @default(PENDING)

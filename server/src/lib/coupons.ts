@@ -97,7 +97,7 @@ export async function incrementCouponUsage(couponId: string): Promise<void> {
 
 /**
  * Count the order's discount code as used — once the order is PAID, not when
- * it is created. PayPal's button calls order creation afresh on every click,
+ * it is created. Checkout can be opened afresh on every visit to the pay page,
  * so counting at creation burned a one-use code on the first closed popup
  * and silently charged full price on the retry.
  */

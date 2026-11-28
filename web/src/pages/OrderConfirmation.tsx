@@ -79,7 +79,7 @@ interface Order {
 
 const STATUS_PIPELINE = ['PENDING', 'PAID', 'IN_PRODUCTION', 'SHIPPED', 'DELIVERED'] as const;
 
-/** A shop's order as the pay link opens it: status, totals, lines, and the PayPal / card payment while it waits. */
+/** A shop's order as the pay link opens it: status, totals, lines, and the card payment while it waits. */
 export function OrderConfirmation() {
   const { number } = useParams();
   // `?t=` is the view link checkout hands the buyer who just placed this
@@ -145,18 +145,18 @@ export function OrderConfirmation() {
         {payable && (
           <p className="muted" style={{ margin: '.75rem auto 0', maxWidth: 560 }}>
             {wholesale
-              ? (shipped ? 'Your books have shipped. This is the invoice for them: pay securely with PayPal or any card.' : 'Your wholesale order, with shipping at cost. Check it over below, then pay securely with PayPal or any card.')
-              : 'We set this order up for you. Check it over below, then pay securely with PayPal or any card — no account needed.'}
+              ? (shipped ? 'Your books have shipped. This is the invoice for them: pay securely with any card.' : 'Your wholesale order, with shipping at cost. Check it over below, then pay securely with any card.')
+              : 'We set this order up for you. Check it over below, then pay securely with any card — no account needed.'}
           </p>
         )}
         {!paid && !isCancelled && !payable && wholesale && (
           <p className="muted" style={{ margin: '.75rem auto 0', maxWidth: 560 }}>
-            {order.payments.some((p) => p.status === 'PENDING') ? 'Your payment is still clearing at PayPal; we will email the receipt the moment it does.' : 'This order is open for ordering changes until the final order cutoff. The invoice to pay comes once the catalog locks and shipping is set.'}
+            {order.payments.some((p) => p.status === 'PENDING') ? 'Your payment is still clearing; we will email the receipt the moment it does.' : 'This order is open for ordering changes until the final order cutoff. The invoice to pay comes once the catalog locks and shipping is set.'}
           </p>
         )}
         {!paid && !isCancelled && !payable && !wholesale && (
           <div style={{ background: '#fff3cd', border: '1px solid #f0d58c', borderRadius: 8, padding: '.75rem 1rem', margin: '1rem auto 0', maxWidth: 560, textAlign: 'left', fontSize: '.92rem' }}>
-            <strong>Your payment is still processing at PayPal.</strong> Some payments (bank transfers, payments under review) take a little while to clear. We’ll email you the moment it does, and nothing goes to print until then. <strong>Please don’t pay again</strong> — if the payment doesn’t clear, we’ll let you know.
+            <strong>Your payment is still processing.</strong> Some payments (payments under review) take a little while to clear. We’ll email you the moment it does, and nothing goes to print until then. <strong>Please don’t pay again</strong> — if the payment doesn’t clear, we’ll let you know.
           </div>
         )}
       </div>

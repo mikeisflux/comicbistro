@@ -22,7 +22,7 @@ Run `npm` commands from the repo root unless noted.
   - `src/lib/pod/` — everything Distribution (see below); `src/lib/` — shared: settings,
     crypto, mailgun, `email-html.ts` (wrap/btn/esc/storeName/baseUrl), customer accounts and
     magic links, storage/R2, `manual-order.ts` (pay link, payable, mark paid), `paid-order.ts`,
-    `payments/paypal/`, email campaigns/threads/attachments, permissions, sessions
+    `payments/divinity/` (card payments), email campaigns/threads/attachments, permissions, sessions
   - `src/generated/prisma/` — generated client (gitignored); `dist/` — build output
 - `web/` — React SPA: the public site, the publisher portal (`/publisher`), the wholesale
   portal (`/retailer`) and the admin (`/admin`). `src/pages/pod/*` are the site and portals,
@@ -79,8 +79,20 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
 - Wholesale orders are billed later: shipping is set when packed, so they are payable
   (`orderPayable`, the portal `payLink`, `/order/:number?t=…&pay=1`) while PENDING, SHIPPED or
   DELIVERED and paying keeps a shipped status (`paidStatusFor`). Every paid path sends the
-  wholesale receipt through `sendPaidReceipt`; a PayPal DENIED goes through
-  `cancelRetailerOrder`; a paid order is voided with a refund record from `/admin/pod/orders`.
+  wholesale receipt through `sendPaidReceipt`; a paid order is voided with a refund record
+  from `/admin/pod/orders`.
+- Card payments are Divinity's white-label hosted checkout (`lib/payments/divinity/`, the same
+  partner API IndieCrowdfund uses), embedded in an iframe on the order page
+  (`web/src/components/PayOrderCard.tsx`); no processor script loads on our origin. The page
+  opens a session (`POST /api/orders/:number/pay/checkout`, one per order total via the
+  idempotency key), the frame reports by postMessage, and the outcome is always read back from
+  Divinity (`/pay/confirm` → `confirmOrderCheckout`). `recordOrderPaid` is the one place a card
+  payment marks an order paid; the signed webhook (`/api/webhooks/divinity`,
+  `X-Webhook-Signature: t=…,v1=…`) calls it too, and a compare-and-set lets only one settle.
+  iPhones, iPads and in-app browsers get the checkout as a full page and return with
+  `?session_id=`. Our order id travels as the API's `pledgeId`. A declined card leaves the
+  order open to pay; a refund made at Divinity is noted on the order and staff void it.
+  Credentials: Admin → Settings → Payments (`divinity.*`, encrypted) or `DIVINITY_*` in `.env`.
 - Shipping is shared: we ship our lines from `/admin/pod/fulfillment`, the publisher theirs
   from the purchase order (carrier + tracking); `lib/pod/fulfillment.ts` marks the order
   SHIPPED and sends the shipped email (with the POS invoice attached) once every line has gone.

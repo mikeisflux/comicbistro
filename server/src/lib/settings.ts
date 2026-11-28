@@ -6,8 +6,8 @@ import { decryptSecret, encryptSecret, maskSecret } from './crypto.js';
  * but returned plaintext when read by server-side services.
  */
 export const SECRET_KEYS = new Set<string>([
-  'paypal.clientSecret',
-  'paypal.webhookId',
+  'divinity.apiKey',
+  'divinity.webhookSecret',
   'mailgun.apiKey',
   'mailgun.webhookSigningKey',
   'r2.accessKeyId',
@@ -33,13 +33,11 @@ export const SETTING_KEYS = {
     currency: 'store.currency',
     publicUrl: 'store.publicUrl',
   },
-  paypal: {
-    environment: 'paypal.environment', // "sandbox" | "live"
-    clientId: 'paypal.clientId',
-    clientSecret: 'paypal.clientSecret',
-    webhookId: 'paypal.webhookId',
-    enableCard: 'paypal.enableCard',
-    enablePaypalButton: 'paypal.enablePaypalButton',
+  divinity: {
+    apiKey: 'divinity.apiKey',
+    partnerId: 'divinity.partnerId',
+    webhookSecret: 'divinity.webhookSecret',
+    apiUrl: 'divinity.apiUrl', // optional override of the partner API endpoint
   },
   r2: {
     enabled: 'r2.enabled',
@@ -73,10 +71,10 @@ function envFallback(key: string): unknown {
   switch (key) {
     case 'shipping.rateAdjustBps': return Number(process.env.SHIPPING_RATE_ADJUST_BPS ?? 0) || 0;
     case 'shipping.chargeBoxCost': return process.env.SHIPPING_CHARGE_BOX_COST !== 'false';
-    case 'paypal.environment':  return process.env.PAYPAL_ENV ?? 'sandbox';
-    case 'paypal.clientId':     return process.env.PAYPAL_CLIENT_ID ?? '';
-    case 'paypal.clientSecret': return process.env.PAYPAL_CLIENT_SECRET ?? '';
-    case 'paypal.webhookId':    return process.env.PAYPAL_WEBHOOK_ID ?? '';
+    case 'divinity.apiKey':        return process.env.DIVINITY_API_KEY ?? '';
+    case 'divinity.partnerId':     return process.env.DIVINITY_PARTNER_ID ?? '';
+    case 'divinity.webhookSecret': return process.env.DIVINITY_WEBHOOK_SECRET ?? '';
+    case 'divinity.apiUrl':        return process.env.DIVINITY_API_URL ?? '';
     case 'r2.enabled':              return process.env.R2_ENABLED === 'true';
     case 'r2.accountId':            return process.env.R2_ACCOUNT_ID ?? '';
     case 'r2.accessKeyId':          return process.env.R2_ACCESS_KEY_ID ?? '';
@@ -179,25 +177,6 @@ export async function listAllSettings(): Promise<Record<string, unknown>> {
     }
   }
   return out;
-}
-
-export async function getPaypalConfig() {
-  const [environment, clientId, clientSecret, webhookId, enableCard, enableButton] = await Promise.all([
-    getSetting<string>('paypal.environment'),
-    getSetting<string>('paypal.clientId'),
-    getSetting<string>('paypal.clientSecret'),
-    getSetting<string>('paypal.webhookId'),
-    getSetting<boolean>('paypal.enableCard'),
-    getSetting<boolean>('paypal.enablePaypalButton'),
-  ]);
-  return {
-    environment: environment === 'live' ? 'live' : 'sandbox',
-    clientId: clientId ?? '',
-    clientSecret: clientSecret ?? '',
-    webhookId: webhookId ?? '',
-    enableCard: enableCard ?? true,
-    enableButton: enableButton ?? true,
-  };
 }
 
 export async function getR2Config() {

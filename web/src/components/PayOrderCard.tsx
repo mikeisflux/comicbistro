@@ -1,19 +1,78 @@
 /**
- * Paying for an order staff set up: PayPal buttons and card fields on the
- * order's own page, reached from the emailed pay link. The server creates
- * the PayPal order for the stored total and captures it.
+ * Paying for an order: the card checkout embedded on the order's own page,
+ * reached from the emailed pay link.
+ *
+ * The checkout is Divinity's white-label hosted page in an iframe. The card
+ * form, 3-D Secure and every processor script live inside that frame; this
+ * page loads none of them. The frame talks to us by postMessage
+ * (`ready`, `resize`, `complete`), and whatever it says, the outcome is
+ * always read back from our own server before the shop is told anything.
+ *
+ * iPhones, iPads and in-app browsers cannot be trusted with a card form in a
+ * nested frame (the keyboard does not open), so they get the same checkout as
+ * a full page and come back here with `?session_id=`.
  */
-import { useEffect, useState } from 'react';
-import {
-  PayPalButtons,
-  PayPalCardFieldsForm,
-  PayPalCardFieldsProvider,
-  PayPalScriptProvider,
-} from '@paypal/react-paypal-js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, formatMoney } from '../api/client';
-import { usePayPalCardFields } from '@paypal/react-paypal-js';
 
-interface PaypalConfig { clientId: string | null; environment: 'sandbox' | 'live'; enableCard: boolean; enableButton: boolean }
+type Surface = 'embed' | 'redirect';
+type ConfirmStatus = 'paid' | 'pending' | 'failed' | 'expired' | 'canceled';
+interface Checkout { checkoutUrl: string; sessionId: string; surface: Surface; alreadyComplete: boolean }
+interface Confirm { status: ConfirmStatus; message?: string }
+
+const NAMESPACE = 'divinitycoin-checkout';
+const INITIAL_HEIGHT = 480;
+
+function surfaceForThisBrowser(): Surface {
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'redirect';
+  // iPadOS reports as a desktop Mac; the touch screen gives it away.
+  if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return 'redirect';
+  if (/FBAN|FBAV|FB_IAB|Instagram|Twitter|TwitterAndroid|Line\/|Snapchat|TikTok|musical_ly|Pinterest|; wv\)|GSA\//i.test(ua)) return 'redirect';
+  return 'embed';
+}
+
+/** `#abc`, `#aabbcc` or `rgb(…)` as six hex digits, or null. */
+function toHex(value: string): string | null {
+  const v = value.trim();
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v);
+  if (hex) {
+    const h = (hex[1] ?? '').toLowerCase();
+    return h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  }
+  const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(v);
+  return rgb ? rgb.slice(1, 4).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('') : null;
+}
+
+/** Our colors for the checkout, read from the page's tokens so it follows the site. */
+function siteTheme(surface: Surface): { bg: string; text: string; accent: string } {
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string, fallback: string) => toHex(style.getPropertyValue(name)) ?? fallback;
+  return {
+    bg: surface === 'embed' ? 'ffffff' : token('--bg', 'fffbf3'), // the card it sits in, or the page
+    text: token('--ink', '1a1208'),
+    accent: token('--brand', 'c8871a'),
+  };
+}
+
+function themedUrl(checkoutUrl: string, surface: Surface): string {
+  try {
+    const url = new URL(checkoutUrl);
+    const theme = siteTheme(surface);
+    url.searchParams.set('bg', theme.bg);
+    url.searchParams.set('text', theme.text);
+    url.searchParams.set('accent', theme.accent);
+    return url.toString();
+  } catch {
+    return checkoutUrl;
+  }
+}
+
+function describeError(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error && err.message) return err.message;
+  return 'Payment failed. Please try again.';
+}
 
 export function PayOrderCard({ number, viewToken, totalCents, onPaid }: {
   number: string;
@@ -21,96 +80,111 @@ export function PayOrderCard({ number, viewToken, totalCents, onPaid }: {
   totalCents: number;
   onPaid: (status: 'paid' | 'pending') => void;
 }) {
-  const [cfg, setCfg] = useState<PaypalConfig | null>(null);
-  const [cfgError, setCfgError] = useState<string | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [checkout, setCheckout] = useState<Checkout | null>(null);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<'paid' | 'pending' | null>(null);
+  const [surface] = useState<Surface>(surfaceForThisBrowser);
+  // A session id in the address bar means the payer just came back from the full-page checkout.
+  const [returnedSession] = useState(() => new URLSearchParams(window.location.search).get('session_id'));
+
+  const base = `/orders/${encodeURIComponent(number)}/pay`;
+  const q = viewToken ? `?t=${encodeURIComponent(viewToken)}` : '';
 
   useEffect(() => {
-    void fetch('/api/config/paypal', { credentials: 'include' })
+    void fetch('/api/config/payments', { credentials: 'include' })
       .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(`API ${r.status}`))))
-      .then((j) => setCfg({ clientId: j.clientId || null, environment: j.environment === 'live' ? 'live' : 'sandbox', enableCard: j.enableCard !== false, enableButton: j.enableButton !== false }))
-      .catch((e) => setCfgError(String(e?.message ?? e)));
+      .then((j) => setEnabled(j.enabled === true))
+      .catch(() => setEnabled(false));
   }, []);
 
-  const q = viewToken ? `?t=${encodeURIComponent(viewToken)}` : '';
-  const createOrder = async (): Promise<string> => {
-    setError(null);
-    try {
-      const r = await api.post<{ paypalOrderId: string }>(`/orders/${encodeURIComponent(number)}/pay/paypal/create${q}`);
-      return r.paypalOrderId;
-    } catch (e) {
-      // The SDK swallows this into a generic onError; show the server's reason first.
-      setError(describeError(e));
-      throw e;
-    }
-  };
-  const onApprove = async (data: { orderID: string }, actions?: { restart?: () => unknown }) => {
-    setError(null);
-    try {
-      const r = await api.post<{ status: string }>(`/orders/${encodeURIComponent(number)}/pay/paypal/capture/${encodeURIComponent(data.orderID)}${q}`);
-      const status = r.status === 'COMPLETED' ? 'paid' : 'pending';
-      setResult(status);
-      onPaid(status);
-    } catch (e: any) {
-      setError(describeError(e));
-      // A declined instrument: let the buyer pick another card or funding source.
-      if (e instanceof ApiError && (e.details as any)?.issue === 'INSTRUMENT_DECLINED' && actions?.restart) void actions.restart();
-    }
-  };
+  const confirm = useCallback((sessionId: string) => api.post<Confirm>(`${base}/confirm${q}`, { sessionId }), [base, q]);
 
-  const unavailable = !!cfgError || (!!cfg && !cfg.clientId);
+  const finish = useCallback((c: Confirm) => {
+    if (c.status === 'paid') {
+      setResult('paid');
+      onPaid('paid');
+    } else if (c.status === 'pending') {
+      setResult('pending');
+    } else {
+      setCheckout(null);
+      setError(c.message ?? 'The payment did not go through. Please try again.');
+    }
+  }, [onPaid]);
+
+  const start = useCallback(async () => {
+    setError(null);
+    setStarting(true);
+    try {
+      const c = await api.post<Checkout>(`${base}/checkout${q}`, { surface });
+      if (c.alreadyComplete) { finish(await confirm(c.sessionId)); return; }
+      if (c.surface === 'redirect') { window.location.assign(themedUrl(c.checkoutUrl, 'redirect')); return; }
+      setCheckout(c);
+    } catch (e) {
+      setError(describeError(e));
+    } finally {
+      setStarting(false);
+    }
+  }, [base, q, surface, confirm, finish]);
+
+  // On arrival: settle a checkout the payer is returning from, or open the
+  // embedded one straight away. The full-page checkout waits for a click.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (enabled !== true || arrived.current) return;
+    arrived.current = true;
+    if (returnedSession) {
+      void confirm(returnedSession).then(finish).catch((e) => setError(describeError(e)));
+    } else if (surface === 'embed') {
+      void start();
+    }
+  }, [enabled, returnedSession, surface, confirm, finish, start]);
+
+  // A payment still settling: keep asking until it lands.
+  useEffect(() => {
+    if (result !== 'pending') return;
+    const sessionId = checkout?.sessionId ?? returnedSession;
+    if (!sessionId) return;
+    const timer = setInterval(() => {
+      void confirm(sessionId).then((c) => { if (c.status !== 'pending') finish(c); }).catch(() => undefined);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [result, checkout, returnedSession, confirm, finish]);
+
   return (
     <section id="pay" className="admin-card pay-order" data-testid="pay-order" aria-label="Pay for this order">
       <div className="spread" style={{ alignItems: 'baseline', flexWrap: 'wrap', gap: '.5rem' }}>
         <h3 style={{ margin: 0 }}>Pay {formatMoney(totalCents)}</h3>
-        <span className="muted" style={{ fontSize: '.85rem' }}>🔒 Secure payment · PayPal or any card · no account needed</span>
+        <span className="muted" style={{ fontSize: '.85rem' }}>🔒 Secure payment · any major card · no account needed</span>
       </div>
       {result === 'paid' ? (
         <p style={{ margin: '.75rem 0 0', fontWeight: 600, color: '#166534' }}>Paid — thank you! Your confirmation is on its way by email.</p>
       ) : result === 'pending' ? (
         <div style={{ background: '#fff3cd', border: '1px solid #f0d58c', borderRadius: 8, padding: '.75rem 1rem', marginTop: '.75rem', fontSize: '.92rem' }}>
-          <strong>PayPal accepted your payment and is still clearing it.</strong> We’ll email you the moment it does. Please don’t pay again.
+          <strong>Your payment is still being processed.</strong> This page updates by itself, and we’ll email you the moment it clears. Please don’t pay again.
         </div>
+      ) : enabled === null ? (
+        <p className="muted" style={{ margin: '.75rem 0 0' }}>Loading payment options…</p>
+      ) : !enabled ? (
+        <p className="muted" style={{ margin: '.75rem 0 0' }}>Online payment isn’t available right now. Reply to the email you received and we’ll sort it out another way.</p>
       ) : (
         <>
           {error && <div className="error" role="alert">{error}</div>}
-          {unavailable ? (
-            <p className="muted" style={{ margin: '.75rem 0 0' }}>Online payment isn’t available right now. Reply to the email you received and we’ll sort it out another way.</p>
-          ) : !cfg ? (
-            <p className="muted" style={{ margin: '.75rem 0 0' }}>Loading payment options…</p>
+          {checkout ? (
+            <CheckoutFrame
+              key={checkout.sessionId}
+              checkout={checkout}
+              confirm={confirm}
+              onDone={finish}
+              onError={(message) => { setCheckout(null); setError(message); }}
+            />
+          ) : starting ? (
+            <p className="muted" style={{ margin: '.75rem 0 0' }}>Opening secure checkout…</p>
           ) : (
-            <div style={{ marginTop: '1rem', maxWidth: 480 }}>
-              <PayPalScriptProvider
-                options={{
-                  clientId: cfg.clientId!,
-                  currency: 'USD',
-                  intent: 'capture',
-                  components: `buttons${cfg.enableCard ? ',card-fields' : ''}`,
-                  environment: cfg.environment === 'live' ? 'production' : 'sandbox',
-                }}
-              >
-                {cfg.enableButton && (
-                  <div style={{ marginBottom: '1rem' }}>
-                    <PayPalButtons
-                      style={{ layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay' }}
-                      createOrder={createOrder}
-                      onApprove={onApprove}
-                      onError={(err) => setError((prev) => prev ?? describeError(err))}
-                    />
-                  </div>
-                )}
-                {cfg.enableCard && (
-                  <div className="admin-card" style={{ margin: 0 }}>
-                    <h4 style={{ marginTop: 0 }}>Pay with card</h4>
-                    <PayPalCardFieldsProvider createOrder={createOrder} onApprove={onApprove} onError={(err) => setError((prev) => prev ?? describeError(err))}>
-                      <PayPalCardFieldsForm />
-                      <SubmitCardButton onError={(msg) => setError(msg)} />
-                    </PayPalCardFieldsProvider>
-                  </div>
-                )}
-              </PayPalScriptProvider>
-            </div>
+            <button className="btn" style={{ marginTop: '1rem' }} onClick={() => void start()} data-testid="pay-start">
+              {error ? 'Try again' : surface === 'redirect' ? 'Continue to secure checkout' : `Pay ${formatMoney(totalCents)} by card`}
+            </button>
           )}
         </>
       )}
@@ -118,25 +192,85 @@ export function PayOrderCard({ number, viewToken, totalCents, onPaid }: {
   );
 }
 
-function describeError(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
-  if (err instanceof Error) return err.message || 'Payment failed. Please try again.';
-  if (typeof err === 'string') return err;
-  const m = (err as any)?.message;
-  return typeof m === 'string' && m ? m : 'Payment failed. Please try again.';
-}
+function CheckoutFrame({ checkout, confirm, onDone, onError }: {
+  checkout: Checkout;
+  confirm: (sessionId: string) => Promise<Confirm>;
+  onDone: (c: Confirm) => void;
+  onError: (message: string) => void;
+}) {
+  const [ready, setReady] = useState(false);
+  const [height, setHeight] = useState(INITIAL_HEIGHT);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const finished = useRef(false);
+  // Fixed once: changing an iframe's src reloads it and wipes a half-typed card.
+  const [src] = useState(() => themedUrl(checkout.checkoutUrl, 'embed'));
+  const [origin] = useState(() => { try { return new URL(checkout.checkoutUrl).origin; } catch { return ''; } });
+  const { sessionId } = checkout;
 
-function SubmitCardButton({ onError }: { onError: (message: string) => void }) {
-  const { cardFieldsForm } = usePayPalCardFields();
-  const [submitting, setSubmitting] = useState(false);
-  const submit = async () => {
-    if (!cardFieldsForm) return;
-    setSubmitting(true);
+  // The frame's word is a hint; our server asks the payment service for the truth.
+  const settle = useCallback(async () => {
+    if (finished.current) return;
+    finished.current = true;
     try {
-      const state = await cardFieldsForm.getState();
-      if (!state.isFormValid) { onError('Please check the card number, expiry and security code.'); return; }
-      await cardFieldsForm.submit();
-    } catch (e) { onError(describeError(e)); } finally { setSubmitting(false); }
-  };
-  return <button className="btn" style={{ marginTop: '1rem', width: '100%' }} onClick={submit} disabled={submitting}>{submitting ? 'Processing…' : 'Pay with card'}</button>;
+      onDone(await confirm(sessionId));
+    } catch (e) {
+      onError(`We couldn’t verify your payment just now (${describeError(e)}). If your card was charged, this order will show as paid within a few minutes; please don’t pay twice.`);
+    }
+  }, [confirm, sessionId, onDone, onError]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (!origin || event.origin !== origin) return;
+      const data = event.data as { namespace?: unknown; type?: unknown; sessionId?: unknown; height?: unknown } | null;
+      if (!data || typeof data !== 'object' || data.namespace !== NAMESPACE || data.sessionId !== sessionId) return;
+      if (data.type === 'ready') {
+        // Sent on every load of the frame (again after 3-D Secure); answer each with our colors.
+        const theme = siteTheme('embed');
+        frame.current?.contentWindow?.postMessage({ namespace: NAMESPACE, type: 'theme', bg: `#${theme.bg}`, text: `#${theme.text}`, accent: `#${theme.accent}` }, origin);
+        setReady(true);
+      } else if (data.type === 'resize') {
+        if (typeof data.height === 'number' && data.height > 0) setHeight(data.height);
+      } else if (data.type === 'complete') {
+        void settle();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [origin, sessionId, settle]);
+
+  // Backstop for a `complete` message that never arrives: once the frame has
+  // been up a while, ask our server whether the session has ended.
+  useEffect(() => {
+    if (!ready) return;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const poll = async () => {
+      if (finished.current) return;
+      try {
+        const c = await confirm(sessionId);
+        if (finished.current || c.status === 'pending') return;
+        finished.current = true;
+        onDone(c);
+      } catch { /* try again next time */ }
+    };
+    const first = setTimeout(() => { void poll(); interval = setInterval(() => void poll(), 10_000); }, 30_000);
+    return () => { clearTimeout(first); if (interval) clearInterval(interval); };
+  }, [ready, confirm, sessionId, onDone]);
+
+  return (
+    <div style={{ position: 'relative', marginTop: '1rem', maxWidth: 560, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)', background: '#fff' }}>
+      {!ready && (
+        <div className="muted" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.95)', zIndex: 1 }}>
+          Loading secure checkout…
+        </div>
+      )}
+      <iframe
+        ref={frame}
+        src={src}
+        title="Secure checkout"
+        allow="payment *; publickey-credentials-get *"
+        data-testid="pay-frame"
+        style={{ display: 'block', width: '100%', height, border: 'none', transition: 'height 200ms ease' }}
+      />
+    </div>
+  );
 }

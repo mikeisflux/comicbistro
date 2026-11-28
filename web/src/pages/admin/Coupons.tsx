@@ -152,7 +152,7 @@ export function AdminCoupons() {
         site-wide discount is already reflected in each item's price, and the code comes
         off after that. With <strong>Also discounts shipping</strong> on, the same percent (or
         whatever is left of a fixed amount) comes off the shipping charge, so a 100% code
-        makes the whole order free and the customer is never sent to PayPal.
+        makes the whole order free and the customer is never sent to checkout.
       </p>
 
       <div className="admin-card" style={{ marginBottom: '2rem' }}>

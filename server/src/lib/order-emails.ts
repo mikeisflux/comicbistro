@@ -125,7 +125,7 @@ export async function sendPayRequestEmail(orderId: string, payUrl: string): Prom
         <tr style="font-weight:700"><td>Total</td><td style="text-align:right">${formatMoney(order.totalCents)}</td></tr>
       </table>
       <p style="margin-top:1.5rem"><a href="${payUrl}" style="display:inline-block;padding:12px 22px;background:#c61a22;color:#fff;text-decoration:none;border-radius:6px;font-weight:700">Pay ${formatMoney(order.totalCents)} now</a></p>
-      <p style="color:#666;font-size:0.9rem">Pay securely with PayPal or any major card — no account needed. The link works for 30 days. ${order.source === 'retailer' ? (order.status === 'SHIPPED' || order.status === 'DELIVERED' ? 'Your books have shipped; this is the invoice for them.' : 'Your books ship on the catalog schedule; shipping is billed at cost.') : 'Nothing ships or prints until the order is paid.'}</p>
+      <p style="color:#666;font-size:0.9rem">Pay securely with any major card — no account needed. The link works for 30 days. ${order.source === 'retailer' ? (order.status === 'SHIPPED' || order.status === 'DELIVERED' ? 'Your books have shipped; this is the invoice for them.' : 'Your books ship on the catalog schedule; shipping is billed at cost.') : 'Nothing ships or prints until the order is paid.'}</p>
       <p style="color:#666;font-size:0.9rem">Questions, or something not right? Just reply to this email.</p>
       <p style="margin-top:2rem;color:#666;font-size:0.9rem">${escape(storeName)}</p>
     </div>
