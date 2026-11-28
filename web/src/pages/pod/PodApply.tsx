@@ -152,7 +152,7 @@ function RetailerForm() {
         <p className="dim" style={{ fontSize: '.82rem', margin: '.75rem 0 0' }}>By applying you agree to our <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
       </div>
       <aside className="stack rise rise-1">
-        <div className="panel accent"><h3>How ordering works</h3><ol style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>We check that you are a physical shop and approve the account. It costs nothing.</li><li>A new catalog opens each month.</li><li>Order online, or download the sheet and upload it back.</li><li>Change anything until the final order cutoff.</li><li>One shipment lands for the in-store date; shipping billed at cost.</li></ol></div>
+        <div className="panel accent"><h3>How ordering works</h3><ol style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>We check that you are a physical shop and approve the account. It costs nothing.</li><li>A new catalog opens each quarter.</li><li>Order online, or download the sheet and upload it back.</li><li>Change anything until the final order cutoff.</li><li>One shipment lands for the in-store date; shipping billed at cost.</li></ol></div>
         <div className="panel"><h3>Discounts</h3><p className="dim tight" style={{ fontSize: '.92rem' }}>Set by the order's total at cover price: {tierSentence(landing?.settings.tiers)}. Every title in the order gets the same discount.</p></div>
       </aside>
     </form>

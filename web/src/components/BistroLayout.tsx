@@ -86,7 +86,7 @@ export function BistroLayout() {
         <div className="container cols">
           <div>
             <div className="cb-wordmark small"><img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={32} height={32} loading="lazy" /><img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={900} height={263} loading="lazy" /></div>
-            <p className="dim">Independent comics, served to every shop. A monthly catalog, wholesale ordering, printing to the count, and payouts that add up.</p>
+            <p className="dim">Independent comics, served to every shop. A quarterly catalog, wholesale ordering, printing to the count, and payouts that add up.</p>
           </div>
           <div>
             <h4>Publishers</h4>
@@ -103,7 +103,7 @@ export function BistroLayout() {
             <ul>
               <li><Link to="/retailers">Wholesale terms</Link></li>
               <li><Link to="/apply?as=retailer">Open an account</Link></li>
-              <li><Link to="/catalog">This month's catalog</Link></li>
+              <li><Link to="/catalog">The current catalog</Link></li>
               <li><Link to="/pos">Works with your POS</Link></li>
               <li><Link to="/retailer">Wholesale portal</Link></li>
             </ul>

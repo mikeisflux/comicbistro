@@ -9,7 +9,7 @@ export function NotFound() {
       <p className="muted" style={{ fontSize: '1.05rem', marginBottom: '2rem' }}>The page you asked for is not here. The catalog, the portals and the handbook are.</p>
       <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
         <Link to="/" className="btn">Home</Link>
-        <Link to="/catalog" className="btn secondary">This month's catalog</Link>
+        <Link to="/catalog" className="btn secondary">The current catalog</Link>
         <Link to="/contact" className="btn secondary">Contact us</Link>
       </div>
     </div>

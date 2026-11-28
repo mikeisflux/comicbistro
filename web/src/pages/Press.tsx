@@ -18,15 +18,15 @@ export const RELEASES: Release[] = [
     date: 'November 28, 2026',
     dateline: 'PORTAGE, Ind.',
     title: 'Howard Price and Mike Wheeler Launch Comic Bistro, a Distributor Built to Put Independent Comics on Comic Shop Shelves',
-    summary: 'A juried monthly catalog, wholesale ordering and print-to-order production give indie publishers a direct line to retailers, with no print minimums and no inventory.',
+    summary: 'A juried quarterly catalog, wholesale ordering and print-to-order production give indie publishers a direct line to retailers, with no print minimums and no inventory.',
     body: (
       <>
         <p><strong>PORTAGE, Ind. — November 28, 2026</strong> — Howard Price of Critical Blast, who writes as R.J. Carter, and Mike Wheeler of Divinity Comics today announced Comic Bistro, a new distribution company with one job: getting independent comics into comic shops.</p>
-        <p>Comic Bistro connects the two sides of the indie market that have had the hardest time reaching each other. Publishers list their books. Comic shops order them at wholesale from a single monthly catalog. Comic Bistro prints each title to the exact count ordered, or the publisher ships from its own stock, and publishers are paid out every cycle.</p>
+        <p>Comic Bistro connects the two sides of the indie market that have had the hardest time reaching each other. Publishers list their books. Comic shops order them at wholesale from a single quarterly catalog. Comic Bistro prints each title to the exact count ordered, or the publisher ships from its own stock, and publishers are paid out every cycle.</p>
         <p>The catalog is juried. Comic Bistro reviews every submission and accepts titles that have two or three issues already finished and production quality that holds up next to mainstream books, so a shop can order from the catalog with confidence. Not every title that applies is accepted.</p>
         <p>Price and Wheeler each come to the venture from years inside independent comics, in publishing, printing, crowdfunding and fulfillment. Comic Bistro brings that experience together to solve a problem both have watched creators run into: a finished book, an audience that wants it, and no practical way onto a shop shelf.</p>
         <h2>How Comic Bistro works</h2>
-        <p>Each month runs on one schedule: a catalog goes out, shops order until the final order cutoff, and books print and ship for the in-store date.</p>
+        <p>Each quarter runs on one schedule: a catalog goes out, shops order until the final order cutoff, and books print and ship for the in-store date.</p>
         <p><strong>For publishers</strong></p>
         <ul>
           <li>Apply for free. Titles are accepted by review; Comic Bistro looks for two or three finished issues and mainstream-quality work.</li>
@@ -38,7 +38,7 @@ export const RELEASES: Release[] = [
         <p><strong>For comic shops</strong></p>
         <ul>
           <li>Wholesale accounts are free and open to brick-and-mortar comic shops.</li>
-          <li>One monthly catalog of independent titles, ordered through a wholesale portal.</li>
+          <li>One quarterly catalog of independent titles, ordered through a wholesale portal.</li>
           <li>Wholesale discounts of 40% to 50% off cover price, rising with order size. No minimum order.</li>
           <li>Shipping billed at cost when the order ships, with invoices paid online by card.</li>
           <li>Invoice and catalog files built for the point-of-sale systems shops already run, including Shopify and Lightspeed.</li>
@@ -51,7 +51,7 @@ export const RELEASES: Release[] = [
         <p><strong>Howard Price</strong> is the publisher of Critical Blast, the pop-culture news and review site, and primary editor for Critical Blast Publishing, which publishes creator-owned comics, graphic novels and anthologies. Writing as R.J. Carter, he is the author of several novels in Warren Murphy and Richard Sapir’s <em>The Destroyer</em> series, including <em>Bully Pulpit</em>, <em>Continental Divide</em> and <em>Monumental Terror</em>. Critical Blast also operates Critical Blast Logistics, a fulfillment service for independent creators and publishers.</p>
         <p><strong>Mike Wheeler</strong> is CEO of Divinity Comics, the independent publisher he founded with his wife, Mindy Wheeler, which launched on Kickstarter in April 2023 and now releases roughly one book a month. He is the owner of the industry news site Comics Illustrated, and Divinity’s related ventures include the printing company Printing Comics.</p>
         <h2>About Comic Bistro</h2>
-        <p>Comic Bistro is a distributor for independent comics. Publishers list their books, comic shops order them at wholesale from a monthly catalog, and Comic Bistro prints to the count and ships. More at <Link to="/">comicbistro.com</Link>.</p>
+        <p>Comic Bistro is a distributor for independent comics. Publishers list their books, comic shops order them at wholesale from a quarterly catalog, and Comic Bistro prints to the count and ships. More at <Link to="/">comicbistro.com</Link>.</p>
       </>
     ),
   },

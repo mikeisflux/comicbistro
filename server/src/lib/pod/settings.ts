@@ -126,7 +126,7 @@ export function printUnitCost(table: PrintCostTable, format: string, color: stri
 export const DEFAULT_POD_SETTINGS: PodSettings = {
   enabled: true,
   programName: 'Comic Bistro',
-  intro: 'List your comics with us, sell them to comic shops at wholesale, and let us print and ship every order. No minimums, no inventory, one monthly catalog.',
+  intro: 'List your comics with us, sell them to comic shops at wholesale, and let us print and ship every order. No minimums, no inventory, one quarterly catalog.',
   tiers: [
     { name: 'Tier I', minCents: 0, discountBps: 4000 },
     { name: 'Tier II', minCents: 10100, discountBps: 4500 },
@@ -176,7 +176,8 @@ export function normalizePodSettings(raw: unknown): PodSettings {
   return {
     enabled: r.enabled === undefined ? d.enabled : Boolean(r.enabled),
     programName: String(r.programName ?? d.programName).trim() || d.programName,
-    intro: String(r.intro ?? d.intro),
+    // The catalog went from monthly to quarterly; a stored intro still saying the old default is brought along.
+    intro: String(r.intro ?? d.intro).replace('one monthly catalog', 'one quarterly catalog'),
     tiers: tiers.length ? tiers : d.tiers,
     // One rate. Per-fulfillment rates saved before this was a single setting are ignored on purpose.
     commissionBps: rate,

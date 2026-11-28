@@ -24,7 +24,7 @@ body{margin:0;width:1200px;height:630px;background:#2A170B;font-family:Inter,sys
 </style></head><body>
 <img src="${logo}" style="position:absolute;left:64px;top:56px;width:640px;z-index:2">
 <div class="tag">DISTRIBUTION FOR INDEPENDENT COMICS</div>
-<div class="sub">Publishers list. Comic shops order at wholesale from a monthly catalog. We print to the count and ship. Everyone gets paid.</div>
+<div class="sub">Publishers list. Comic shops order at wholesale from a quarterly catalog. We print to the count and ship. Everyone gets paid.</div>
 <div class="band"></div><div class="url">comicbistro.com</div>
 <img class="bee" src="${mascot}">
 </body></html>`;

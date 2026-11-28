@@ -1,7 +1,7 @@
 # Comic Bistro
 
 Independent comics, served to every shop. Publishers list books, comic shops
-order them at wholesale from a monthly catalog, Comic Bistro prints to the
+order them at wholesale from a quarterly catalog, Comic Bistro prints to the
 count (or the publisher ships from a purchase order) and pays out each cycle.
 
 Express API + React 19 / Vite SPA + Prisma + PostgreSQL, as an npm-workspaces

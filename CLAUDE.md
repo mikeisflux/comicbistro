@@ -1,7 +1,7 @@
 # Comic Bistro
 
 Distribution for independent comics: publishers list books, comic shops order
-them at wholesale from a monthly catalog, we print to the count (or the
+them at wholesale from a quarterly catalog, we print to the count (or the
 publisher ships from a purchase order) and pay out each cycle. Split out of
 the Printing Comics codebase (`mikeisflux/printingcomics`), which keeps the
 printing storefront; this repo keeps only Distribution and the shared

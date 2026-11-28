@@ -27,7 +27,7 @@ export function PodLayout() {
         <div className="deck-top">
           <div>
             <h1><Printer size={22} style={{ color: 'var(--p-cyan)' }} /> Distribution</h1>
-            <div className="deck-sub">Publisher listings · monthly catalogs · wholesale to comic shops · production and payouts</div>
+            <div className="deck-sub">Publisher listings · quarterly catalogs · wholesale to comic shops · production and payouts</div>
           </div>
           <a href="/" target="_blank" rel="noreferrer" className="pbtn ghost sm" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.3)' }}>Public page ↗</a>
         </div>

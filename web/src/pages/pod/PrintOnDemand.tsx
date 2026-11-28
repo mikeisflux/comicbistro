@@ -21,7 +21,7 @@ interface Landing {
 
 export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers' } = {}) {
   useEffect(() => { if (section) document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [section]);
-  useSeo({ title: section === 'publishers' ? 'For publishers' : section === 'retailers' ? 'For comic shops' : 'Comic Bistro — Independent comics, served to every shop', fullTitle: true, description: 'List your comics with Comic Bistro, sell them to comic shops at wholesale, and let us print and ship every order. Monthly catalog, no minimums, no inventory.', image: '/og-distribution.png' });
+  useSeo({ title: section === 'publishers' ? 'For publishers' : section === 'retailers' ? 'For comic shops' : 'Comic Bistro — Independent comics, served to every shop', fullTitle: true, description: 'List your comics with Comic Bistro, sell them to comic shops at wholesale, and let us print and ship every order. Quarterly catalog, no minimums, no inventory.', image: '/og-distribution.png' });
   const { data, error } = useLoad<Landing>('/pod');
   const { user } = useAuth();
   const staff = isPodStaff(user);
@@ -44,7 +44,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
               <h1 className="display-xl rise rise-1" style={{ marginTop: '.75rem' }}>
                 Your comics,<br /><span className="grad-text">in every shop,</span><br />printed one at a time.
               </h1>
-              <p className="lead rise rise-2" style={{ marginTop: '1.25rem' }}>{s?.intro ?? 'List your comics with us, sell them to comic shops at wholesale, and let us print and ship every order. No minimums, no inventory, one monthly catalog.'}</p>
+              <p className="lead rise rise-2" style={{ marginTop: '1.25rem' }}>{s?.intro ?? 'List your comics with us, sell them to comic shops at wholesale, and let us print and ship every order. No minimums, no inventory, one quarterly catalog.'}</p>
               <div className="row rise rise-3" style={{ marginTop: '1.75rem', gap: '.75rem' }}>
                 <Link to={user?.partner ? '/publisher' : '/apply?as=publisher'} className="pbtn glow"><BookOpen size={18} /> {user?.partner ? 'Open my publisher portal' : 'List your titles'}</Link>
                 <Link to={user?.retailer?.status === 'ACTIVE' ? '/retailer' : '/apply?as=retailer'} className="pbtn ghost"><Store size={18} /> {user?.retailer?.status === 'ACTIVE' ? 'Order wholesale' : 'Open a wholesale account'}</Link>
@@ -126,7 +126,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
             <Store className="big-ic" size={40} />
             <div className="eyebrow" style={{ color: 'var(--p-magenta)' }}>Comic shops</div>
             <h3>Indie books at real wholesale.</h3>
-            <p>One catalog a month, one order, one shipment. Order what your racks need; the discount climbs with the size of the order, up to {s ? pct(s.tiers[s.tiers.length - 1]?.discountBps ?? 5000) : '50%'} off cover.</p>
+            <p>One catalog a quarter, one order, one shipment. Order what your racks need; the discount climbs with the size of the order, up to {s ? pct(s.tiers[s.tiers.length - 1]?.discountBps ?? 5000) : '50%'} off cover.</p>
             <ul>
               <li>Free to join, for brick-and-mortar comic shops</li>
               <li>Tiered discounts on every order, no account minimum</li>
@@ -144,7 +144,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
         <div className="container">
           <div className="section-head">
             <div><div className="eyebrow">How it works</div><h2 className="display-lg">One cycle, start to finish</h2></div>
-            <p className="lead" style={{ maxWidth: '38ch' }}>Every month runs on the same three dates: catalog, final order cutoff, in store.</p>
+            <p className="lead" style={{ maxWidth: '38ch' }}>Every quarter runs on the same three dates: catalog, final order cutoff, in store.</p>
           </div>
           <div className="howit">
             <div className="hs rise"><Calendar size={20} style={{ color: 'var(--p-violet)' }} /><b>Publishers list by the catalog date</b><span>Title, cover, price, print files. We review every listing and run the PDFs through preflight.</span></div>
@@ -192,7 +192,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
                 <div className="glass" style={{ padding: '1.25rem' }}><HandCoins size={22} style={{ color: 'var(--p-lime)' }} /><div className="display-md mono" style={{ marginTop: '.5rem' }}>{pct(s.commissionBpsPrintedByUs)}</div><div className="dim" style={{ fontSize: '.85rem' }}>Our commission when we print &amp; ship your title. Printing is charged per copy at our public price.</div></div>
                 <div className="glass" style={{ padding: '1.25rem' }}><Truck size={22} style={{ color: 'var(--p-cyan)' }} /><div className="display-md mono" style={{ marginTop: '.5rem' }}>{pct(s.commissionBpsPartnerShips)}</div><div className="dim" style={{ fontSize: '.85rem' }}>Our commission when you ship from your own stock on a purchase order we send you.</div></div>
                 <div className="glass" style={{ padding: '1.25rem' }}><FileCheck size={22} style={{ color: 'var(--p-magenta)' }} /><div className="display-md" style={{ marginTop: '.5rem' }}>Preflight</div><div className="dim" style={{ fontSize: '.85rem' }}>Trim, bleed, spreads and page count checked the moment a PDF lands; a human checks the rest.</div></div>
-                <div className="glass" style={{ padding: '1.25rem' }}><Calendar size={22} style={{ color: 'var(--p-amber)' }} /><div className="display-md" style={{ marginTop: '.5rem' }}>Monthly</div><div className="dim" style={{ fontSize: '.85rem' }}>A statement and payout every cycle: units, wholesale, commission, printing, net.</div></div>
+                <div className="glass" style={{ padding: '1.25rem' }}><Calendar size={22} style={{ color: 'var(--p-amber)' }} /><div className="display-md" style={{ marginTop: '.5rem' }}>Quarterly</div><div className="dim" style={{ fontSize: '.85rem' }}>A statement and payout every cycle: units, wholesale, commission, printing, net.</div></div>
               </div>
             </div>
           </div>

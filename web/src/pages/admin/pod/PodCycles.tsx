@@ -28,7 +28,7 @@ function CycleEditor({ open, onClose, initial, cycleId, onSaved }: { open: boole
   return (
     <Drawer open={open} onClose={onClose} title={cycleId ? 'Edit cycle' : 'New catalog cycle'}>
       <div className="stack">
-        <div className="field"><label>Name</label><input value={f.name} onChange={set('name')} placeholder="January for April 2027" /><span className="hint">Shops know cycles as "catalog month for in-store month".</span></div>
+        <div className="field"><label>Name</label><input value={f.name} onChange={set('name')} placeholder="Winter 2027" /><span className="hint">One catalog a quarter: name it for the season it covers.</span></div>
         <div className="form-grid">
           <div className="field"><label>Catalog date</label><input type="date" value={f.catalogDate} onChange={set('catalogDate')} /><span className="hint">Listings due; the catalog opens to shops.</span></div>
           <div className="field"><label>Final order cutoff</label><input type="date" value={f.focDate} onChange={set('focDate')} /><span className="hint">Orders lock; production and POs raised.</span></div>
@@ -68,7 +68,7 @@ export function PodCycles() {
     <>
       <div className="toolbar"><div><h2 className="display-md" style={{ margin: 0 }}>Catalog cycles</h2><div className="dim" style={{ fontSize: '.88rem' }}>Three dates per cycle. Publishers list by the catalog date, shops order until FOC, books land in store.</div></div><div className="row"><select className="inp" style={{ width: 'auto' }} value={year} onChange={(e) => setYear(e.target.value)}><option value="">All years</option>{years.map((y) => <option key={y}>{y}</option>)}</select><label className="switch"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show closed ({closed.length})</label><button className="pbtn primary" onClick={() => setParams({ new: '1' })}><Plus size={16} /> New cycle</button></div></div>
       <div className="panel flush scroll-x" style={{ marginBottom: '1.25rem' }}>
-        {cycles.length === 0 ? <div style={{ padding: '1.5rem' }}><Empty title="No cycles yet" body="Create the first one. Suggested: catalog on the 1st, FOC a month later, in store six weeks after that." action={<button className="pbtn primary sm" onClick={() => setParams({ new: '1' })}><Plus size={14} /> New cycle</button>} /></div> : (
+        {cycles.length === 0 ? <div style={{ padding: '1.5rem' }}><Empty title="No cycles yet" body="Create the first one. One per quarter. Suggested: catalog on the 1st, FOC a month later, in store six weeks after that." action={<button className="pbtn primary sm" onClick={() => setParams({ new: '1' })}><Plus size={14} /> New cycle</button>} /></div> : (
           <table className="ptable"><thead><tr><th>Cycle</th><th>Status</th><th>Catalog</th><th>FOC</th><th>In store</th><th className="num">Listings</th><th className="num">Orders</th><th className="num">Wholesale</th></tr></thead><tbody>{active.map((c) => <Row key={c.id} c={c} />)}{showClosed && closed.map((c) => <Row key={c.id} c={c} />)}</tbody></table>
         )}
       </div>

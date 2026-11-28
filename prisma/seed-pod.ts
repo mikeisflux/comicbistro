@@ -27,7 +27,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 const DEFAULT_SETTINGS = {
   enabled: true,
   programName: 'Comic Bistro',
-  intro: 'List your comics with us, sell them to comic shops at wholesale, and let us print and ship every order. No minimums, no inventory, one monthly catalog.',
+  intro: 'List your comics with us, sell them to comic shops at wholesale, and let us print and ship every order. No minimums, no inventory, one quarterly catalog.',
   tiers: [
     { name: 'Tier I', minCents: 0, discountBps: 4000 },
     { name: 'Tier II', minCents: 10100, discountBps: 4500 },

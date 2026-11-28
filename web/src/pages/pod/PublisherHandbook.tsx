@@ -32,7 +32,7 @@ export function PublisherHandbook() {
         </nav>
 
         <H id="how" icon={<Printer size={22} style={{ color: 'var(--p-violet)' }} />}>1. How the program works</H>
-        <p>Distribution is Comic Bistro's program for independent publishers. You list a book with us; it goes into a monthly catalog; comic shops order it at wholesale; we print exactly what was ordered (or you ship it, or we ship from stock you consign to us); the books land in shops for the in-store date; you get a statement and a payout. There are no print minimums, no listing fees and no inventory to carry when we print.</p>
+        <p>Distribution is Comic Bistro's program for independent publishers. You list a book with us; it goes into a quarterly catalog; comic shops order it at wholesale; we print exactly what was ordered (or you ship it, or we ship from stock you consign to us); the books land in shops for the in-store date; you get a statement and a payout. There are no print minimums, no listing fees and no inventory to carry when we print.</p>
         <div className="howit" style={{ marginTop: '1rem' }}>
           <div className="hs"><b>List by the catalog date</b><span>Metadata, cover image, price, print files.</span></div>
           <div className="hs"><b>Shops order until FOC</b><span>Final order cutoff is when quantities freeze.</span></div>
