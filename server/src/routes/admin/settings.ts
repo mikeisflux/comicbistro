@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
 import { isR2Enabled, r2Test } from '../../lib/r2.js';
-import { testDivinity, testEasypost, testSendgrid } from '../../lib/connection-tests.js';
+import { testDivinity, testEasypost, testRecaptcha, testSendgrid } from '../../lib/connection-tests.js';
 import {
   deleteSetting,
   invalidateSettingsCache,
@@ -16,11 +16,12 @@ const router = Router();
 
 // ---- Test the saved keys: email, card payments, shipping (lib/connection-tests.ts) ----
 router.post('/test/:service', async (req, res) => {
-  const body = z.object({ sendTo: z.string().trim().email().optional() }).parse(req.body ?? {});
+  const body = z.object({ sendTo: z.string().trim().email().optional(), token: z.string().max(4000).optional() }).parse(req.body ?? {});
   const service = String(req.params.service);
   const result = service === 'email' ? await testSendgrid({ sendTo: body.sendTo ?? null })
     : service === 'payments' ? await testDivinity()
     : service === 'shipping' ? await testEasypost()
+    : service === 'captcha' ? await testRecaptcha({ token: body.token ?? null, host: req.hostname })
     : null;
   if (!result) throw new HttpError(404, 'Nothing to test by that name');
   // Always 200: a failed check is a result to show, not a request that failed.

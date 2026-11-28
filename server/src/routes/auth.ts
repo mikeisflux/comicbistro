@@ -9,6 +9,7 @@ import { HttpError } from '../middleware/error.js';
 import { requireAuth } from '../middleware/auth.js';
 import { attachOrdersToUser, verifyMagicToken } from '../lib/customer-accounts.js';
 import { sendSetPasswordEmail } from '../lib/password-reset.js';
+import { sendVerificationEmail, verifyEmailToken } from '../lib/email-verification.js';
 import { effectivePermissions } from '../lib/permissions.js';
 
 const router = Router();
@@ -23,8 +24,9 @@ async function recordLogin(req: Request, userId: string, how: 'password' | 'link
 const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(200),
-  firstName: z.string().min(1).max(100).optional(),
-  lastName: z.string().min(1).max(100).optional(),
+  // The form sends a blank name as "": treat that as not given instead of refusing the sign-up.
+  firstName: z.string().trim().max(100).optional().transform((v) => v || undefined),
+  lastName: z.string().trim().max(100).optional().transform((v) => v || undefined),
 });
 
 
@@ -50,9 +52,11 @@ router.post('/register', async (req: Request, res: Response) => {
     },
   });
   await attachOrdersToUser(user.id, email);
+  // Ask the new account to confirm its address; it can sign in meanwhile.
+  const mail = await sendVerificationEmail(user);
 
   startSession(res, user);
-  res.json({ user: { id: user.id, email: user.email, role: user.role, hasPassword: true } });
+  res.json({ user: { id: user.id, email: user.email, role: user.role, hasPassword: true, emailVerified: false }, verificationSent: mail.sent });
 });
 
 /**
@@ -69,6 +73,7 @@ router.get('/magic', async (req: Request, res: Response) => {
   if (!user.active) return res.redirect('/login?disabled=1');
   await attachOrdersToUser(user.id, user.email);
   await recordLogin(req, user.id, 'link');
+  if (!user.emailVerifiedAt) await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } }).catch(() => undefined);
   startSession(res, user);
   // An account that has never had a password finishes setting itself up
   // (name + password) before it sees anything; then it lands where the
@@ -93,7 +98,30 @@ router.post('/login', async (req: Request, res: Response) => {
   await recordLogin(req, user.id, 'password');
 
   startSession(res, user);
-  res.json({ user: { id: user.id, email: user.email, role: user.role, firstName: user.firstName, lastName: user.lastName, hasPassword: user.passwordSetAt !== null, permissions: effectivePermissions(user) } });
+  res.json({ user: { id: user.id, email: user.email, role: user.role, firstName: user.firstName, lastName: user.lastName, hasPassword: user.passwordSetAt !== null, emailVerified: user.emailVerifiedAt !== null, permissions: effectivePermissions(user) } });
+});
+
+/** The link in the confirmation email. Marks the address confirmed and sends the person on. */
+router.get('/verify-email', async (req: Request, res: Response) => {
+  const parsed = verifyEmailToken(String(req.query.token ?? ''));
+  const user = parsed ? await prisma.user.findUnique({ where: { id: parsed.userId } }) : null;
+  // The link is for one address: if the account's email changed since, it no longer counts.
+  if (!parsed || !user || user.email.toLowerCase() !== parsed.email.toLowerCase()) return res.redirect('/login?verify=expired');
+  if (!user.emailVerifiedAt) {
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+    await prisma.userEvent.create({ data: { userId: user.id, action: 'email_verified' } }).catch(() => undefined);
+  }
+  res.redirect(req.session?.sub === user.id ? '/account?verified=1' : `/login?verified=1&email=${encodeURIComponent(user.email)}`);
+});
+
+/** Send the confirmation email again to the signed-in account. */
+router.post('/resend-verification', requireAuth, async (req: Request, res: Response) => {
+  const user = await prisma.user.findUnique({ where: { id: req.session!.sub } });
+  if (!user) throw new HttpError(401, 'Not authenticated');
+  if (user.emailVerifiedAt) return res.json({ ok: true, alreadyVerified: true });
+  const mail = await sendVerificationEmail(user);
+  if (!mail.sent) throw new HttpError(502, 'We could not send the email just now. Please try again in a few minutes.');
+  res.json({ ok: true });
 });
 
 router.post('/logout', (_req: Request, res: Response) => {
@@ -130,7 +158,8 @@ router.post('/reset-password', async (req: Request, res: Response) => {
   await prisma.$transaction([
     prisma.user.update({
       where: { id: reset.userId },
-      data: { passwordHash: await hashPassword(password), passwordSetAt: new Date(), sessionVersion: { increment: 1 } },
+      // The reset link came from the inbox, so the address is confirmed too.
+      data: { passwordHash: await hashPassword(password), passwordSetAt: new Date(), sessionVersion: { increment: 1 }, emailVerifiedAt: reset.user.emailVerifiedAt ?? new Date() },
     }),
     prisma.userEvent.create({ data: { userId: reset.userId, action: 'password_reset_used' } }),
     prisma.passwordReset.update({
@@ -150,14 +179,14 @@ router.get('/me', requireAuth, async (req: Request, res: Response) => {
   const user = await prisma.user.findUnique({
     where: { id: req.session!.sub },
     select: {
-      id: true, email: true, role: true, firstName: true, lastName: true, phone: true, passwordSetAt: true, permissions: true, active: true,
+      id: true, email: true, role: true, firstName: true, lastName: true, phone: true, passwordSetAt: true, emailVerifiedAt: true, permissions: true, active: true,
       partnerId: true, retailerId: true, partner: { select: { name: true, status: true } }, retailer: { select: { name: true, status: true } },
     },
   });
   if (!user || !user.active) return res.status(401).json({ error: 'Not authenticated' });
-  const { passwordSetAt, permissions, active, partner, retailer, ...rest } = user;
+  const { passwordSetAt, emailVerifiedAt, permissions, active, partner, retailer, ...rest } = user;
   void active;
-  res.json({ user: { ...rest, hasPassword: passwordSetAt !== null, permissions: effectivePermissions({ role: user.role, permissions }), partner: partner ? { name: partner.name, status: partner.status } : null, retailer: retailer ? { name: retailer.name, status: retailer.status } : null } });
+  res.json({ user: { ...rest, hasPassword: passwordSetAt !== null, emailVerified: emailVerifiedAt !== null, permissions: effectivePermissions({ role: user.role, permissions }), partner: partner ? { name: partner.name, status: partner.status } : null, retailer: retailer ? { name: retailer.name, status: retailer.status } : null } });
 });
 
 export default router;

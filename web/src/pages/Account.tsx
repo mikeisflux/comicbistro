@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../store/auth';
 import { useSeo } from '../lib/seo';
@@ -38,6 +38,31 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 
+/** Shown until the account's address is confirmed, with a way to send the link again. */
+function ConfirmEmailNote({ email }: { email: string }) {
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [err, setErr] = useState('');
+  const resend = async () => {
+    setState('sending');
+    try { await api.post('/auth/resend-verification'); setState('sent'); } catch (e: any) { setErr(e?.message ?? 'Could not send'); setState('error'); }
+  };
+  return (
+    <div className="admin-card" style={{ background: '#fff3cd', border: '1px solid #f0d58c', marginTop: 0 }} data-testid="confirm-email-note">
+      <strong>Confirm your email address.</strong> We sent a link to <strong>{email}</strong>. Open it to confirm the address is yours (check spam too).
+      <div style={{ marginTop: '.5rem' }}>
+        {state === 'sent' ? <span>Sent. It can take a minute to arrive.</span> : <button className="btn secondary" disabled={state === 'sending'} onClick={() => void resend()}>{state === 'sending' ? 'Sending…' : 'Send the link again'}</button>}
+        {state === 'error' && <span className="error" style={{ marginLeft: '.5rem' }}>{err}</span>}
+      </div>
+    </div>
+  );
+}
+
+function VerifiedNote() {
+  const [params] = useSearchParams();
+  if (!params.get('verified')) return null;
+  return <div className="admin-card" style={{ background: '#d4f5dc', border: '1px solid #166534', marginTop: 0 }} data-testid="verified-note">Your email address is confirmed. Thank you.</div>;
+}
+
 export function AccountLayout() {
   useSeo({ title: 'Your account', noindex: true });
   const { user, loaded, load } = useAuth();
@@ -66,7 +91,7 @@ export function AccountLayout() {
           {(user.role === 'ADMIN' || user.role === 'STAFF') && <Link to="/admin" style={{ display: 'block', padding: '.6rem 1rem' }}>Admin →</Link>}
         </nav>
       </aside>
-      <div><Outlet /></div>
+      <div><VerifiedNote />{user.emailVerified === false && <ConfirmEmailNote email={user.email} />}<Outlet /></div>
     </div>
   );
 }

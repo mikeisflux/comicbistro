@@ -14,7 +14,7 @@ import { PERMISSIONS, STAFF_GRANTABLE, can, type PermissionKey } from '../../lib
 
 export interface UserRow {
   id: string; email: string; firstName?: string | null; lastName?: string | null; phone?: string | null;
-  role: 'CUSTOMER' | 'STAFF' | 'ADMIN'; permissions: string[]; grantedPermissions: string[]; active: boolean; hasPassword: boolean;
+  role: 'CUSTOMER' | 'STAFF' | 'ADMIN'; permissions: string[]; grantedPermissions: string[]; active: boolean; hasPassword: boolean; emailVerifiedAt?: string | null;
   lastLoginAt?: string | null; createdAt: string; orderCount: number;
   partner?: { id: string; slug: string; name: string; color?: string | null } | null;
 }
@@ -180,7 +180,7 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
                     </div>
                   )}
                 </td>
-                <td style={{ overflowWrap: 'anywhere' }}>{u.email}{!u.hasPassword && <div className="muted" style={{ fontSize: '.75rem' }}>no password yet</div>}</td>
+                <td style={{ overflowWrap: 'anywhere' }}>{u.email}{!u.hasPassword && <div className="muted" style={{ fontSize: '.75rem' }}>no password yet</div>}{u.hasPassword && !u.emailVerifiedAt && <div className="muted" style={{ fontSize: '.75rem' }}>email not confirmed</div>}</td>
                 <td><RoleBadge role={u.role} active={u.active} /></td>
                 <td style={{ fontSize: '.8rem', maxWidth: 260 }}>
                   {u.role === 'ADMIN' ? <span className="muted">Everything</span>

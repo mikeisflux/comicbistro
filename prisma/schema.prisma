@@ -59,6 +59,9 @@ model User {
   // never chosen a password and signs in through emailed links until they
   // do). Existing accounts get their creation time on push.
   passwordSetAt DateTime? @default(now())
+  // When the owner proved the address is theirs: by the confirmation link, or by
+  // signing in or resetting a password from any link we emailed. Null = not yet.
+  emailVerifiedAt DateTime?
   // A disabled account cannot sign in, and its open sessions stop working.
   active       Boolean   @default(true)
   // Which admin areas a STAFF account may use (see server/src/lib/permissions.ts).

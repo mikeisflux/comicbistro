@@ -176,4 +176,14 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   email|payments|shipping`): harmless real calls with the saved key (SendGrid scopes and sender check, a made-up
   Divinity checkout session, an EasyPost address list) reported as ok / warn / fail checks; email can also send one
   real test message.
+- Accounts: the login page links to `/forgot-password` (single-use hour-long reset links, `lib/password-reset.ts`).
+  A new account is emailed a confirmation link (`lib/email-verification.ts`, `User.emailVerifiedAt`,
+  `GET /api/auth/verify-email`, `POST /api/auth/resend-verification`); it can sign in meanwhile and sees a reminder
+  on `/account`. Signing in from any emailed link, or resetting a password, confirms the address too. Accounts that
+  existed before the feature are marked confirmed once by `seed-pod`.
+- Google reCAPTCHA v3 (`lib/recaptcha.ts`, `web/src/lib/captcha.ts`) guards login, register, forgot password, both
+  applications and the contact form: the API client adds `X-Captcha-Token` for those paths and `requireCaptcha` in
+  `index.ts` checks it. Keys and the on switch are Admin → Settings → Spam protection (`recaptcha.*`); it turns on
+  only after a live test, fails open if Google is unreachable or the secret is wrong, and `RECAPTCHA_DISABLED=1`
+  forces it off. `RECAPTCHA_VERIFY_URL` points it at a stand-in for tests.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

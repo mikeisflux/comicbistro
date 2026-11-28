@@ -13,6 +13,7 @@ import { attachSession } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { captureError, watchProcess } from './lib/sentinel.js';
 import { botGuard, startBotBlocker } from './lib/bot-blocker.js';
+import { requireCaptcha } from './lib/recaptcha.js';
 import { startCampaignScheduler } from './lib/email-send.js';
 
 import authRoutes from './routes/auth.js';
@@ -76,6 +77,13 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, now: new Date().toISO
 // credential attempt: counting it locked customers out of their own
 // sign-in links after a few pages, so it stays on the general limit only.
 const authLimiter = rateLimit({ windowMs: 60_000, limit: 20 });
+// reCAPTCHA on the public forms (lib/recaptcha.ts); a no-op until keys are saved in Admin → Settings.
+app.post('/api/auth/login', requireCaptcha('login'));
+app.post('/api/auth/register', requireCaptcha('register'));
+app.post('/api/auth/forgot-password', requireCaptcha('forgot_password'));
+app.post('/api/pod/apply/publisher', requireCaptcha('apply_publisher'));
+app.post('/api/pod/apply/retailer', requireCaptcha('apply_retailer'));
+app.post('/api/contact', requireCaptcha('contact'));
 app.use('/api/auth', (req, res, next) => (req.method === 'GET' && req.path === '/me' ? next() : authLimiter(req, res, next)), authRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/previews', previewRoutes);

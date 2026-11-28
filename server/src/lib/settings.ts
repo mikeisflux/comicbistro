@@ -12,6 +12,7 @@ export const SECRET_KEYS = new Set<string>([
   'easypost.apiKey',
   'easypost.webhookSecret',
   'sendgrid.inboundSecret',
+  'recaptcha.secretKey',
   'r2.accessKeyId',
   'r2.secretAccessKey',
 ]);

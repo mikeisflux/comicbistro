@@ -9,6 +9,8 @@ export interface CurrentUser {
   lastName?: string | null;
   /** False for accounts created at checkout until the customer chooses a password. */
   hasPassword?: boolean;
+  /** False until the owner opens the confirmation link (or any sign-in link we emailed). */
+  emailVerified?: boolean;
   /** Admin areas this account may use (every area for an admin). */
   permissions?: string[];
   /** Distribution: the publisher this account belongs to, if any. */

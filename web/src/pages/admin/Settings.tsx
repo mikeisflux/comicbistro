@@ -1,11 +1,12 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
+import { captchaToken, resetCaptcha } from '../../lib/captcha';
 import { errorMessage, useConfirm, usePrompt, useToast } from '../../components/admin/ui';
 
-type Section = 'store' | 'payments' | 'shipping' | 'email' | 'storage' | 'backup';
-const SECTIONS: Section[] = ['store', 'payments', 'shipping', 'email', 'storage', 'backup'];
-const SECTION_LABEL: Partial<Record<Section, string>> = { store: 'Brand & contact' };
+type Section = 'store' | 'payments' | 'shipping' | 'email' | 'captcha' | 'storage' | 'backup';
+const SECTIONS: Section[] = ['store', 'payments', 'shipping', 'email', 'captcha', 'storage', 'backup'];
+const SECTION_LABEL: Partial<Record<Section, string>> = { store: 'Brand & contact', captcha: 'Spam protection' };
 
 interface SettingsMap {
   [key: string]: unknown;
@@ -47,6 +48,7 @@ export function AdminSettings() {
       {section === 'payments' && <PaymentsSection />}
       {section === 'shipping' && <ShippingSection />}
       {section === 'email' && <EmailSection />}
+      {section === 'captcha' && <CaptchaSection />}
       {section === 'storage' && <StorageSection />}
       {section === 'backup' && <BackupSection />}
     </div>
@@ -204,13 +206,13 @@ interface TestOutcome { ok: boolean; summary: string; checks: TestCheck[] }
  * what worked and what to fix. `emailTo` adds a field and a second button
  * that also sends one real test email.
  */
-function ConnectionTest({ service, label, emailTo }: { service: 'email' | 'payments' | 'shipping'; label: string; emailTo?: boolean }) {
+function ConnectionTest({ service, label, emailTo, extra }: { service: 'email' | 'payments' | 'shipping' | 'captcha'; label: string; emailTo?: boolean; extra?: () => Promise<Record<string, unknown>> }) {
   const [busy, setBusy] = useState<'check' | 'send' | null>(null);
   const [result, setResult] = useState<TestOutcome | null>(null);
   const [to, setTo] = useState('');
   const run = async (send: boolean) => {
     setBusy(send ? 'send' : 'check'); setResult(null);
-    try { setResult(await api.post<TestOutcome>(`/admin/settings/test/${service}`, send ? { sendTo: to.trim() } : {})); }
+    try { setResult(await api.post<TestOutcome>(`/admin/settings/test/${service}`, send ? { sendTo: to.trim() } : extra ? await extra() : {})); }
     catch (e) { setResult({ ok: false, summary: errorMessage(e), checks: [] }); }
     finally { setBusy(null); }
   };
@@ -462,6 +464,64 @@ function EmailSection() {
 }
 
 
+
+function CaptchaSection() {
+  const { settings, save } = useSettings();
+  const has = (k: string) => Boolean(String(settings[k] ?? '').trim());
+  const keys = has('recaptcha.siteKey') && has('recaptcha.secretKey');
+  const on = keys && (settings['recaptcha.enabled'] === true || settings['recaptcha.enabled'] === 'true');
+  const [switching, setSwitching] = useState(false);
+  const [switchMsg, setSwitchMsg] = useState<string | null>(null);
+  // Turning it on runs the live test first: a wrong key would lock everyone out of the sign-in form.
+  const turnOn = async () => {
+    setSwitching(true); setSwitchMsg(null);
+    try {
+      const token = await captchaToken('settings_test', String(settings['recaptcha.siteKey'] ?? '').trim() || undefined);
+      const r = await api.post<TestOutcome>('/admin/settings/test/captcha', { token });
+      const siteKeyProven = r.checks.some((c) => c.label === 'Site key' && c.status === 'ok');
+      if (!r.ok || !siteKeyProven) { setSwitchMsg(`Not turned on: ${r.checks.find((c) => c.status !== 'ok')?.detail ?? r.summary}`); return; }
+      await save('recaptcha.enabled', true); resetCaptcha(); setSwitchMsg('reCAPTCHA is on. The keys passed a live test first.');
+    } catch (e) { setSwitchMsg(errorMessage(e)); } finally { setSwitching(false); }
+  };
+  const turnOff = async () => { await save('recaptcha.enabled', false); resetCaptcha(); setSwitchMsg('reCAPTCHA is off.'); };
+  return (
+    <div className="admin-card">
+      <h3>Spam protection (Google reCAPTCHA)</h3>
+      <p className="muted">
+        Invisible reCAPTCHA v3 on the public forms: sign in, create account, forgot password, the publisher and comic shop
+        applications, and the contact form. Visitors never see a puzzle; Google scores each submission from 0.0 (bot) to 1.0
+        (person) and the site turns away low scores. {on ? <strong style={{ color: '#15803d' }}>It is on.</strong> : <strong>It is off.</strong>}
+      </p>
+      <ol className="muted" style={{ fontSize: '.88rem', paddingLeft: '1.1rem' }}>
+        <li>Open <a href="https://www.google.com/recaptcha/admin/create" target="_blank" rel="noreferrer noopener">google.com/recaptcha/admin/create</a>.</li>
+        <li>Choose <strong>Score based (v3)</strong> and add the domain <code>{window.location.hostname}</code>.</li>
+        <li>Copy the <strong>site key</strong> and the <strong>secret key</strong> into the fields below and save each one.</li>
+      </ol>
+      <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
+        <input type="text" name="username" autoComplete="username" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
+        <input type="password" name="password" autoComplete="current-password" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
+        <div className="grid-2">
+          <Field label="Site key" value={settings['recaptcha.siteKey']} onSave={async (v) => { await save('recaptcha.siteKey', v); resetCaptcha(); }} placeholder="6L…" />
+          <Field label="Secret key" type="password" placeholder="paste to update (encrypted)" value={settings['recaptcha.secretKey']} onSave={(v) => save('recaptcha.secretKey', v)} />
+          <Field label="Minimum score (0.1 to 1.0)" value={settings['recaptcha.minScore']} onSave={(v) => save('recaptcha.minScore', Number(v) || 0.5)} placeholder="0.5" />
+        </div>
+      </form>
+      <p className="muted" style={{ fontSize: '.8rem' }}>
+        0.5 is Google's suggested minimum. Raise it if spam gets through; lower it if real people report being turned away.
+        Refused submissions count as strikes in the bot blocker (Security).
+      </p>
+      <div className="row" style={{ gap: '.6rem', alignItems: 'center', flexWrap: 'wrap', margin: '.75rem 0' }}>
+        {on
+          ? <button type="button" className="btn secondary" onClick={() => void turnOff()} data-testid="captcha-off">Turn reCAPTCHA off</button>
+          : <button type="button" className="btn" disabled={!keys || switching} onClick={() => void turnOn()} data-testid="captcha-on">{switching ? 'Checking the keys…' : 'Turn reCAPTCHA on'}</button>}
+        {!keys && <span className="muted" style={{ fontSize: '.85rem' }}>Save both keys first.</span>}
+        {switchMsg && <span style={{ fontSize: '.88rem' }} role="status">{switchMsg}</span>}
+      </div>
+      <p className="muted" style={{ fontSize: '.8rem' }}>It only turns on after the keys pass a live test from this browser, so a mistyped key cannot lock you out of signing in. If you are ever locked out anyway, add <code>RECAPTCHA_DISABLED=1</code> to the server's <code>.env</code> and restart.</p>
+      <ConnectionTest service="captcha" label="Test reCAPTCHA keys" extra={async () => ({ token: await captchaToken('settings_test', String(settings['recaptcha.siteKey'] ?? '').trim() || undefined) })} />
+    </div>
+  );
+}
 
 function StorageSection() {
   const { settings, save } = useSettings();

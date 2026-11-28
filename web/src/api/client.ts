@@ -1,4 +1,5 @@
 import { viewAsHeaders } from '../lib/view-as';
+import { captchaActionFor, captchaToken } from '../lib/captcha';
 
 const BASE = '/api';
 
@@ -9,11 +10,15 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // The public forms carry a reCAPTCHA token (lib/captcha.ts); '' when it is off.
+  const action = init.method === 'POST' ? captchaActionFor(path) : null;
+  const captcha = action ? await captchaToken(action) : '';
   const res = await fetch(`${BASE}${path}`, {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(path.startsWith('/pod') ? viewAsHeaders() : {}),
+      ...(captcha ? { 'X-Captcha-Token': captcha } : {}),
       ...(init.headers ?? {}),
     },
     ...init,

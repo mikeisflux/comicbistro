@@ -45,6 +45,14 @@ const DEFAULT_SETTINGS = {
 };
 
 async function main() {
+  // Email confirmation arrived after these accounts: count everyone who already had an account as confirmed, once.
+  const flag = await prisma.setting.findUnique({ where: { key: 'auth.emailVerifyBackfilled' } });
+  if (!flag) {
+    const r = await prisma.user.updateMany({ where: { emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
+    await prisma.setting.create({ data: { key: 'auth.emailVerifyBackfilled', value: true } });
+    console.log(`Email confirmation: ${r.count} existing account(s) marked confirmed`);
+  }
+
   const email = (process.env.POD_ADMIN_EMAIL ?? 'mauramariepowers@gmail.com').trim().toLowerCase();
   const password = process.env.POD_ADMIN_PASSWORD ?? 'password';
   const reset = process.env.POD_ADMIN_RESET === '1';

@@ -12,6 +12,7 @@ import { getSendgridConfig, getSetting } from './settings.js';
 import { readDivinityConfig } from './payments/divinity/client.js';
 import { sendEmail } from './sendgrid.js';
 import { wrap, storeName } from './email-html.js';
+import { getCaptchaConfig, verifyCaptchaToken } from './recaptcha.js';
 
 export interface Check { label: string; status: 'ok' | 'warn' | 'fail'; detail: string }
 export interface TestResult { ok: boolean; summary: string; checks: Check[] }
@@ -145,6 +146,39 @@ export async function testDivinity(): Promise<TestResult> {
     ? { label: 'Webhook secret', status: 'ok', detail: 'Saved. It can only be proven by a real payment: after one, the order should flip to paid within seconds even if the customer closes the page.' }
     : { label: 'Webhook secret', status: 'warn', detail: 'Not saved. Payments still work while the customer stays on the page, but a payment finished after they leave is not recorded until staff check. Add it and register the webhook URL with Divinity.' });
   return finish(checks, 'Card payments are connected.');
+}
+
+// ---------------------------------------------------------------------------
+// Spam protection: Google reCAPTCHA
+// ---------------------------------------------------------------------------
+
+/** `token` is a real one the admin's browser just got with the saved site key; without it only the secret can be checked. */
+export async function testRecaptcha(opts: { token?: string | null; host?: string | null } = {}): Promise<TestResult> {
+  const cfg = await getCaptchaConfig();
+  const checks: Check[] = [];
+  if (!cfg.siteKey) checks.push({ label: 'Site key', status: 'fail', detail: 'No site key is saved. Paste the site key from the reCAPTCHA admin console and save.' });
+  if (!cfg.secretKey) checks.push({ label: 'Secret key', status: 'fail', detail: 'No secret key is saved. Paste the secret key from the reCAPTCHA admin console and save.' });
+  if (checks.length) return finish(checks, '');
+  const v = await verifyCaptchaToken(cfg.secretKey, opts.token || 'settings-test-token');
+  if (!v.reached) return finish([{ label: 'Connection', status: 'fail', detail: 'Google could not be reached from the server. While that lasts, forms are let through unchecked.' }], '');
+  if (v.errors.includes('invalid-input-secret') || v.errors.includes('missing-input-secret')) {
+    checks.push({ label: 'Secret key', status: 'fail', detail: 'Google rejected the secret key. Copy it again from the reCAPTCHA admin console (it is the second key, not the site key).' });
+    return finish(checks, '');
+  }
+  checks.push({ label: 'Secret key', status: 'ok', detail: 'Google accepted the secret key.' });
+  if (!opts.token) {
+    checks.push({ label: 'Site key', status: 'warn', detail: 'Your browser could not get a token with the site key, so it was not checked. Either the site key is wrong, it is not a v3 key, or this domain is not on the key\'s list in the reCAPTCHA console.' });
+  } else if (v.success) {
+    checks.push({ label: 'Site key', status: 'ok', detail: `The site key and secret key match${v.hostname ? ` and the key allows ${v.hostname}` : ''}.` });
+    if (v.score === null) checks.push({ label: 'Key type', status: 'fail', detail: 'These are reCAPTCHA v2 keys. This site uses v3 (invisible, score based): create a v3 key in the reCAPTCHA console.' });
+    else checks.push(v.score >= cfg.minScore
+      ? { label: 'Score', status: 'ok', detail: `Google scored this visit ${v.score.toFixed(1)} out of 1.0; the site lets through ${cfg.minScore} and above.` }
+      : { label: 'Score', status: 'warn', detail: `Google scored this visit ${v.score.toFixed(1)}, below your minimum of ${cfg.minScore}. A real person scoring this low would be turned away: consider lowering the minimum.` });
+    if (v.hostname && opts.host && v.hostname !== opts.host && !opts.host.endsWith(`.${v.hostname}`)) checks.push({ label: 'Domain', status: 'warn', detail: `The token was issued for ${v.hostname}, but you are on ${opts.host}. Add this domain to the key in the reCAPTCHA console.` });
+  } else {
+    checks.push({ label: 'Site key', status: 'fail', detail: `Google would not accept a token from this site key with this secret key (${v.errors.join(', ') || 'no reason given'}). The two keys are probably from different reCAPTCHA sites.` });
+  }
+  return finish(checks, 'Spam protection is working.');
 }
 
 // ---------------------------------------------------------------------------

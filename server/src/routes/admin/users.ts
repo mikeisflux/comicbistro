@@ -47,7 +47,7 @@ async function logEvent(req: Request, userId: string, action: string, details?: 
 
 const listSelect = {
   id: true, email: true, firstName: true, lastName: true, phone: true, role: true, permissions: true, active: true,
-  passwordSetAt: true, lastLoginAt: true, createdAt: true,
+  passwordSetAt: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true,
   partner: { select: { id: true, slug: true, name: true, color: true } },
   _count: { select: { orders: true } },
 } as const;
