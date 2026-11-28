@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { prisma } from '../db.js';
-import { sendEmail } from './mailgun.js';
+import { sendEmail } from './sendgrid.js';
 import { getSetting } from './settings.js';
 
 const RESET_TTL_MS = 60 * 60 * 1000;
@@ -50,7 +50,7 @@ export async function sendSetPasswordEmail(user: { id: string; email: string }, 
     return { link, sent: true };
   } catch (e: any) {
     // eslint-disable-next-line no-console
-    console.warn('[set-password email] Mailgun send failed:', e.message);
+    console.warn('[set-password email] SendGrid send failed:', e.message);
     return { link, sent: false };
   }
 }

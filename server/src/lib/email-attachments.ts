@@ -18,7 +18,7 @@ export interface StoredAttachment {
 
 const UPLOADS_DIR = path.resolve(process.env.UPLOADS_DIR ?? './uploads');
 export const EMAIL_DIR = path.join(UPLOADS_DIR, 'email');
-/** Mailgun refuses messages over 25 MB; stay under it with room for the text. */
+/** SendGrid refuses messages over 30 MB in all; we stop at 25 MB, stay under it with room for the text. */
 export const MAX_OUTBOUND_TOTAL = 20 * 1024 * 1024;
 
 function safeName(name: string): string {

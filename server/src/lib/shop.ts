@@ -13,7 +13,7 @@ import { HttpError } from '../middleware/error.js';
 import { getSetting, setSetting } from './settings.js';
 import { newOrderNumber } from './checkout-order.js';
 import { orderPayLink } from './manual-order.js';
-import { sendEmail } from './mailgun.js';
+import { sendEmail } from './sendgrid.js';
 import { baseUrl, btn, esc, storeName, wrap } from './email-html.js';
 
 export interface ShopSettings {

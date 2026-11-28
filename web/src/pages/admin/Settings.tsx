@@ -171,8 +171,8 @@ function SignatureField({ value, onSave }: { value: unknown; onSave: (v: string)
   const shown = draft ?? current;
   return (
     <div style={{ marginTop: '.75rem' }}>
-      <label htmlFor="mailgun-signature">Signature on inbox replies</label>
-      <textarea id="mailgun-signature" rows={4} value={shown} onChange={(e) => setDraft(e.target.value)} placeholder={'Thanks,\nMike\nComic Bistro · (219) 238-6540'} />
+      <label htmlFor="email-signature">Signature on inbox replies</label>
+      <textarea id="email-signature" rows={4} value={shown} onChange={(e) => setDraft(e.target.value)} placeholder={'Thanks,\nMike\nComic Bistro · (219) 238-6540'} />
       <div className="row" style={{ gap: '.5rem', marginTop: '.35rem' }}>
         {draft !== null && draft !== current && <button type="button" className="btn sm" onClick={() => { onSave(draft); setDraft(null); }}>Save signature</button>}
         <span className="muted" style={{ fontSize: '.8rem' }}>Added once under each reply and new email sent from Email → Inbox. Leave blank for none.</span>
@@ -262,65 +262,56 @@ function PaymentsSection() {
 
 function EmailSection() {
   const { settings, save } = useSettings();
+  const origin = window.location.origin;
   return (
     <>
       <div className="admin-card">
-        <h3>Mailgun</h3>
+        <h3>SendGrid</h3>
         <p className="muted" style={{ fontSize: '.85rem', marginBottom: '1rem' }}>
-          Transactional + campaign email via Mailgun's HTTP API. The <strong>API key</strong> box
-          takes a Mailgun <em>Sending key</em> (Mailgun → your domain → <em>Domain settings →
-          Sending keys → Add sending key</em>, then copy the <strong>full key shown once</strong>).
-          The short <em>Key ID</em> like <code>8a38…a6cf</code> is <strong>not</strong> the key — copy
-          the full secret. A legacy account <em>Private API key</em> also works if you still have one.
-          Set <strong>Sending domain</strong> to your verified Mailgun domain exactly (e.g.
-          <code> comicbistro.com</code>) and <strong>From email</strong> to an address at that
-          domain. Region must match your Mailgun account (US vs EU).
+          All site email (receipts, invoices, sign-in links, campaigns) is sent through SendGrid. Create an
+          API key in SendGrid under <em>Settings → API Keys</em> with at least the <strong>Mail Send</strong>
+          permission and paste the full key (it starts with <code>SG.</code> and is shown only once).
+          The <strong>From email</strong> must be an address SendGrid lets you send from: authenticate
+          your domain under <em>Settings → Sender Authentication</em>, or verify the single address there.
         </p>
         <div className="grid-2">
-          <Field label="API key (Mailgun sending key)" type="password" placeholder="paste full sending key" value={settings['mailgun.apiKey']} onSave={(v) => save('mailgun.apiKey', v)} />
-          <Field label="Sending domain" value={settings['mailgun.domain']} onSave={(v) => save('mailgun.domain', v)} placeholder="mail.comicbistro.com" />
+          <Field label="API key" type="password" placeholder="SG.… paste to update (encrypted)" value={settings['sendgrid.apiKey']} onSave={(v) => save('sendgrid.apiKey', v)} />
+          <Field label="From email" value={settings['sendgrid.fromEmail']} onSave={(v) => save('sendgrid.fromEmail', v)} placeholder="support@comicbistro.com" />
         </div>
         <div className="grid-2">
-          <div>
-            <label>Region</label>
-            <select value={String(settings['mailgun.region'] ?? 'us')} onChange={(e) => save('mailgun.region', e.target.value)}>
-              <option value="us">US (api.mailgun.net)</option>
-              <option value="eu">EU (api.eu.mailgun.net)</option>
-            </select>
-          </div>
-          <Field label="From email" value={settings['mailgun.fromEmail']} onSave={(v) => save('mailgun.fromEmail', v)} placeholder="hello@comicbistro.com" />
+          <Field label="From name" value={settings['sendgrid.fromName']} onSave={(v) => save('sendgrid.fromName', v)} />
+          <Field label="Reply-to (optional)" value={settings['sendgrid.replyTo']} onSave={(v) => save('sendgrid.replyTo', v)} />
         </div>
-        <div className="grid-2">
-          <Field label="From name" value={settings['mailgun.fromName']} onSave={(v) => save('mailgun.fromName', v)} />
-          <Field label="Reply-to (optional)" value={settings['mailgun.replyTo']} onSave={(v) => save('mailgun.replyTo', v)} />
-        </div>
-        <Toggle label="Test mode (log only, don't actually send)" value={settings['mailgun.testMode']} onSave={(v) => save('mailgun.testMode', v)} />
-        <SignatureField value={settings['mailgun.signature']} onSave={(v) => save('mailgun.signature', v)} />
+        <Toggle label="Test mode (log only, don't actually send)" value={settings['sendgrid.testMode']} onSave={(v) => save('sendgrid.testMode', v)} />
+        <SignatureField value={settings['sendgrid.signature']} onSave={(v) => save('sendgrid.signature', v)} />
       </div>
 
       <div className="admin-card">
-        <h3>Webhook</h3>
+        <h3>Delivery tracking</h3>
         <p className="muted" style={{ fontSize: '.85rem', marginBottom: '1rem' }}>
-          In Mailgun → <em>Sending → Webhooks</em>, point all event types (Accepted, Delivered,
-          Opened, Clicked, Permanent Failure, Temporary Failure, Complained, Unsubscribed) at:
+          So the admin can show delivered, opened, clicked and bounced: in SendGrid under
+          <em> Settings → Mail Settings → Event Webhook</em>, add this URL and select every event:
           <br />
-          <code>https://comicbistro.com/api/webhooks/mailgun</code>
+          <code>{origin}/api/webhooks/sendgrid</code>
           <br /><br />
-          The signing key below validates the HMAC Mailgun stamps on each request — grab it from
-          the <em>HTTP Webhook Signing Key</em> section of the same page.
+          Turn on <strong>Signature Verification</strong> there and paste the <strong>Verification Key</strong> it
+          shows into the box below. Events without a valid signature are refused.
         </p>
-        <Field label="Webhook signing key" type="password" placeholder="paste to update" value={settings['mailgun.webhookSigningKey']} onSave={(v) => save('mailgun.webhookSigningKey', v)} />
+        <Field label="Event Webhook verification key" placeholder="paste the key SendGrid shows" value={settings['sendgrid.webhookPublicKey']} onSave={(v) => save('sendgrid.webhookPublicKey', v)} />
       </div>
 
       <div className="admin-card">
-        <h3>Inbound</h3>
-        <p className="muted" style={{ fontSize: '.85rem', marginBottom: 0 }}>
-          In Mailgun → <em>Receiving → Create Route</em>, create a <em>catch_all()</em> (or
-          <em>match_recipient(".*@mail.comicbistro.com")</em>) route with action
-          <em> forward("you@yourmailbox.com") </em>
-          to get replies delivered to your normal inbox. No in-app inbox needed — Mailgun handles
-          bounces automatically via the webhook above.
+        <h3>Incoming mail (the inbox)</h3>
+        <p className="muted" style={{ fontSize: '.85rem', marginBottom: '1rem' }}>
+          To have replies land in the admin inbox: choose any long random text as the secret below, then in
+          SendGrid under <em>Settings → Inbound Parse</em> add your receiving domain (its MX record must point
+          to <code>mx.sendgrid.net</code>) with this destination URL, ending in your secret:
+          <br />
+          <code>{origin}/api/webhooks/sendgrid/inbound?key=YOUR-SECRET</code>
+          <br /><br />
+          SendGrid does not sign incoming mail, so the secret in the URL is what proves a message came from it.
         </p>
+        <Field label="Inbound secret" type="password" placeholder="paste to update (encrypted)" value={settings['sendgrid.inboundSecret']} onSave={(v) => save('sendgrid.inboundSecret', v)} />
       </div>
     </>
   );

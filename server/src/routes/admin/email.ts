@@ -7,16 +7,16 @@ import { MAX_UPLOAD_BYTES } from '../../config.js';
 import { randomBytes } from 'node:crypto';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
-import { sendEmail } from '../../lib/mailgun.js';
+import { sendEmail } from '../../lib/sendgrid.js';
 import { runCampaignSend } from '../../lib/email-send.js';
-import { getMailgunConfig } from '../../lib/settings.js';
+import { getSendgridConfig } from '../../lib/settings.js';
 import { attachInbound, recordOutbound, snippetOf } from '../../lib/email-threads.js';
 import { attachmentsOf, sendEmailAttachment, storeEmailAttachment, MAX_OUTBOUND_TOTAL, type StoredAttachment } from '../../lib/email-attachments.js';
 
 // Files attached to a reply or a new email: kept in memory until stored and sent.
 const emailFiles = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_OUTBOUND_TOTAL, files: 10 } });
 
-/** Store the uploaded files and shape them for Mailgun; refuse more than the carrier takes. */
+/** Store the uploaded files and shape them for sending; refuse more than the carrier takes. */
 async function takeUploads(req: { files?: unknown }): Promise<{ stored: StoredAttachment[]; outbound: { filename: string; contentBase64: string; contentType: string }[] }> {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
   const total = files.reduce((n, f) => n + f.size, 0);
@@ -359,7 +359,7 @@ function withSignature(text: string, signature: string): string {
  * in it, so the inbox shows it and the customer's answer threads back.
  */
 async function startThread(args: { to: string; name?: string | null; subject: string; text: string; html?: string; sentBy?: string | null; signature?: boolean; stored?: StoredAttachment[]; outbound?: { filename: string; contentBase64: string; contentType: string }[] }) {
-  const cfg = await getMailgunConfig();
+  const cfg = await getSendgridConfig();
   const text = args.signature === false ? args.text : withSignature(args.text, cfg.signature);
   const html = args.html ?? textToHtml(text);
   const { providerRef } = await sendEmail({ to: { email: args.to, name: args.name ?? undefined }, subject: args.subject, html, text, tags: ['admin-compose'], trackClicks: false, attachments: args.outbound?.length ? args.outbound : undefined });
@@ -401,9 +401,9 @@ router.get('/sends', async (req, res) => {
 });
 
 // Retired endpoints (Brevo webhooks, self-hosted inbound). Moved to
-// /api/webhooks/mailgun. Leave 410s so stale configs fail loud.
+// /api/webhooks/sendgrid. Leave 410s so stale configs fail loud.
 router.all('/webhooks/brevo', (_req, res) => {
-  res.status(410).json({ error: 'Retired; see /api/webhooks/mailgun' });
+  res.status(410).json({ error: 'Retired; see /api/webhooks/sendgrid' });
 });
 
 // -------- Inbox: conversations --------
@@ -527,7 +527,7 @@ router.post('/threads/:id/reply', withFiles, async (req, res) => {
   const data = threadReplySchema.parse(req.body);
   const close = flag(data.close);
   const { stored, outbound } = await takeUploads(req);
-  const cfg = await getMailgunConfig();
+  const cfg = await getSendgridConfig();
 
   // Thread the reply under the contact's latest message, with the whole chain in References.
   const theirs = [...thread.messages].reverse().find((m) => m.direction === 'in' && m.messageId);
@@ -581,7 +581,7 @@ router.delete('/threads/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// -------- Inbox (stores messages Mailgun delivers to /webhooks/mailgun/inbound) --------
+// -------- Inbox (stores messages SendGrid Inbound Parse delivers to /webhooks/sendgrid/inbound) --------
 
 router.get('/inbound', async (req, res) => {
   const kind = req.query.kind as string | undefined;
@@ -631,7 +631,7 @@ router.delete('/inbound/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Reply composer — sends a reply via Mailgun and auto-marks the inbound as
+// Reply composer — sends a reply via SendGrid and auto-marks the inbound as
 // handled. Threads by stamping In-Reply-To + References headers.
 const replySchema = z.object({
   html: z.string().min(1),
@@ -665,7 +665,7 @@ router.post('/inbound/:id/reply', async (req, res) => {
     data: { handled: true, readAt: new Date() },
   });
   if (parent.threadId) {
-    const cfg = await getMailgunConfig();
+    const cfg = await getSendgridConfig();
     await recordOutbound({ threadId: parent.threadId, toEmail: parent.fromEmail, toName: parent.fromName, fromEmail: cfg.fromEmail, subject, text: data.text ?? data.html.replace(/<[^>]+>/g, ''), html: data.html, providerRef, sentBy: req.session?.email ?? null, inReplyTo: parent.messageId, references: parent.messageId });
   } else {
     await attachInbound(parent.id).catch(() => undefined);

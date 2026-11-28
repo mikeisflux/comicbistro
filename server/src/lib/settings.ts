@@ -8,8 +8,8 @@ import { decryptSecret, encryptSecret, maskSecret } from './crypto.js';
 export const SECRET_KEYS = new Set<string>([
   'divinity.apiKey',
   'divinity.webhookSecret',
-  'mailgun.apiKey',
-  'mailgun.webhookSigningKey',
+  'sendgrid.apiKey',
+  'sendgrid.inboundSecret',
   'r2.accessKeyId',
   'r2.secretAccessKey',
 ]);
@@ -48,17 +48,18 @@ export const SETTING_KEYS = {
     endpoint: 'r2.endpoint',           // optional override
     publicBaseUrl: 'r2.publicBaseUrl', // public/custom domain for the bucket
   },
-  mailgun: {
-    apiKey: 'mailgun.apiKey',
-    domain: 'mailgun.domain',
-    region: 'mailgun.region',       // "us" | "eu"
-    fromEmail: 'mailgun.fromEmail',
-    fromName: 'mailgun.fromName',
-    replyTo: 'mailgun.replyTo',
-    webhookSigningKey: 'mailgun.webhookSigningKey',
-    testMode: 'mailgun.testMode',
+  sendgrid: {
+    apiKey: 'sendgrid.apiKey',
+    fromEmail: 'sendgrid.fromEmail',
+    fromName: 'sendgrid.fromName',
+    replyTo: 'sendgrid.replyTo',
+    // The Event Webhook's verification key (a public key, shown by SendGrid).
+    webhookPublicKey: 'sendgrid.webhookPublicKey',
+    // A secret we choose; it rides in the Inbound Parse URL as ?key=.
+    inboundSecret: 'sendgrid.inboundSecret',
+    testMode: 'sendgrid.testMode',
     // Appended to every reply sent from the inbox (plain text; blank for none).
-    signature: 'mailgun.signature',
+    signature: 'sendgrid.signature',
   },
   seo: {
     siteTitleTemplate: 'seo.siteTitleTemplate',
@@ -82,15 +83,14 @@ function envFallback(key: string): unknown {
     case 'r2.bucket':               return process.env.R2_BUCKET ?? '';
     case 'r2.endpoint':             return process.env.R2_ENDPOINT ?? '';
     case 'r2.publicBaseUrl':        return process.env.R2_PUBLIC_BASE_URL ?? '';
-    case 'mailgun.apiKey':            return process.env.MAILGUN_API_KEY ?? '';
-    case 'mailgun.domain':            return process.env.MAILGUN_DOMAIN ?? '';
-    case 'mailgun.region':            return process.env.MAILGUN_REGION ?? 'us';
-    case 'mailgun.fromEmail':         return process.env.MAILGUN_FROM_EMAIL ?? '';
-    case 'mailgun.fromName':          return process.env.MAILGUN_FROM_NAME ?? 'Comic Bistro';
-    case 'mailgun.replyTo':           return process.env.MAILGUN_REPLY_TO ?? '';
-    case 'mailgun.webhookSigningKey': return process.env.MAILGUN_WEBHOOK_SIGNING_KEY ?? '';
-    case 'mailgun.testMode':          return process.env.MAILGUN_TEST_MODE === 'true';
-    case 'mailgun.signature':         return process.env.MAILGUN_SIGNATURE ?? '';
+    case 'sendgrid.apiKey':           return process.env.SENDGRID_API_KEY ?? '';
+    case 'sendgrid.fromEmail':        return process.env.SENDGRID_FROM_EMAIL ?? '';
+    case 'sendgrid.fromName':         return process.env.SENDGRID_FROM_NAME ?? 'Comic Bistro';
+    case 'sendgrid.replyTo':          return process.env.SENDGRID_REPLY_TO ?? '';
+    case 'sendgrid.webhookPublicKey': return process.env.SENDGRID_WEBHOOK_PUBLIC_KEY ?? '';
+    case 'sendgrid.inboundSecret':    return process.env.SENDGRID_INBOUND_SECRET ?? '';
+    case 'sendgrid.testMode':         return process.env.SENDGRID_TEST_MODE === 'true';
+    case 'sendgrid.signature':        return process.env.SENDGRID_SIGNATURE ?? '';
     case 'store.currency':      return 'USD';
     case 'store.country':       return 'US';
     case 'store.publicUrl':     return process.env.PUBLIC_URL ?? '';
@@ -205,30 +205,27 @@ export async function getShippingPricing(): Promise<{ rateAdjustBps: number; cha
 }
 
 
-export async function getMailgunConfig() {
-  const [apiKey, domain, region, fromEmail, fromName, replyTo, webhookSigningKey, testMode, signature] = await Promise.all([
-    getSetting<string>('mailgun.apiKey'),
-    getSetting<string>('mailgun.domain'),
-    getSetting<string>('mailgun.region'),
-    getSetting<string>('mailgun.fromEmail'),
-    getSetting<string>('mailgun.fromName'),
-    getSetting<string>('mailgun.replyTo'),
-    getSetting<string>('mailgun.webhookSigningKey'),
-    getSetting<boolean>('mailgun.testMode'),
-    getSetting<string>('mailgun.signature'),
+export async function getSendgridConfig() {
+  const [apiKey, fromEmail, fromName, replyTo, webhookPublicKey, inboundSecret, testMode, signature] = await Promise.all([
+    getSetting<string>('sendgrid.apiKey'),
+    getSetting<string>('sendgrid.fromEmail'),
+    getSetting<string>('sendgrid.fromName'),
+    getSetting<string>('sendgrid.replyTo'),
+    getSetting<string>('sendgrid.webhookPublicKey'),
+    getSetting<string>('sendgrid.inboundSecret'),
+    getSetting<boolean>('sendgrid.testMode'),
+    getSetting<string>('sendgrid.signature'),
   ]);
-  // Trim every credential/field — a stray space or newline pasted into the
-  // API key or domain is a common cause of Mailgun 401s.
+  // Trim every field: a stray space or newline pasted into the API key is a
+  // common cause of a 401 from SendGrid.
   return {
     apiKey: (apiKey ?? '').trim(),
     signature: (signature ?? '').trim(),
-    domain: (domain ?? '').trim(),
-    region: (String(region ?? 'us').trim().toLowerCase() === 'eu' ? 'eu' : 'us') as 'us' | 'eu',
     fromEmail: (fromEmail ?? '').trim(),
     fromName: (fromName ?? 'Comic Bistro').trim(),
     replyTo: (replyTo ?? '').trim(),
-    webhookSigningKey: (webhookSigningKey ?? '').trim(),
+    webhookPublicKey: (webhookPublicKey ?? '').trim(),
+    inboundSecret: (inboundSecret ?? '').trim(),
     testMode: Boolean(testMode),
   };
 }
-

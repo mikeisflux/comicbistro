@@ -20,7 +20,7 @@ Run `npm` commands from the repo root unless noted.
     `security.ts`, `backup.ts`, `coupons.ts`), `auth.ts`, `account.ts`, `orders.ts` (the pay
     page), `files.ts`, `previews.ts`, `config.ts`, `contact.ts`, `newsletter.ts`, `webhooks/`
   - `src/lib/pod/` — everything Distribution (see below); `src/lib/` — shared: settings,
-    crypto, mailgun, `email-html.ts` (wrap/btn/esc/storeName/baseUrl), customer accounts and
+    crypto, `sendgrid.ts` (all outgoing email), `email-html.ts` (wrap/btn/esc/storeName/baseUrl), customer accounts and
     magic links, storage/R2, `manual-order.ts` (pay link, payable, mark paid), `paid-order.ts`,
     `payments/divinity/` (card payments), email campaigns/threads/attachments, permissions, sessions
   - `src/generated/prisma/` — generated client (gitignored); `dist/` — build output

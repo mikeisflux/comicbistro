@@ -1,5 +1,5 @@
 import { prisma } from '../db.js';
-import { sendEmail } from './mailgun.js';
+import { sendEmail } from './sendgrid.js';
 import { getSetting } from './settings.js';
 
 function formatMoney(cents: number): string {

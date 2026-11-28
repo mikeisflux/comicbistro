@@ -189,7 +189,7 @@ function InboxTab() {
         />
       ) : !detail ? (
         <div className="admin-card inbox-empty">
-          <p className="muted" style={{ margin: 0 }}>{threads.length ? 'Pick a conversation.' : 'When someone emails your Mailgun address, it shows up here. Replies you send from here stay in the conversation.'}</p>
+          <p className="muted" style={{ margin: 0 }}>{threads.length ? 'Pick a conversation.' : 'When someone emails your Comic Bistro address, it shows up here. Replies you send from here stay in the conversation.'}</p>
         </div>
       ) : (
         <Conversation
@@ -238,7 +238,7 @@ function ComposeCard({ onCancel, onSent }: { onCancel: () => void; onSent: (thre
   return (
     <div className="admin-card inbox-main">
       <div className="spread"><h3 style={{ margin: 0 }}>New email</h3><button type="button" className="btn secondary sm" onClick={onCancel}>Cancel</button></div>
-      <p className="muted" style={{ fontSize: '.85rem' }}>Sent from your Mailgun address with your signature. It starts a conversation here, so their answer lands in this inbox.</p>
+      <p className="muted" style={{ fontSize: '.85rem' }}>Sent from your Comic Bistro address with your signature. It starts a conversation here, so their answer lands in this inbox.</p>
       <div className="grid-2">
         <div><label htmlFor="compose-to">To (email)</label><input id="compose-to" type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="customer@example.com" /></div>
         <div><label htmlFor="compose-name">Name (optional)</label><input id="compose-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
@@ -258,7 +258,7 @@ function ComposeCard({ onCancel, onSent }: { onCancel: () => void; onSent: (thre
   );
 }
 
-/** The most an email can carry (Mailgun's limit is 25 MB in all). */
+/** The most an email can carry (kept to 25 MB in all). */
 const MAX_ATTACH_BYTES = 20 * 1024 * 1024;
 const fmtSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 

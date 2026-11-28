@@ -629,7 +629,7 @@ model EmailSend {
   toEmail       String
   subject       String
   status        EmailSendStatus @default(QUEUED)
-  providerRef   String?         // SendGrid x-message-id
+  providerRef   String?         // the Message-ID we stamped on the message (lib/sendgrid.ts)
   openedAt      DateTime?
   clickedAt     DateTime?
   errorMessage  String?
@@ -672,16 +672,16 @@ model EmailThread {
   @@index([contactEmail])
 }
 
-// A message in a thread: delivered by Mailgun Routes → /api/webhooks/mailgun/inbound
+// A message in a thread: delivered by SendGrid Inbound Parse → /api/webhooks/sendgrid/inbound
 // (direction "in"), or a reply staff sent from the inbox (direction "out",
-// messageId = Mailgun's id for it, so the contact's next reply threads back).
+// messageId = the Message-ID we stamped on it, so the contact's next reply threads back).
 model InboundEmail {
   id             String   @id @default(cuid())
   thread         EmailThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
   threadId       String?
   direction      String   @default("in")   // "in" | "out"
   sentBy         String?                   // staff email, for "out"
-  providerRef    String?                   // Mailgun id of an outbound message
+  providerRef    String?                   // Message-ID of an outbound message
   messageId      String?  @unique
   inReplyTo      String?
   references     String?
@@ -690,7 +690,7 @@ model InboundEmail {
   toEmail        String
   subject        String
   textBody       String?
-  strippedText   String?  // Mailgun's auto-stripped "just the new reply" text
+  strippedText   String?  // "just the new reply" text, when the provider strips quotes (SendGrid does not)
   htmlBody       String?
   rawHeaders     Json?
   attachments    Json?    // [{ filename, url, size, contentType }]

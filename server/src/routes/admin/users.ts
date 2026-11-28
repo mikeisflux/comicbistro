@@ -27,7 +27,7 @@ import { requirePermission, PERMISSIONS, STAFF_GRANTABLE, effectivePermissions }
 import { forgetAuthState } from '../../lib/session-guard.js';
 import { createPasswordResetLink, sendSetPasswordEmail } from '../../lib/password-reset.js';
 import { magicLink, attachOrdersToUser } from '../../lib/customer-accounts.js';
-import { sendEmail } from '../../lib/mailgun.js';
+import { sendEmail } from '../../lib/sendgrid.js';
 import { randomBytes } from 'node:crypto';
 
 const router = Router();
@@ -304,7 +304,7 @@ router.post('/:id/sign-in-link', async (req, res) => {
       });
       sent = true;
     } catch (e: any) {
-      console.warn('[sign-in link] Mailgun send failed:', e?.message ?? e);
+      console.warn('[sign-in link] SendGrid send failed:', e?.message ?? e);
     }
   }
   await logEvent(req, id, 'sign_in_link', { emailed: sent, path: path ?? '/account' });

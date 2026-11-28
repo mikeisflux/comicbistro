@@ -6,7 +6,7 @@
  * An incoming message joins the thread whose message ids its In-Reply-To /
  * References name (ours or theirs); failing that, the contact's recent thread
  * with the same subject; failing that, a new thread. Our replies are stored
- * in the thread with Mailgun's id for them, which is what the contact's mail
+ * in the thread with the Message-ID we stamp on them (lib/sendgrid.ts), which is what the contact's mail
  * program puts in In-Reply-To when they answer.
  */
 import { prisma } from '../db.js';

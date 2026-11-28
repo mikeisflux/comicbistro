@@ -4,7 +4,7 @@
  * applications and submissions.
  */
 import { prisma } from '../../db.js';
-import { sendEmail } from '../mailgun.js';
+import { sendEmail } from '../sendgrid.js';
 import { baseUrl, btn, esc, storeName, wrap } from '../email-html.js';
 import { magicLink } from '../customer-accounts.js';
 import { getPodSettings } from './settings.js';
