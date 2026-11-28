@@ -131,6 +131,15 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   (`routes/admin/shop.ts`, `web/src/pages/admin/Shop.tsx`, permission `shop`): products, stock, orders
   (ship / cancel / record refund) and settings (`shop.settings`: open or closed, flat shipping, free-shipping
   threshold, one-state sales tax). The Shop menu link only shows while the shop is open.
+- Shipping is EasyPost (`lib/shipping/easypost.ts`; key in Admin → Settings → Shipping or `EASYPOST_API_KEY`;
+  an `EZTK` key is test mode). Ship-from address and boxes are the `shipping.from` / `shipping.boxes` settings.
+  The shop quotes live rates at checkout (`POST /api/shop/rates`; the shopper's choice is a shipment id + rate
+  id that the server reads back from EasyPost, never a price from the browser) and falls back to the flat
+  rate when EasyPost is not set up. Labels are bought with `LabelMaker` (`web/src/components/admin/`) on shop
+  orders and in the wholesale fulfillment drawer, through `/api/admin/shipping` (per-order permission: `shop`
+  or `pod`). A wholesale label's cost is added to the unpaid invoice as shipping; voiding takes it back.
+  `/api/webhooks/easypost` (HMAC, `easypost.webhookSecret`) marks shipments and orders delivered.
+  `EASYPOST_API_URL` points the client at a stand-in for tests.
 - Wholesale books are not returnable: `requestReturn` refuses unsold returns; claims are for damaged,
   misprinted, wrong or short copies only.
 - Brand art lives in `web/public/brand/`: `logo.webp` (header, footer, landing band; dark surfaces only, its

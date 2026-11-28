@@ -8,7 +8,8 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { HttpError } from '../middleware/error.js';
-import { US_STATES, createShopOrder, getShopSettings, priceCart } from '../lib/shop.js';
+import { US_STATES, createShopOrder, getShopSettings, priceCart, shopRates } from '../lib/shop.js';
+import { easypostConfigured } from '../lib/shipping/easypost.js';
 
 const router = Router();
 
@@ -47,6 +48,8 @@ router.get('/', async (_req, res) => {
     shippingFlatCents: settings.shippingFlatCents,
     freeShippingOverCents: settings.freeShippingOverCents,
     states: US_STATES,
+    // Live carrier rates at checkout (EasyPost is set up); otherwise the flat rate applies.
+    liveRates: await easypostConfigured(),
     products: products.map(present),
   });
 });
@@ -58,12 +61,14 @@ router.get('/products/:slug', async (req, res) => {
   res.json({ product: present(p) });
 });
 
+const shippingChoice = z.object({ shipmentId: z.string().min(1).max(80), rateId: z.string().min(1).max(80) }).nullable().optional();
+
 const lines = z.array(z.object({ variantId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(99) })).min(1).max(50);
 
 router.post('/quote', async (req, res) => {
   await requireOpen();
-  const body = z.object({ lines, region: z.string().max(2).nullable().optional() }).parse(req.body);
-  res.json({ quote: await priceCart(body.lines, body.region ?? null) });
+  const body = z.object({ lines, region: z.string().max(2).nullable().optional(), postalCode: z.string().max(10).nullable().optional(), shipping: shippingChoice }).parse(req.body);
+  res.json({ quote: await priceCart(body.lines, body.region ?? null, body.shipping ?? null, body.postalCode ?? null) });
 });
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -78,6 +83,15 @@ const checkout = z.object({
   postalCode: z.string().trim().regex(/^\d{5}(-\d{4})?$/, 'Enter a 5-digit ZIP code.'),
   phone: z.string().trim().max(40).nullable().optional(),
   lines,
+  shipping: shippingChoice,
+});
+
+// Live carrier rates for the cart and address so far. Each call opens a shipment at EasyPost, so it is limited.
+const rateAddress = checkout.pick({ line1: true, line2: true, city: true, region: true, postalCode: true }).extend({ firstName: z.string().trim().max(80).optional(), lastName: z.string().trim().max(80).optional(), lines });
+router.post('/rates', rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }), async (req, res) => {
+  await requireOpen();
+  const { lines: cart, ...address } = rateAddress.parse(req.body);
+  res.json(await shopRates(cart, address));
 });
 
 // Each checkout writes an order, so it gets a tighter limit than browsing.

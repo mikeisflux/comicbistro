@@ -4,7 +4,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import path from 'node:path';
 import { podFileAccess, podFileInline, uploadPathIsPlain } from './lib/pod/file-access.js';
 
@@ -24,6 +24,7 @@ import contactRoutes from './routes/contact.js';
 import sendgridWebhookRoutes from './routes/webhooks/sendgrid.js';
 import divinityWebhookRoutes from './routes/webhooks/divinity.js';
 import shopRoutes from './routes/shop.js';
+import easypostWebhookRoutes from './routes/webhooks/easypost.js';
 import fileRoutes from './routes/files.js';
 import { retailerApi } from './routes/pod.js';
 import podRoutes from './routes/pod.js';
@@ -80,6 +81,7 @@ app.use('/api/contact', contactRoutes);
 // Stable, never-expiring URLs for stored files (signs R2 links on demand).
 app.use('/api/files', fileRoutes);
 app.use('/api/webhooks/sendgrid', sendgridWebhookRoutes);
+app.use('/api/webhooks/easypost', easypostWebhookRoutes);
 app.use('/api/webhooks/divinity', divinityWebhookRoutes);
 app.use('/api/pod', podRoutes);
 app.use('/api/admin', adminRoutes);
@@ -88,7 +90,7 @@ app.use('/api/admin', adminRoutes);
 // path, authenticated with the shop's integration key (routes/pod.ts).
 app.use(
   '/api/v1/retail',
-  rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false, keyGenerator: (req: any) => req.retailer?.id ?? req.ip }),
+  rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false, keyGenerator: (req: any) => req.retailer?.id ?? ipKeyGenerator(req.ip ?? '') }),
   retailerApi,
 );
 

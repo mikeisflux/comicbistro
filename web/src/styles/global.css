@@ -740,3 +740,32 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
 .brand-band .lead { color: #C4AE8A; }
 @media (max-width: 820px) { .brand-band-scene { opacity: .35; max-width: 100%; } }
 .notfound-scene { display: block; width: min(360px, 80%); height: auto; margin: 0 auto 1.5rem; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+
+/* ---- LabelMaker: buying shipping labels. Self-contained so it reads the same in the admin and in a Distribution drawer. ---- */
+.lm { border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: .9rem 1rem; font-size: .9rem; color: var(--ink); text-align: left; }
+.lm-dim { color: var(--ink-muted); font-size: .84rem; }
+.lm-note { background: #fff3cd; border: 1px solid #f0d58c; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .7rem; font-size: .84rem; }
+.lm-error { background: #fee2e2; color: #b91c1c; border-radius: 8px; padding: .5rem .7rem; margin-top: .6rem; }
+.lm-to { margin-bottom: .7rem; }
+.lm-labels { display: grid; gap: .5rem; margin-bottom: .8rem; }
+.lm-label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; border: 1px solid var(--border); border-left: 4px solid #1e6b32; border-radius: 8px; padding: .55rem .7rem; background: #f6fbf7; }
+.lm-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+.lm-head { font-weight: 700; margin-bottom: .5rem; }
+.lm-grid { display: grid; grid-template-columns: 2fr repeat(5, minmax(0, 1fr)); gap: .5rem; align-items: end; }
+@media (max-width: 760px) { .lm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lm-grid > label:first-child { grid-column: 1 / -1; } }
+.lm-grid label { display: flex; flex-direction: column; gap: .2rem; font-size: .74rem; font-weight: 700; color: var(--ink-muted); margin: 0; text-transform: none; letter-spacing: 0; }
+.lm-grid input, .lm-grid select { width: 100%; padding: .4rem .5rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-weight: 400; color: var(--ink); background: #fff; box-sizing: border-box; }
+.lm-btn { display: inline-flex; align-items: center; justify-content: center; padding: .42rem .8rem; border-radius: 7px; border: 1px solid var(--brand); background: #fff; color: var(--brand-dark); font: 600 .85rem inherit; font-family: inherit; cursor: pointer; text-decoration: none; }
+.lm-btn:hover { background: var(--bg-alt); text-decoration: none; }
+.lm-btn.primary { background: var(--brand); color: #fff; margin-top: .6rem; }
+.lm-btn.primary:hover { background: var(--brand-dark); }
+.lm-btn.ghost { border-color: var(--border); color: var(--ink); }
+.lm-btn:disabled { opacity: .5; cursor: not-allowed; }
+.lm-rates { margin-top: .8rem; display: grid; gap: .35rem; }
+.lm-rate { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; margin: 0; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--ink); }
+.lm-rate.on { border-color: var(--brand); background: #fffaf0; }
+.lm-rate input { width: auto; margin: 0; }
+.lm-rate-name { flex: 1; }
+.lm-rate-price { font-weight: 700; }
+.lm-check { display: flex; align-items: center; gap: .45rem; margin: .4rem 0 0; font-weight: 400; font-size: .86rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.lm-check input { width: auto; margin: 0; }

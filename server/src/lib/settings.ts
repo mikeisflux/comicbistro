@@ -9,6 +9,8 @@ export const SECRET_KEYS = new Set<string>([
   'divinity.apiKey',
   'divinity.webhookSecret',
   'sendgrid.apiKey',
+  'easypost.apiKey',
+  'easypost.webhookSecret',
   'sendgrid.inboundSecret',
   'r2.accessKeyId',
   'r2.secretAccessKey',
@@ -91,6 +93,8 @@ function envFallback(key: string): unknown {
     case 'sendgrid.inboundSecret':    return process.env.SENDGRID_INBOUND_SECRET ?? '';
     case 'sendgrid.testMode':         return process.env.SENDGRID_TEST_MODE === 'true';
     case 'sendgrid.signature':        return process.env.SENDGRID_SIGNATURE ?? '';
+    case 'easypost.apiKey':        return process.env.EASYPOST_API_KEY ?? '';
+    case 'easypost.webhookSecret': return process.env.EASYPOST_WEBHOOK_SECRET ?? '';
     case 'store.currency':      return 'USD';
     case 'store.country':       return 'US';
     case 'store.publicUrl':     return process.env.PUBLIC_URL ?? '';

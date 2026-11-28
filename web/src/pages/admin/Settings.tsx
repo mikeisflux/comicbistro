@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { errorMessage, useConfirm, usePrompt, useToast } from '../../components/admin/ui';
 
-type Section = 'store' | 'payments' | 'email' | 'storage' | 'backup';
-const SECTIONS: Section[] = ['store', 'payments', 'email', 'storage', 'backup'];
+type Section = 'store' | 'payments' | 'shipping' | 'email' | 'storage' | 'backup';
+const SECTIONS: Section[] = ['store', 'payments', 'shipping', 'email', 'storage', 'backup'];
 const SECTION_LABEL: Partial<Record<Section, string>> = { store: 'Brand & contact' };
 
 interface SettingsMap {
@@ -45,6 +45,7 @@ export function AdminSettings() {
       </div>
       {section === 'store' && <StoreSection />}
       {section === 'payments' && <PaymentsSection />}
+      {section === 'shipping' && <ShippingSection />}
       {section === 'email' && <EmailSection />}
       {section === 'storage' && <StorageSection />}
       {section === 'backup' && <BackupSection />}
@@ -255,6 +256,102 @@ function PaymentsSection() {
             Divinity must allow this site’s address to embed the checkout.
           </p>
         </form>
+      </div>
+    </>
+  );
+}
+
+interface ShipFrom { name: string; company: string; street1: string; street2: string; city: string; state: string; zip: string; country: string; phone: string; email: string }
+interface ShipBox { id: string; name: string; lengthIn: number | string; widthIn: number | string; heightIn: number | string; weightOz: number | string; maxWeightOz: number | string }
+
+/** EasyPost: the API key, where packages ship from, and the boxes we pack. Labels are bought on the orders themselves. */
+function ShippingSection() {
+  const { settings, save } = useSettings();
+  const toast = useToast();
+  const [mode, setMode] = useState<'off' | 'test' | 'live'>('off');
+  const [from, setFrom] = useState<ShipFrom | null>(null);
+  const [boxes, setBoxes] = useState<ShipBox[]>([]);
+  const [saving, setSaving] = useState(false);
+  const load = () => api.get<{ mode: 'off' | 'test' | 'live'; from: ShipFrom; boxes: ShipBox[] }>('/admin/shipping/config').then((r) => { setMode(r.mode); setFrom(r.from); setBoxes(r.boxes); });
+  useEffect(() => { void load(); }, []);
+  const saveSetup = async () => {
+    setSaving(true);
+    try {
+      const r = await api.put<{ from: ShipFrom; boxes: ShipBox[] }>('/admin/shipping/config', { from, boxes: boxes.map((b) => ({ ...b, lengthIn: Number(b.lengthIn), widthIn: Number(b.widthIn), heightIn: Number(b.heightIn), weightOz: Number(b.weightOz) || 0, maxWeightOz: Number(b.maxWeightOz) || 0 })) });
+      setFrom(r.from); setBoxes(r.boxes); toast.success('Shipping setup saved');
+    } catch (e) { toast.error(errorMessage(e)); } finally { setSaving(false); }
+  };
+  const setF = (k: keyof ShipFrom) => (e: { target: { value: string } }) => setFrom((f) => (f ? { ...f, [k]: e.target.value } : f));
+  const setBox = (i: number, patch: Partial<ShipBox>) => setBoxes((bs) => bs.map((b, k) => (k === i ? { ...b, ...patch } : b)));
+  const origin = window.location.origin;
+  return (
+    <>
+      <div className="admin-card" data-testid="shipping-settings">
+        <h3>EasyPost</h3>
+        <p className="muted" style={{ fontSize: '.85rem', marginTop: '-.4rem' }}>
+          Live carrier rates at shop checkout, and label buying on shop orders and wholesale shipments. Paste the API key from
+          EasyPost under <em>Account → API Keys</em>. A <strong>test key</strong> (starts with <code>EZTK</code>) makes free practice labels
+          that cannot be mailed; the <strong>production key</strong> (<code>EZAK</code>) buys real postage from your EasyPost balance.
+        </p>
+        <p style={{ margin: '.25rem 0 .75rem' }}>
+          Status: <span className={`badge ${mode === 'live' ? 'paid' : mode === 'test' ? 'pending' : 'cancelled'}`}>{mode === 'live' ? 'live: buying real postage' : mode === 'test' ? 'test mode' : 'not set up'}</span>
+        </p>
+        <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
+          <input type="text" name="username" autoComplete="username" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
+          <input type="password" name="password" autoComplete="current-password" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
+          <Field label="API key" type="password" placeholder="EZTK… or EZAK… paste to update (encrypted)" value={settings['easypost.apiKey']} onSave={async (v) => { await save('easypost.apiKey', v); setTimeout(() => void load(), 400); }} />
+          <Field label="Webhook secret (for delivery updates)" type="password" placeholder="paste to update (encrypted)" value={settings['easypost.webhookSecret']} onSave={(v) => save('easypost.webhookSecret', v)} />
+        </form>
+        <p className="muted" style={{ fontSize: '.8rem' }}>
+          Delivery updates: in EasyPost under <em>Account → Webhooks</em>, add <code>{origin}/api/webhooks/easypost</code> with a secret of your
+          choosing, and paste the same secret above. Orders then mark themselves delivered.
+        </p>
+      </div>
+
+      <div className="admin-card">
+        <h3>Ship from</h3>
+        {!from ? <p className="muted">Loading…</p> : (
+          <>
+            <div className="grid-2">
+              <div className="field"><label>Name</label><input value={from.name} onChange={setF('name')} /></div>
+              <div className="field"><label>Company</label><input value={from.company} onChange={setF('company')} /></div>
+              <div className="field"><label>Street</label><input value={from.street1} onChange={setF('street1')} /></div>
+              <div className="field"><label>Suite, unit <span className="muted">optional</span></label><input value={from.street2} onChange={setF('street2')} /></div>
+              <div className="field"><label>City</label><input value={from.city} onChange={setF('city')} /></div>
+              <div className="field"><label>State and ZIP</label><div className="row" style={{ gap: '.5rem' }}><input value={from.state} maxLength={2} onChange={setF('state')} style={{ width: 80 }} aria-label="State" /><input value={from.zip} onChange={setF('zip')} aria-label="ZIP" /></div></div>
+              <div className="field"><label>Phone</label><input value={from.phone} onChange={setF('phone')} placeholder="needed by UPS and FedEx" /></div>
+              <div className="field"><label>Email <span className="muted">optional</span></label><input value={from.email} onChange={setF('email')} /></div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="admin-card">
+        <h3>Boxes and mailers</h3>
+        <p className="muted" style={{ fontSize: '.85rem', marginTop: '-.4rem' }}>
+          The packaging you actually use. Checkout quotes the smallest box that can carry the order's weight; when you buy a label you can
+          pick any of them or type a custom size. Until you add some, a 12×9×2 in mailer is assumed.
+        </p>
+        {boxes.length > 0 && (
+          <table className="admin-table">
+            <thead><tr><th>Name</th><th>Length (in)</th><th>Width (in)</th><th>Height (in)</th><th>Empty weight (oz)</th><th>Holds up to (oz)</th><th /></tr></thead>
+            <tbody>
+              {boxes.map((b, i) => (
+                <tr key={b.id || i}>
+                  <td><input value={b.name} onChange={(e) => setBox(i, { name: e.target.value })} aria-label="Box name" /></td>
+                  {(['lengthIn', 'widthIn', 'heightIn', 'weightOz', 'maxWeightOz'] as const).map((k) => (
+                    <td key={k}><input type="number" min="0" step="0.1" value={b[k]} placeholder={k === 'maxWeightOz' ? 'no limit' : ''} onChange={(e) => setBox(i, { [k]: e.target.value })} aria-label={k} style={{ width: 100 }} /></td>
+                  ))}
+                  <td><button type="button" className="btn secondary sm" onClick={() => setBoxes(boxes.filter((_, k) => k !== i))}>Remove</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className="row" style={{ gap: '.5rem', marginTop: '.75rem' }}>
+          <button type="button" className="btn secondary sm" onClick={() => setBoxes([...boxes, { id: '', name: '', lengthIn: '', widthIn: '', heightIn: '', weightOz: '', maxWeightOz: '' }])} data-testid="add-box">Add a box</button>
+          <button type="button" className="btn sm" disabled={saving || !from} onClick={() => void saveSetup()} data-testid="save-shipping">{saving ? 'Saving…' : 'Save address and boxes'}</button>
+        </div>
       </div>
     </>
   );

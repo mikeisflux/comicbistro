@@ -48,6 +48,7 @@ const productSchema = z.object({
   priceCents: z.number().int().min(1, 'Set a price.').max(10_000_000),
   images: z.array(z.string().max(600)).max(12).optional(),
   category: z.string().trim().max(60).nullable().optional(),
+  weightOz: z.number().min(0).max(2400).nullable().optional(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(100_000).optional(),
   variants: z.array(variantSchema).min(1, 'A product needs at least one option to sell.').max(40),
@@ -73,6 +74,7 @@ router.post('/products', async (req, res) => {
       priceCents: d.priceCents,
       images: d.images ?? [],
       category: d.category || null,
+      weightOz: d.weightOz || null,
       active: d.active ?? false,
       sortOrder: d.sortOrder ?? 0,
       variants: { create: d.variants.map((v, i) => ({ name: v.name, sku: v.sku || null, priceCents: v.priceCents ?? null, stock: v.stock ?? null, active: v.active ?? true, sortOrder: i })) },
@@ -110,6 +112,7 @@ router.put('/products/:id', async (req, res) => {
         priceCents: d.priceCents,
         images: d.images ?? [],
         category: d.category || null,
+        weightOz: d.weightOz || null,
         active: d.active ?? existing.active,
         sortOrder: d.sortOrder ?? existing.sortOrder,
       },
@@ -154,7 +157,8 @@ router.get('/orders', async (req, res) => {
   else if (filter === 'unpaid') Object.assign(where, { status: 'PENDING', paymentStatus: 'PENDING' });
   else if (filter === 'shipped') where.status = { in: ['SHIPPED', 'DELIVERED'] };
   else if (filter === 'closed') where.status = { in: ['CANCELLED', 'REFUNDED'] };
-  else if (filter === 'open') where.status = { in: ['PAID', 'PENDING'] };
+  // Open: anything still in motion, shipped included, so a label just bought stays in view to print.
+  else if (filter === 'open') where.status = { in: ['PAID', 'PENDING', 'SHIPPED'] };
   const orders = await prisma.order.findMany({
     where, orderBy: { createdAt: 'desc' }, take: 200,
     include: { items: { select: { id: true, name: true, quantity: true, unitPriceCents: true, totalCents: true } }, payments: { select: { provider: true, providerRef: true, status: true, amountCents: true } } },

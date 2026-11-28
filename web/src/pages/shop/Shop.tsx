@@ -13,10 +13,11 @@ import { cartCount, useCart } from '../../store/cart';
 
 interface Variant { id: string; name: string; priceCents: number; available: number | null }
 interface Product { id: string; slug: string; name: string; description: string | null; images: string[]; category: string | null; fromCents: number; toCents: number; soldOut: boolean; variants: Variant[] }
-interface ShopData { enabled: boolean; intro?: string; shippingFlatCents?: number; freeShippingOverCents?: number; states?: string[]; products: Product[] }
+interface ShopData { enabled: boolean; intro?: string; shippingFlatCents?: number; freeShippingOverCents?: number; states?: string[]; liveRates?: boolean; products: Product[] }
+interface ShipRate { id: string; label: string; cents: number; days: number | null }
 interface Quote {
   lines: { variantId: string; productName: string; variantName: string; slug: string; image: string | null; quantity: number; unitPriceCents: number; totalCents: number }[];
-  subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number; freeShippingOverCents: number;
+  subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number; freeShippingOverCents: number; shippingPending: boolean; shippingLabel: string;
 }
 
 function useShop() {
@@ -144,27 +145,54 @@ export function ShopCart() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const key = useMemo(() => JSON.stringify(lines), [lines]);
+  // Live carrier rates: asked for once the address is complete, again when the cart or address changes.
+  const [rates, setRates] = useState<{ shipmentId: string; rates: ShipRate[] } | null>(null);
+  const [rateId, setRateId] = useState('');
+  const [rating, setRating] = useState(false);
+  const [rateProblem, setRateProblem] = useState<string | null>(null);
+  const live = data?.liveRates === true;
+  const addressReady = f.line1.trim().length > 2 && f.city.trim().length > 1 && f.region !== '' && /^\d{5}(-\d{4})?$/.test(f.postalCode.trim());
+  const addressKey = `${f.line1}|${f.line2}|${f.city}|${f.region}|${f.postalCode}`;
+  const choice = live && rates && rateId ? { shipmentId: rates.shipmentId, rateId } : null;
+
+  useEffect(() => {
+    setRates(null); setRateId(''); setRateProblem(null);
+    if (!live || !addressReady || lines.length === 0) return;
+    let alive = true;
+    // Wait for typing to stop before asking the carriers.
+    const t = setTimeout(() => {
+      setRating(true);
+      api.post<{ live: boolean; shipmentId?: string; rates: ShipRate[] }>('/shop/rates', { lines, line1: f.line1, line2: f.line2 || null, city: f.city, region: f.region, postalCode: f.postalCode, firstName: f.firstName || undefined, lastName: f.lastName || undefined })
+        .then((r) => { if (!alive) return; if (r.live && r.shipmentId && r.rates.length) { setRates({ shipmentId: r.shipmentId, rates: r.rates }); setRateId(r.rates[0]!.id); } })
+        .catch((e) => { if (alive) setRateProblem(e instanceof ApiError ? e.message : 'Shipping rates could not be loaded.'); })
+        .finally(() => { if (alive) setRating(false); });
+    }, 700);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, addressReady, addressKey, key]);
 
   useEffect(() => {
     if (lines.length === 0) { setQuote(null); setProblem(null); return; }
     let alive = true;
-    api.post<{ quote: Quote }>('/shop/quote', { lines, region: f.region || null })
+    api.post<{ quote: Quote }>('/shop/quote', { lines, region: f.region || null, postalCode: f.postalCode || null, shipping: choice })
       .then((r) => { if (alive) { setQuote(r.quote); setProblem(null); } })
       .catch((e) => {
         if (!alive) return;
+        const d = e instanceof ApiError ? (e.details as { variantId?: string; available?: number; shipping?: string } | undefined) : undefined;
+        // A rate that has gone stale: drop it so the rates are asked for again.
+        if (d?.shipping === 'expired') { setRates(null); setRateId(''); return; }
         setProblem(e instanceof ApiError ? e.message : 'The cart could not be priced.');
         // An item that has gone, or has fewer left than asked for: fix the cart so the shopper can carry on.
-        const d = e instanceof ApiError ? (e.details as { variantId?: string; available?: number } | undefined) : undefined;
         if (d?.variantId) { if (typeof d.available === 'number' && d.available > 0) setQuantity(d.variantId, d.available); else remove(d.variantId); }
       });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, f.region]);
+  }, [key, f.region, rateId, rates?.shipmentId]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setProblem(null);
     try {
-      const r = await api.post<{ number: string; payUrl: string }>('/shop/orders', { ...f, line2: f.line2 || null, phone: f.phone || null, lines });
+      const r = await api.post<{ number: string; payUrl: string }>('/shop/orders', { ...f, line2: f.line2 || null, phone: f.phone || null, lines, shipping: choice });
       clear();
       navigate(r.payUrl);
     } catch (x) {
@@ -198,7 +226,7 @@ export function ShopCart() {
             {quote && (
               <div style={{ marginTop: '1rem' }}>
                 <div className="between"><span>Subtotal</span><span>{formatMoney(quote.subtotalCents)}</span></div>
-                <div className="between"><span>Shipping (U.S.)</span><span>{quote.shippingCents === 0 ? 'Free' : formatMoney(quote.shippingCents)}</span></div>
+                <div className="between"><span>Shipping{quote.shippingPending ? '' : ` · ${quote.shippingLabel}`}</span><span>{quote.shippingPending ? 'enter your address' : quote.shippingCents === 0 ? 'Free' : formatMoney(quote.shippingCents)}</span></div>
                 {quote.taxCents > 0 && <div className="between"><span>Sales tax</span><span>{formatMoney(quote.taxCents)}</span></div>}
                 <div className="between" style={{ fontWeight: 700, fontSize: '1.15rem', borderTop: '1px solid var(--p-line, #ddd)', marginTop: '.5rem', paddingTop: '.5rem' }}><span>Total</span><span data-testid="cart-total">{formatMoney(quote.totalCents)}</span></div>
               </div>
@@ -217,8 +245,27 @@ export function ShopCart() {
               <div className="field"><label>ZIP code</label><input className="inp" autoComplete="postal-code" inputMode="numeric" required pattern="\d{5}(-\d{4})?" value={f.postalCode} onChange={set('postalCode')} /></div>
               <div className="field"><label>Phone <span className="dim">optional</span></label><input className="inp" type="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} /></div>
             </div>
+            {live && (
+              <div className="field" style={{ marginTop: '1rem' }} data-testid="ship-rates">
+                <label>Shipping</label>
+                {!addressReady ? <p className="dim" style={{ margin: 0, fontSize: '.9rem' }}>Enter your address to see shipping options.</p>
+                  : rating ? <p className="dim" style={{ margin: 0, fontSize: '.9rem' }}>Checking carriers…</p>
+                  : rateProblem ? <div className="notice bad">{rateProblem}</div>
+                  : rates ? (
+                    <div className="shop-rates">
+                      {rates.rates.map((r) => (
+                        <label key={r.id} className={r.id === rateId ? 'on' : ''} data-testid="ship-rate">
+                          <input type="radio" name="ship-rate" checked={r.id === rateId} onChange={() => setRateId(r.id)} />
+                          <span style={{ flex: 1 }}>{r.label}{r.days ? <span className="dim"> · about {r.days} day{r.days === 1 ? '' : 's'}</span> : null}</span>
+                          <b>{r.cents === 0 ? 'Free' : formatMoney(r.cents)}</b>
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
+              </div>
+            )}
             <p className="dim" style={{ fontSize: '.85rem' }}>We ship within the United States. You pay by card on the next page.</p>
-            <button className="pbtn primary" disabled={busy || !quote} data-testid="checkout">{busy ? 'Placing your order…' : `Continue to payment${quote ? ` · ${formatMoney(quote.totalCents)}` : ''}`}</button>
+            <button className="pbtn primary" disabled={busy || !quote || (live && !choice)} data-testid="checkout">{busy ? 'Placing your order…' : `Continue to payment${quote ? ` · ${formatMoney(quote.totalCents)}` : ''}`}</button>
             <p className="dim" style={{ fontSize: '.8rem', marginBottom: 0 }}>By ordering you agree to our <Link to="/terms">Terms of Service</Link> and <Link to="/returns">Returns &amp; Refunds</Link> policy.</p>
           </form>
         </div>

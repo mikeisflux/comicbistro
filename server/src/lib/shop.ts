@@ -15,13 +15,14 @@ import { newOrderNumber } from './checkout-order.js';
 import { orderPayLink } from './manual-order.js';
 import { sendEmail } from './sendgrid.js';
 import { baseUrl, btn, esc, storeName, wrap } from './email-html.js';
+import { boxFor, easypostConfigured, getShipment, rateLabel, rateShipment, toEasypostAddress } from './shipping/easypost.js';
 
 export interface ShopSettings {
   /** The shop is visible and takes orders. */
   enabled: boolean;
   /** A line under the shop's title. */
   intro: string;
-  /** Flat shipping per order, in cents. */
+  /** Flat shipping per order, in cents. Used only when live carrier rates are unavailable. */
   shippingFlatCents: number;
   /** Orders at or above this subtotal ship free; 0 turns free shipping off. */
   freeShippingOverCents: number;
@@ -61,12 +62,26 @@ export const US_STATES = ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 
 
 export interface CartLine { variantId: string; quantity: number }
 
-export interface PricedLine { variantId: string; productId: string; productName: string; variantName: string; slug: string; image: string | null; quantity: number; unitPriceCents: number; totalCents: number }
+export interface PricedLine { variantId: string; productId: string; productName: string; variantName: string; slug: string; image: string | null; quantity: number; unitPriceCents: number; totalCents: number; weightOz: number }
 
-export interface Quote { lines: PricedLine[]; subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number; freeShippingOverCents: number }
+/** A unit with no weight entered is assumed to weigh this much, so a rate can still be quoted. */
+const DEFAULT_ITEM_OZ = 8;
+
+/** The carrier rate a shopper picked: an EasyPost shipment and one of its rates. */
+export interface ShippingChoice { shipmentId: string; rateId: string }
+
+export interface Quote {
+  lines: PricedLine[]; subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number; freeShippingOverCents: number;
+  /** Live rates are on and the shopper has not picked one yet: shipping is not in the total. */
+  shippingPending: boolean;
+  /** What the shipping line is called (the carrier service, or the flat rate). */
+  shippingLabel: string;
+  /** What we will pay the carrier for the chosen rate, kept on the order. */
+  shipping?: { shipmentId: string; rateId: string; carrier: string; service: string; labelCents: number; weightOz: number };
+}
 
 /** Price a cart from the database. Throws a 409 naming the line when something cannot be bought. */
-export async function priceCart(input: CartLine[], shipState: string | null): Promise<Quote> {
+export async function priceCart(input: CartLine[], shipState: string | null, choice?: ShippingChoice | null, shipZip?: string | null): Promise<Quote> {
   const settings = await getShopSettings();
   const wanted = new Map<string, number>();
   for (const l of input) {
@@ -87,14 +102,57 @@ export async function priceCart(input: CartLine[], shipState: string | null): Pr
       throw new HttpError(409, v.stock <= 0 ? `${label} is sold out.` : `Only ${v.stock} of ${label} left.`, { variantId, available: Math.max(0, v.stock) });
     }
     const unitPriceCents = v.priceCents ?? v.product.priceCents;
-    lines.push({ variantId, productId: v.productId, productName: v.product.name, variantName: v.name, slug: v.product.slug, image: v.product.images[0] ?? null, quantity, unitPriceCents, totalCents: unitPriceCents * quantity });
+    lines.push({ variantId, productId: v.productId, productName: v.product.name, variantName: v.name, slug: v.product.slug, image: v.product.images[0] ?? null, quantity, unitPriceCents, totalCents: unitPriceCents * quantity, weightOz: (v.product.weightOz && v.product.weightOz > 0 ? v.product.weightOz : DEFAULT_ITEM_OZ) * quantity });
   }
   const subtotalCents = lines.reduce((n, l) => n + l.totalCents, 0);
   const free = settings.freeShippingOverCents > 0 && subtotalCents >= settings.freeShippingOverCents;
-  const shippingCents = free ? 0 : settings.shippingFlatCents;
+  const live = await easypostConfigured();
+  let shippingCents = free ? 0 : settings.shippingFlatCents;
+  let shippingLabel = free ? 'Free shipping' : 'Standard shipping';
+  let shippingPending = false;
+  let shipping: Quote['shipping'];
+  if (live && !choice) {
+    // Live rates: nothing to charge until the shopper has an address and picks a service.
+    shippingCents = 0; shippingPending = true; shippingLabel = 'Calculated from your address';
+  } else if (live && choice) {
+    // The browser only names a shipment and a rate; the price is read back from EasyPost.
+    // A shipment EasyPost no longer has (or never had) is just a stale choice: ask for rates again.
+    const s = await getShipment(choice.shipmentId).catch(() => { throw new HttpError(409, 'That shipping option has expired. Choose a shipping option again.', { shipping: 'expired' }); });
+    const rate = s.rates.find((r) => r.id === choice.rateId);
+    if (!rate) throw new HttpError(409, 'That shipping option has expired. Choose a shipping option again.', { shipping: 'expired' });
+    const expected = (await boxFor(lines.reduce((n, l) => n + l.weightOz, 0))).parcel.weightOz;
+    if (Math.abs(s.weightOz - expected) > 0.25) throw new HttpError(409, 'Your cart changed. Choose a shipping option again.', { shipping: 'expired' });
+    if (shipZip && s.toZip.slice(0, 5) !== shipZip.slice(0, 5)) throw new HttpError(409, 'Your address changed. Choose a shipping option again.', { shipping: 'expired' });
+    shippingCents = shopperPrice(rate.cents, s.rates[0]?.cents ?? rate.cents, free);
+    shippingLabel = rateLabel(rate);
+    shipping = { shipmentId: choice.shipmentId, rateId: rate.id, carrier: rate.carrier, service: rate.service, labelCents: rate.cents, weightOz: s.weightOz };
+  }
   const taxed = settings.taxRateBps > 0 && !!shipState && shipState.toUpperCase() === settings.taxState;
   const taxCents = taxed ? Math.round(((subtotalCents + shippingCents) * settings.taxRateBps) / 10_000) : 0;
-  return { lines, subtotalCents, shippingCents, taxCents, totalCents: subtotalCents + shippingCents + taxCents, freeShippingOverCents: settings.freeShippingOverCents };
+  return { lines, subtotalCents, shippingCents, taxCents, totalCents: subtotalCents + shippingCents + taxCents, freeShippingOverCents: settings.freeShippingOverCents, shippingPending, shippingLabel, shipping };
+}
+
+/** What the shopper pays for a rate: the label price, except that free shipping covers the cheapest service. */
+function shopperPrice(rateCents: number, cheapestCents: number, free: boolean): number {
+  return free ? Math.max(0, rateCents - cheapestCents) : rateCents;
+}
+
+export interface ShopRate { id: string; label: string; cents: number; days: number | null }
+
+/**
+ * Live carrier rates for a cart going to an address. `live: false` means
+ * EasyPost is not set up (or could not quote), and the flat rate applies.
+ */
+export async function shopRates(input: CartLine[], address: Record<string, unknown>): Promise<{ live: boolean; shipmentId?: string; rates: ShopRate[]; note?: string }> {
+  if (!(await easypostConfigured())) return { live: false, rates: [] };
+  const settings = await getShopSettings();
+  const base = await priceCart(input, null, null);
+  const free = settings.freeShippingOverCents > 0 && base.subtotalCents >= settings.freeShippingOverCents;
+  const { parcel } = await boxFor(base.lines.reduce((n, l) => n + l.weightOz, 0));
+  const quoted = await rateShipment(toEasypostAddress(address), parcel, 'shop-cart');
+  if (quoted.rates.length === 0) throw new HttpError(400, quoted.messages[0] ? `No carrier could quote that address (${quoted.messages[0]}). Check the address and try again.` : 'No carrier could quote that address. Check the address and try again.');
+  const cheapest = quoted.rates[0]!.cents;
+  return { live: true, shipmentId: quoted.shipmentId, rates: quoted.rates.slice(0, 8).map((r) => ({ id: r.id, label: rateLabel(r), cents: shopperPrice(r.cents, cheapest, free), days: r.days })) };
 }
 
 export interface ShopCheckout {
@@ -108,16 +166,18 @@ export interface ShopCheckout {
   postalCode: string;
   phone?: string | null;
   lines: CartLine[];
+  /** The carrier rate picked at checkout; required while live rates are on. */
+  shipping?: ShippingChoice | null;
 }
 
 /** Create the unpaid order for a cart and hand back the page it is paid on. */
 export async function createShopOrder(c: ShopCheckout): Promise<{ number: string; payUrl: string; totalCents: number }> {
   const settings = await getShopSettings();
   if (!settings.enabled) throw new HttpError(503, 'The shop is not taking orders right now.');
-  const quote = await priceCart(c.lines, c.region);
+  const quote = await priceCart(c.lines, c.region, c.shipping ?? null, c.postalCode);
+  if (quote.shippingPending) throw new HttpError(400, 'Choose a shipping option.');
   if (quote.totalCents <= 0) throw new HttpError(400, 'This order has nothing to pay.');
   const address = { firstName: c.firstName, lastName: c.lastName, line1: c.line1, line2: c.line2 || undefined, city: c.city, region: c.region, postalCode: c.postalCode, country: 'US', phone: c.phone || undefined };
-  const free = quote.shippingCents === 0;
   const order = await prisma.order.create({
     data: {
       number: newOrderNumber(),
@@ -131,7 +191,9 @@ export async function createShopOrder(c: ShopCheckout): Promise<{ number: string
       totalCents: quote.totalCents,
       shippingAddress: address,
       billingAddress: address,
-      shippingMethod: free ? 'Free shipping' : 'Standard shipping',
+      shippingMethod: quote.shippingLabel,
+      // The EasyPost rate the shopper chose, so staff can buy exactly that label.
+      shippingQuote: quote.shipping ? { easypostShipmentId: quote.shipping.shipmentId, rateId: quote.shipping.rateId, carrier: quote.shipping.carrier, service: quote.shipping.service, labelCents: quote.shipping.labelCents, weightOz: quote.shipping.weightOz } : undefined,
       items: {
         create: quote.lines.map((l) => ({
           name: l.variantName && l.variantName !== 'One size' ? `${l.productName} (${l.variantName})` : l.productName,

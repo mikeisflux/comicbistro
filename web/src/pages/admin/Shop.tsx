@@ -4,13 +4,14 @@
  *   Orders    what has been bought: ship it, cancel it, record a refund
  *   Settings  open or closed, shipping, sales tax, the shop's intro line
  */
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { api, formatMoney } from '../../api/client';
 import { MediaPicker } from '../../components/MediaPicker';
+import { LabelMaker } from '../../components/admin/LabelMaker';
 import { PageHeader, errorMessage, useConfirm, usePrompt, useToast } from '../../components/admin/ui';
 
 interface Variant { id?: string; name: string; sku: string | null; priceCents: number | null; stock: number | null; active: boolean }
-interface Product { id: string; slug: string; name: string; description: string | null; priceCents: number; images: string[]; category: string | null; active: boolean; sortOrder: number; variants: Variant[] }
+interface Product { id: string; slug: string; name: string; description: string | null; priceCents: number; images: string[]; category: string | null; weightOz: number | null; active: boolean; sortOrder: number; variants: Variant[] }
 interface Settings { enabled: boolean; intro: string; shippingFlatCents: number; freeShippingOverCents: number; taxRateBps: number; taxState: string }
 interface Overview { products: number; live: number; toShip: number; unpaid: number; lowStock: number; paidOrders: number; salesCents: number; settings: Settings }
 interface Order {
@@ -57,10 +58,10 @@ export function AdminShop() {
 
 /* ---------------------------------------------------------------- Products */
 
-interface Draft { id: string | null; name: string; slug: string; description: string; price: string; images: string[]; category: string; active: boolean; sortOrder: string; variants: { id?: string; name: string; sku: string; price: string; stock: string; active: boolean }[] }
-const blank: Draft = { id: null, name: '', slug: '', description: '', price: '', images: [], category: '', active: false, sortOrder: '0', variants: [{ name: 'One size', sku: '', price: '', stock: '', active: true }] };
+interface Draft { id: string | null; name: string; slug: string; description: string; price: string; images: string[]; category: string; weight: string; active: boolean; sortOrder: string; variants: { id?: string; name: string; sku: string; price: string; stock: string; active: boolean }[] }
+const blank: Draft = { id: null, name: '', slug: '', description: '', price: '', images: [], category: '', weight: '', active: false, sortOrder: '0', variants: [{ name: 'One size', sku: '', price: '', stock: '', active: true }] };
 const toDraft = (p: Product): Draft => ({
-  id: p.id, name: p.name, slug: p.slug, description: p.description ?? '', price: dollars(p.priceCents), images: p.images, category: p.category ?? '', active: p.active, sortOrder: String(p.sortOrder),
+  id: p.id, name: p.name, slug: p.slug, description: p.description ?? '', price: dollars(p.priceCents), images: p.images, category: p.category ?? '', weight: p.weightOz ? String(p.weightOz) : '', active: p.active, sortOrder: String(p.sortOrder),
   variants: p.variants.map((v) => ({ id: v.id, name: v.name, sku: v.sku ?? '', price: dollars(v.priceCents), stock: v.stock == null ? '' : String(v.stock), active: v.active })),
 });
 
@@ -79,7 +80,7 @@ function Products({ onChange }: { onChange: () => void }) {
     setSaving(true);
     try {
       const body = {
-        name: draft.name, slug: draft.slug || undefined, description: draft.description || null, priceCents: cents(draft.price) ?? 0, images: draft.images, category: draft.category || null, active: draft.active, sortOrder: Math.max(0, Math.floor(Number(draft.sortOrder) || 0)),
+        name: draft.name, slug: draft.slug || undefined, description: draft.description || null, priceCents: cents(draft.price) ?? 0, images: draft.images, category: draft.category || null, weightOz: draft.weight.trim() ? Math.max(0, Number(draft.weight) || 0) : null, active: draft.active, sortOrder: Math.max(0, Math.floor(Number(draft.sortOrder) || 0)),
         variants: draft.variants.map((v) => ({ id: v.id, name: v.name.trim() || 'One size', sku: v.sku || null, priceCents: cents(v.price), stock: v.stock.trim() === '' ? null : Math.max(0, Math.floor(Number(v.stock) || 0)), active: v.active })),
       };
       if (draft.id) await api.put(`/admin/shop/products/${draft.id}`, body); else await api.post('/admin/shop/products', body);
@@ -107,6 +108,7 @@ function Products({ onChange }: { onChange: () => void }) {
           <div className="field"><label>Price ($)</label><input type="number" min="0" step="0.01" value={draft.price} onChange={(e) => set({ price: e.target.value })} placeholder="18.00" /></div>
           <div className="field"><label>Category <span className="muted">optional</span></label><input value={draft.category} onChange={(e) => set({ category: e.target.value })} placeholder="Apparel, Drinkware…" /></div>
           <div className="field"><label>Position <span className="muted">lower shows first</span></label><input type="number" min="0" value={draft.sortOrder} onChange={(e) => set({ sortOrder: e.target.value })} /></div>
+          <div className="field"><label>Shipping weight of one (oz)</label><input type="number" min="0" step="0.1" value={draft.weight} placeholder="8" onChange={(e) => set({ weight: e.target.value })} aria-label="Shipping weight" /><div className="field-hint">Used to quote live carrier rates at checkout. 16 oz = 1 lb.</div></div>
         </div>
         <div className="field"><label>Description</label><textarea rows={4} value={draft.description} onChange={(e) => set({ description: e.target.value })} /></div>
 
@@ -198,6 +200,8 @@ function Orders({ onChange }: { onChange: () => void }) {
   useEffect(() => { setOrders(null); void load(); }, [load]);
   const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast.success(done); await load(); onChange(); } catch (e) { toast.error(errorMessage(e)); } };
 
+  // Buying a label opens under the row; typing a tracking number by hand is still there for labels bought elsewhere.
+  const [labelFor, setLabelFor] = useState<string | null>(null);
   // Shipping is filled in on the row itself: carrier, tracking, then save.
   const [shipping, setShipping] = useState<{ id: string; carrier: string; tracking: string } | null>(null);
   const ship = async () => {
@@ -226,14 +230,16 @@ function Orders({ onChange }: { onChange: () => void }) {
             {orders.map((o) => {
               const a = o.shippingAddress ?? {};
               return (
-                <tr key={o.id} data-testid="shop-order-row">
+                <Fragment key={o.id}>
+                <tr data-testid="shop-order-row">
                   <td><strong>{o.number}</strong><div className="muted" style={{ fontSize: '.8rem' }}>{new Date(o.createdAt).toLocaleString()}</div></td>
                   <td>{a.firstName} {a.lastName}<div className="muted" style={{ fontSize: '.8rem' }}>{o.email}{a.phone ? ` · ${a.phone}` : ''}</div><div className="muted" style={{ fontSize: '.8rem' }}>{a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}, {a.region} {a.postalCode}</div></td>
                   <td>{o.items.map((i) => <div key={i.id}>{i.quantity} × {i.name}</div>)}</td>
                   <td>{formatMoney(o.totalCents)}<div className="muted" style={{ fontSize: '.8rem' }}>ship {formatMoney(o.shippingCents)}{o.taxCents ? ` · tax ${formatMoney(o.taxCents)}` : ''}</div></td>
                   <td><span className={`badge ${badge(o.status)}`}>{o.status === 'PENDING' ? 'awaiting payment' : o.status.toLowerCase()}</span>{o.trackingNumber && <div className="muted" style={{ fontSize: '.8rem' }}>{o.shippingMethod} {o.trackingNumber}</div>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {o.status === 'PAID' && shipping?.id !== o.id && <button className="btn sm" onClick={() => setShipping({ id: o.id, carrier: 'USPS', tracking: '' })}>Ship</button>}{' '}
+                    {o.paymentStatus === 'CAPTURED' && ['PAID', 'SHIPPED'].includes(o.status) && <button className="btn sm" onClick={() => setLabelFor(labelFor === o.id ? null : o.id)} data-testid="open-label">{labelFor === o.id ? 'Close' : o.status === 'PAID' ? 'Buy label' : 'Labels'}</button>}{' '}
+                    {o.status === 'PAID' && shipping?.id !== o.id && <button className="btn secondary sm" onClick={() => setShipping({ id: o.id, carrier: 'USPS', tracking: '' })}>Enter tracking</button>}{' '}
                     {shipping?.id === o.id && (
                       <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap', justifyContent: 'flex-end', marginBottom: '.35rem' }} data-testid="ship-form">
                         <select value={shipping.carrier} onChange={(e) => setShipping({ ...shipping, carrier: e.target.value })} aria-label="Carrier" style={{ width: 'auto', padding: '.3rem' }}>{['USPS', 'UPS', 'FedEx', 'DHL', 'Other'].map((c) => <option key={c}>{c}</option>)}</select>
@@ -247,6 +253,8 @@ function Orders({ onChange }: { onChange: () => void }) {
                     {o.paymentStatus === 'CAPTURED' && <button className="btn secondary sm" onClick={() => void refund(o)}>Refund</button>}
                   </td>
                 </tr>
+                {labelFor === o.id && <tr><td colSpan={6} style={{ background: 'var(--bg-alt)' }}><LabelMaker orderId={o.id} onShipped={() => { void load(); onChange(); }} /></td></tr>}
+                </Fragment>
               );
             })}
           </tbody>

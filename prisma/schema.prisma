@@ -318,6 +318,8 @@ model ShopProduct {
   // Image URLs (media library or uploads); the first is the main picture.
   images      String[]      @default([])
   category    String?
+  // Shipping weight of one unit, in ounces; used to quote live carrier rates.
+  weightOz    Float?
   // Only active products appear in the shop.
   active      Boolean       @default(false)
   sortOrder   Int           @default(0)
@@ -384,11 +386,20 @@ model Shipment {
   // CREATED → PURCHASED → IN_TRANSIT → DELIVERED. Terminal: REFUNDED / VOIDED.
   status     String   @default("CREATED")
 
+  // A label bought through EasyPost (lib/shipping/easypost.ts): its shipment
+  // id there, the printable label, what the label cost us, and the carrier's
+  // tracking page. Null on shipments recorded by hand.
+  easypostShipmentId String?
+  labelUrl           String?
+  costCents          Int?
+  trackerUrl         String?
+
   items      ShipmentItem[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@index([orderId])
+  @@index([trackingCode])
 }
 
 // Which OrderItems (and how many of each) went into a given Shipment.
