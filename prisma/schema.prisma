@@ -165,7 +165,7 @@ model Order {
   events          OrderStatusEvent[]
   shipments       Shipment[]
 
-  source          String?       // "retailer" | "production" | "admin" | "shop" (a merch shop order)
+  source          String?       // "retailer" | "production" | "admin" | "shop" (a merch shop order) | "listing_fee"
 
   // A shop's wholesale order in a catalog cycle, or the
   // internal print run a production order raised. `source` is "retailer" or
@@ -175,6 +175,7 @@ model Order {
   cycle           CatalogCycle? @relation(fields: [cycleId], references: [id])
   cycleId         String?
   productionOrder ProductionOrder?
+  listingFee      ListingFee?
   wholesale       Json?
   retailerReturns RetailerReturn[]
 
@@ -229,6 +230,7 @@ model Partner {
   payoutStatements  PayoutStatement[]
   assets            PublisherAsset[]
   barcodes          Barcode[]
+  listingFees       ListingFee[]
 
   @@index([status])
   @@index([platform])
@@ -245,6 +247,10 @@ model PartnerApplication {
   scopes                 String[]                 @default([])
   estimatedMonthlyOrders Int?
   message                String?
+  // Juried review: how much of the title is finished, where staff can read it, and its track record.
+  finishedIssues         Int?
+  sampleUrl              String?
+  salesHistory           String?
   status                 PartnerApplicationStatus @default(PENDING)
   reviewer               User?                    @relation("ApplicationReviewer", fields: [reviewerId], references: [id])
   reviewerId             String?
@@ -971,6 +977,10 @@ model Retailer {
   resaleCertStatus   String         @default("not_submitted")  // not_submitted | submitted | approved | rejected
   taxExempt          Boolean        @default(false)
   applicationMessage String?
+  // The applicant confirmed a physical, open-to-the-public store at the address above.
+  storefront         Boolean        @default(false)
+  storeHours         String?
+  storefrontUrl      String?
   /// Store credit from approved returns, applied to the next order (cents).
   creditCents        Int            @default(0)
   taxId              String?
@@ -1273,4 +1283,85 @@ model Barcode {
   @@index([status])
   @@index([partnerId, status])
   @@index([block])
+}
+
+/// The one-time fee a publisher pays to list a series. Raised when staff approve
+/// the first listing of a series; its listings wait for a catalog until it is
+/// PAID or WAIVED. One row per publisher and series.
+model ListingFee {
+  id          String    @id @default(cuid())
+  partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId   String
+  seriesKey   String
+  seriesLabel String
+  amountCents Int
+  status      String    @default("DUE")   // DUE | PAID | WAIVED
+  order       Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderId     String?   @unique
+  note        String?
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([partnerId, seriesKey])
+  @@index([status])
+}
+
+/// Sentinel: one row per distinct bug, counted each time it happens. Server
+/// crashes (500s, unhandled rejections) and browser errors (page crashes,
+/// uncaught exceptions, failed API calls) all land here for /admin/sentinel.
+model ErrorReport {
+  id          String    @id @default(cuid())
+  fingerprint String    @unique
+  source      String                       // server | browser
+  kind        String    @default("error")  // error | crash | rejection | api
+  message     String
+  stack       String?
+  url         String?                      // page or API path where it last happened
+  method      String?
+  status      Int?
+  userEmail   String?
+  userAgent   String?
+  release     String?
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  resolvedAt  DateTime?
+  resolvedBy  String?
+  note        String?
+
+  @@index([resolvedAt, lastSeenAt])
+}
+
+/// Bot blocker (same tables as IndieCrowdfund's, so the same firewall sync
+/// script reads them). An IP here is refused by the API until `expiresAt`,
+/// and dropped at the firewall when the botblock watcher is installed.
+model BlockedIP {
+  id             String   @id @default(cuid())
+  ipAddress      String   @unique
+  reason         String
+  violationCount Int      @default(1)
+  blockedAt      DateTime @default(now())
+  expiresAt      DateTime
+  lastUserAgent  String?
+  lastPath       String?
+  lastActionId   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
+/// What the bot blocker saw before (or instead of) blocking: the audit trail.
+model SuspiciousActivity {
+  id        String   @id @default(cuid())
+  ipAddress String
+  reason    String
+  actionId  String?
+  path      String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
 }

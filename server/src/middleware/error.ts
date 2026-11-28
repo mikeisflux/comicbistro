@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import multer from 'multer';
 import { MAX_UPLOAD_LABEL } from '../config.js';
+import { captureError } from '../lib/sentinel.js';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public details?: unknown) {
@@ -15,7 +16,7 @@ export function notFound(_req: Request, res: Response) {
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ) {
@@ -49,5 +50,8 @@ export function errorHandler(
   if (code === 'P2003') return res.status(400).json({ error: 'That refers to something that does not exist' });
   if (code === 'P2002') return res.status(409).json({ error: 'That already exists' });
   console.error('[error]', err);
+  // Sentinel: every unexpected failure is recorded for /admin/sentinel.
+  const e = err instanceof Error ? err : new Error(String(err));
+  void captureError({ source: 'server', kind: 'error', message: e.message || 'Internal server error', stack: e.stack, url: req.originalUrl, method: req.method, status: 500, userEmail: req.session?.email ?? null, userAgent: req.get('user-agent') ?? null });
   res.status(500).json({ error: 'Internal server error' });
 }

@@ -231,7 +231,7 @@ export function PublisherResources() {
       <div className="grid cols-3">
         <a className="panel" href="/specs" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><FileText size={20} style={{ color: 'var(--p-violet)' }} /><h3 style={{ marginTop: '.5rem' }}>Print templates</h3><p className="dim tight" style={{ fontSize: '.9rem' }}>Trim, bleed and safe-area templates for every size we print.</p></a>
         <a className="panel" href="/specs" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Upload size={20} style={{ color: 'var(--p-violet)' }} /><h3 style={{ marginTop: '.5rem' }}>File prep guide</h3><p className="dim tight" style={{ fontSize: '.9rem' }}>Single pages, 0.125" bleed, embedded fonts, flattened images, RGB color.</p></a>
-        <Link className="panel" to="/publisher/barcodes" style={{ textDecoration: 'none' }}><BarcodeIcon size={20} style={{ color: 'var(--p-violet)' }} /><h3 style={{ marginTop: '.5rem' }}>Barcodes &amp; catalog ids</h3><p className="dim tight" style={{ fontSize: '.9rem' }}>Each cover gets one UPC. Your catalog id is SERIES-last five of the UPC. Need codes? <Link to="/publisher/barcodes">Barcodes</Link>.</p></Link>
+        <Link className="panel" to="/publisher/barcodes" style={{ textDecoration: 'none' }}><BarcodeIcon size={20} style={{ color: 'var(--p-violet)' }} /><h3 style={{ marginTop: '.5rem' }}>Barcodes &amp; catalog ids</h3><p className="dim tight" style={{ fontSize: '.9rem' }}>Each cover gets one UPC. Your catalog id is SERIES-last five of the UPC. Need codes? <b>Barcodes</b>.</p></Link>
       </div>
       {s && (
         <div className="grid cols-2" style={{ marginTop: '1rem' }}>

@@ -132,11 +132,15 @@ export async function publishCycle(cycleId: string, actor: Actor): Promise<{ ver
   const cycle = await prisma.catalogCycle.findUnique({ where: { id: cycleId } });
   if (!cycle) throw new HttpError(404, 'Cycle not found');
   if (cycle.status === 'CLOSED') throw new HttpError(400, 'A closed cycle cannot be published');
-  const listings = await prisma.listing.findMany({
+  const all = await prisma.listing.findMany({
     where: { cycleId, status: { in: [...CATALOG_ELIGIBLE] } },
     include: { partner: { select: { id: true, name: true, slug: true } }, coverImage: true },
   });
-  if (!listings.length) throw new HttpError(400, 'Nothing to publish: no approved listings are attached to this cycle.');
+  // A series whose listing fee is still due stays out until it is paid.
+  const { feeHeldListingIds } = await import('./listing-fee.js');
+  const held = await feeHeldListingIds(all);
+  const listings = all.filter((l) => !held.has(l.id));
+  if (!listings.length) throw new HttpError(400, held.size ? 'Nothing to publish: the approved listings in this cycle are all waiting on an unpaid listing fee.' : 'Nothing to publish: no approved listings are attached to this cycle.');
   const version = cycle.version + 1;
   await prisma.$transaction(async (tx) => {
     for (const l of listings) {
@@ -145,7 +149,7 @@ export async function publishCycle(cycleId: string, actor: Actor): Promise<{ ver
     await tx.listing.updateMany({ where: { id: { in: listings.map((l) => l.id) }, status: { in: ['APPROVED', 'SCHEDULED'] } }, data: { status: 'LIVE', publishedAt: new Date() } });
     await tx.catalogCycle.update({ where: { id: cycleId }, data: { status: cycle.status === 'FOC_LOCKED' ? 'FOC_LOCKED' : 'PUBLISHED', version, publishedAt: cycle.publishedAt ?? new Date(), retailerOpen: cycle.status === 'FOC_LOCKED' ? cycle.retailerOpen : true } });
   });
-  await recordPodEvent('cycle', cycleId, 'published', `Version ${version}: ${listings.length} listing${listings.length === 1 ? '' : 's'} live`, actor);
+  await recordPodEvent('cycle', cycleId, 'published', `Version ${version}: ${listings.length} listing${listings.length === 1 ? '' : 's'} live${held.size ? `; ${held.size} held for an unpaid listing fee` : ''}`, actor);
   return { version, count: listings.length };
 }
 

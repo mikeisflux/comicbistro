@@ -144,6 +144,26 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   misprinted, wrong or short copies only.
 - Brand art lives in `web/public/brand/`: `logo.webp` (header, footer, landing band; dark surfaces only, its
   silver half vanishes on cream), `logo-small.png` (emails), `book-flourish.png`, `cup-scene.webp` (keeps its
-  own dark background), `mascot.webp` / `mascot-head.*` and the first-load fly-in (`MascotFlyby.tsx`).
+  own dark background), `mascot.webp` / `mascot-head.*` and the home-page fly-in (`MascotFlyby.tsx`).
   `scripts/generate-brand-images.mjs` rebuilds the favicon and share card from those files.
+- The catalog is juried and listing costs a one-time fee per series (`lib/pod/listing-fee.ts`, `ListingFee`,
+  `PodSettings.listingFeeCents`, default $150, 0 = off). Approving the first listing of a series raises the fee as
+  an Order with `source: "listing_fee"` and emails the bill; that series' listings stay APPROVED and out of every
+  catalog (`publishCycle` skips them, scheduling is refused) until the fee is paid (`onListingFeePaid`, called from
+  `settlePaidOrder`) or staff waive it on the listing page. Series = series code, else series name, else title.
+  Publisher applications carry `finishedIssues`, `sampleUrl`, `salesHistory`; shop applications must confirm a
+  brick-and-mortar store (`Retailer.storefront`) and are free. Keep "juried", the fee and "free for shops" in step
+  across `/apply`, the landing page, the handbook and the Terms.
+- Sentinel is the built-in bug catcher (`lib/sentinel.ts`, `ErrorReport`, `/admin/sentinel`, settings permission):
+  the error handler records every 500, the process hooks record unhandled rejections, and browsers post crashes
+  and uncaught errors to `POST /api/errors` (`web/src/lib/sentinel.ts`, `components/CrashScreen.tsx` as every
+  route's `errorElement`). One row per fingerprint with a count; a resolved bug reopens if it recurs.
+- The bot blocker (`lib/bot-blocker.ts`, ported from IndieCrowdfund; `BlockedIP`, `SuspiciousActivity`) runs as
+  `botGuard` right after the session is attached: scanner paths and attack-tool user agents are blocked for a week
+  on sight, API floods earn strikes (five in an hour = one hour), staff sessions, crawlers, loopback and webhooks
+  are exempt. nginx must forward scanner paths to the API (the block in `deploy/nginx.conf`). Blocks are appended
+  to `/tmp/botblock-pending` for the firewall watcher in `deploy/botblock/`. Admin → Security lists and unblocks.
+- Press releases live in `web/src/pages/Press.tsx` (`/press`, `/press/:slug`; add new ones to `RELEASES`). The
+  Divinity Comics network banner (`components/NetworkBanner.tsx`, served by IndieCrowdfund) sits in the public
+  footer only: never on the portals, cart, account or pay pages.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

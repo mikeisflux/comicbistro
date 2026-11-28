@@ -20,6 +20,7 @@ import { assignBarcode, barcodeSvg, expandBlock, loadBlock, normalizeBarcode, re
 import { RETURN_REASONS, decideReturn } from '../../lib/pod/returns.js';
 import { parseCsv } from '../../lib/pod/csv.js';
 import { markOrderPaid, orderPayLink } from '../../lib/manual-order.js';
+import { ensureListingFee, feeForListing, sendListingFeeEmail, waiveListingFee } from '../../lib/pod/listing-fee.js';
 import { sendPayRequestEmail } from '../../lib/order-emails.js';
 import { FILE_KIND_LABELS } from '../../lib/pod/present.js';
 import { actorOf, numbering, podEvents, recordPodEvent, slugify } from '../../lib/pod/events.js';
@@ -299,7 +300,7 @@ router.get('/listings/:id', async (req, res) => {
     prisma.orderItem.aggregate({ where: { listingId: l.id, order: { status: { notIn: ['CANCELLED', 'REFUNDED'] } } }, _sum: { quantity: true, totalCents: true } }),
     estimatePrintCost(l, 100),
   ]);
-  res.json({ listing: presentListing(l, 'staff'), events, production, sales: { units: orderLines._sum.quantity ?? 0, wholesaleCents: orderLines._sum.totalCents ?? 0 }, printCostPer100: cost });
+  res.json({ listing: presentListing(l, 'staff'), fee: await feeForListing(l), events, production, sales: { units: orderLines._sum.quantity ?? 0, wholesaleCents: orderLines._sum.totalCents ?? 0 }, printCostPer100: cost });
 });
 
 router.patch('/listings/:id', async (req, res) => {
@@ -326,8 +327,11 @@ for (const [action, to] of [['approve', 'APPROVED'], ['changes', 'CHANGES_REQUES
     const l = await prisma.listing.findUnique({ where: { id }, select: { id: true, cycleId: true, cycle: { select: { status: true } } } });
     if (!l) throw new HttpError(404, 'Listing not found');
     let target: ListingStatusKey = to;
+    // Approving raises the one-time listing fee for a new series; the listing waits for it.
+    const fee = to === 'APPROVED' || to === 'SCHEDULED' ? await ensureListingFee(l.id, actorOf(req)) : null;
+    if (to === 'SCHEDULED' && fee?.held) throw new HttpError(409, `The listing fee for “${fee.fee?.seriesLabel}” is not paid yet. It can be scheduled once the fee is paid or waived.`);
     // Approving into an already-published cycle takes it live straight away.
-    if (to === 'APPROVED' && l.cycle && (l.cycle.status === 'PUBLISHED')) target = 'LIVE';
+    if (to === 'APPROVED' && !fee?.held && l.cycle && (l.cycle.status === 'PUBLISHED')) target = 'LIVE';
     await setListingStatus(l.id, target, actorOf(req), body.note);
     if (target === 'LIVE' && l.cycleId) {
       const full = await prisma.listing.findUnique({ where: { id: l.id }, include: { partner: { select: { id: true, name: true, slug: true } }, coverImage: true } });
@@ -335,10 +339,36 @@ for (const [action, to] of [['approve', 'APPROVED'], ['changes', 'CHANGES_REQUES
       const { listingSnapshot } = await import('../../lib/pod/catalog.js');
       if (full && cycle) await prisma.catalogCycleItem.upsert({ where: { cycleId_listingId_version: { cycleId: l.cycleId, listingId: l.id, version: Math.max(1, cycle.version) } }, create: { cycleId: l.cycleId, listingId: l.id, version: Math.max(1, cycle.version), snapshot: listingSnapshot(full) as unknown as Prisma.InputJsonValue }, update: { snapshot: listingSnapshot(full) as unknown as Prisma.InputJsonValue } });
     }
-    const mail = body.email === false || to === 'ARCHIVED' || to === 'DRAFT' ? null : await sendListingStatusEmail(l.id, target, body.note);
-    res.json({ listing: presentListing((await loadListing(l.id))!, 'staff'), mail });
+    // A newly raised fee is billed in the acceptance email; later issues of an unpaid series get the usual note.
+    const mail = body.email === false || to === 'ARCHIVED' || to === 'DRAFT' ? null : fee?.created && fee.fee ? await sendListingFeeEmail(fee.fee.id) : await sendListingStatusEmail(l.id, target, fee?.held ? [body.note, 'This issue goes into the catalog as soon as the listing fee for its series is paid. You can pay it from your publisher portal.'].filter(Boolean).join('\n\n') : body.note);
+    res.json({ listing: presentListing((await loadListing(l.id))!, 'staff'), mail, fee: fee?.fee ?? null });
   });
 }
+
+/** Listing fees: what is due, paid and waived; staff can waive one, mark it paid, or send the bill again. */
+router.get('/listing-fees', async (_req, res) => {
+  const rows = await prisma.listingFee.findMany({ orderBy: [{ status: 'asc' }, { createdAt: 'desc' }], take: 300, include: { partner: { select: { id: true, name: true } }, order: { select: { id: true, number: true } } } });
+  res.json({ fees: rows.map((f) => ({ id: f.id, status: f.status, amountCents: f.amountCents, seriesLabel: f.seriesLabel, note: f.note, paidAt: f.paidAt, createdAt: f.createdAt, publisher: f.partner, orderNumber: f.order?.number ?? null })), dueCents: rows.filter((f) => f.status === 'DUE').reduce((n, f) => n + f.amountCents, 0) });
+});
+
+router.post('/listing-fees/:id/waive', async (req, res) => {
+  const body = z.object({ note: opt(500) }).parse(req.body ?? {});
+  await waiveListingFee(String(req.params.id), actorOf(req), body.note);
+  res.json({ ok: true });
+});
+
+router.post('/listing-fees/:id/mark-paid', async (req, res) => {
+  const body = z.object({ provider: z.string().min(1).max(40), reference: opt(200) }).parse(req.body);
+  const fee = await prisma.listingFee.findUnique({ where: { id: String(req.params.id) } });
+  if (!fee?.orderId) throw new HttpError(404, 'Listing fee not found');
+  if (fee.status !== 'DUE') throw new HttpError(409, 'This fee is not waiting for payment.');
+  await markOrderPaid(fee.orderId, body, { userId: req.session?.sub ?? null, email: req.session?.email ?? null, name: actorOf(req).name });
+  res.json({ ok: true });
+});
+
+router.post('/listing-fees/:id/remind', async (req, res) => {
+  res.json({ mail: await sendListingFeeEmail(String(req.params.id)) });
+});
 
 router.post('/listings/:id/files', listingUpload.single('file'), async (req, res) => {
   const kind = req.body?.kind;

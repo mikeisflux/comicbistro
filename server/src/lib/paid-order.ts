@@ -28,6 +28,11 @@ export async function sendPaidReceipt(orderId: string): Promise<void> {
     await sendShopReceiptEmail(orderId).catch((e: any) => console.warn('[shop] receipt failed:', e?.message ?? e));
     return;
   }
+  if (o?.source === 'listing_fee') {
+    const { sendListingFeeReceipt } = await import('./pod/listing-fee.js');
+    await sendListingFeeReceipt(orderId).catch((e: any) => console.warn('[pod] listing fee receipt failed:', e?.message ?? e));
+    return;
+  }
   const { sendRetailerReceiptEmail } = await import('./pod/emails.js');
   const { notifyRetailerSystem } = await import('./pod/integration.js');
   notifyRetailerSystem(o?.retailerId, 'order.paid', orderId);
@@ -39,4 +44,7 @@ export async function settlePaidOrder(orderId: string): Promise<void> {
   // A paid shop order takes its copies out of stock.
   const { takeShopStock } = await import('./shop.js');
   await takeShopStock(orderId).catch((e: any) => console.warn('[shop] stock update failed:', e?.message ?? e));
+  // A paid listing fee clears its series for the catalogs.
+  const { onListingFeePaid } = await import('./pod/listing-fee.js');
+  await onListingFeePaid(orderId).catch((e: any) => console.warn('[pod] listing fee release failed:', e?.message ?? e));
 }

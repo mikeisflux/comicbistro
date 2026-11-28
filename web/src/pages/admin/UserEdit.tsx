@@ -20,7 +20,6 @@ interface Address {
 interface UserEvent { id: string; actorEmail?: string | null; action: string; details?: any; ip?: string | null; createdAt: string }
 interface UserDetail extends UserRow {
   notes?: string | null; createdBy?: string | null; lastLoginIp?: string | null; updatedAt: string; outstandingResets: number;
-  addresses: Address[];
   orders: { id: string; number: string; status: string; paymentStatus: string; totalCents: number; createdAt: string }[];
   partner?: { id: string; slug: string; name: string; status: string; color?: string | null } | null;
   events: UserEvent[];
@@ -54,7 +53,7 @@ export function AdminUserEdit() {
   const canManage = can(me, 'users');
   const [user, setUser] = useState<UserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'profile' | 'access' | 'password' | 'addresses' | 'orders' | 'activity'>('profile');
+  const [tab, setTab] = useState<'profile' | 'access' | 'password' | 'orders' | 'activity'>('profile');
 
   const load = async () => {
     if (!id) return;
@@ -124,7 +123,7 @@ export function AdminUserEdit() {
 
       <div className="admin-card" style={{ padding: 0, marginBottom: '1rem' }}>
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', padding: '0 .5rem', overflowX: 'auto' }}>
-          {([['profile', 'Profile'], ['access', 'Role & access'], ['password', 'Password & sign-in'], ['addresses', `Addresses (${user.addresses.length})`], ['orders', `Orders (${user.orders.length})`], ['activity', 'Activity']] as const).map(([k, label]) => (
+          {([['profile', 'Profile'], ['access', 'Role & access'], ['password', 'Password & sign-in'], ['orders', `Orders (${user.orders.length})`], ['activity', 'Activity']] as const).map(([k, label]) => (
             <button key={k} type="button" onClick={() => setTab(k)} data-testid={`tab-${k}`} style={{ padding: '.85rem 1rem', background: 'transparent', border: 'none', borderBottom: tab === k ? '3px solid var(--brand)' : '3px solid transparent', color: tab === k ? 'var(--brand)' : 'var(--ink)', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{label}</button>
           ))}
         </div>
@@ -133,7 +132,6 @@ export function AdminUserEdit() {
       {tab === 'profile' && <ProfileTab user={user} canManage={canManage} onSave={patch} />}
       {tab === 'access' && <AccessTab user={user} isMe={isMe} canManage={canManage} onSave={patch} onDelete={remove} onReload={load} />}
       {tab === 'password' && <PasswordTab user={user} canManage={canManage} onReload={load} />}
-      {tab === 'addresses' && <AddressesTab user={user} />}
       {tab === 'orders' && <OrdersTab user={user} />}
       {tab === 'activity' && <ActivityTab user={user} />}
     </div>
@@ -320,26 +318,6 @@ function PasswordTab({ user, canManage, onReload }: { user: UserDetail; canManag
         </label>
       </div>
     </>
-  );
-}
-
-function AddressesTab({ user }: { user: UserDetail }) {
-  return (
-    <div className="admin-card">
-      <div className="spread"><h3 style={{ margin: 0 }}>Addresses</h3><span className="muted">{user.addresses.length} on file</span></div>
-      {user.addresses.length === 0 ? <p className="muted">No saved addresses. (Order addresses are on each order.)</p> : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginTop: '.75rem' }}>
-          {user.addresses.map((a) => (
-            <div key={a.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '.75rem', background: '#fff' }}>
-              <div style={{ fontWeight: 700 }}>{a.label ?? 'Address'}{a.isDefault && <span className="badge" style={{ marginLeft: '.5rem' }}>Default</span>}</div>
-              <div style={{ whiteSpace: 'pre-line', fontSize: '.9rem', marginTop: '.35rem' }}>
-                {a.firstName} {a.lastName}{'\n'}{a.company && `${a.company}\n`}{a.line1}{a.line2 ? `, ${a.line2}` : ''}{'\n'}{a.city}, {a.region} {a.postalCode}{'\n'}{a.country}{a.phone && <>{'\n'}{a.phone}</>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 

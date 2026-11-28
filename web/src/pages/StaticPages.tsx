@@ -13,7 +13,7 @@ export function About() {
       <section className="hero-dark" style={{ padding: '3rem 0 2rem' }}><div className="grain" /><div className="container"><div className="eyebrow rise">About</div><h1 className="display-lg rise rise-1" style={{ margin: '.3rem 0' }}>Independent comics, served.</h1></div></section>
       <div className="container" style={{ padding: '1.5rem 1.25rem 4rem', maxWidth: 820 }}>
         <p className="lead">Comic Bistro is a distributor built for small publishers and the comic shops that stock them. Publishers list a book; it goes into a monthly catalog; shops order it at wholesale; we print exactly what was ordered and ship it, or the publisher ships from a purchase order; everyone gets paid from one statement.</p>
-        <p>No minimums, no warehouse of unsold copies, no gatekeeping. A title with twelve orders prints twelve copies. A shop that orders ten books gets ten books, an invoice its point of sale can import, and tracking the moment the box leaves.</p>
+        <p>No minimums and no warehouse of unsold copies. The catalog is juried: we read every submission and accept titles with two or three issues finished and quality that stands next to the mainstream, so a shop can order from it with confidence. A title with twelve orders prints twelve copies. A shop that orders ten books gets ten books, an invoice its point of sale can import, and tracking the moment the box leaves.</p>
         <div className="row" style={{ marginTop: '1.5rem' }}><Link to="/publishers" className="pbtn primary">For publishers</Link><Link to="/retailers" className="pbtn soft">For comic shops</Link></div>
       </div>
     </div>

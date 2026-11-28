@@ -57,26 +57,33 @@ function Done({ title, body, cta }: { title: string; body: string; cta?: { to: s
 
 function PublisherForm() {
   const { user } = useAuth();
-  const [f, setF] = useState({ name: '', contactName: user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '', contactEmail: user?.email ?? '', website: '', titles: '', message: '', fulfillment: 'PRINTED_BY_US' });
+  const [f, setF] = useState({ name: '', contactName: user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '', contactEmail: user?.email ?? '', website: '', titles: '', finishedIssues: '', sampleUrl: '', salesHistory: '', message: '', fulfillment: 'PRINTED_BY_US' });
+  const { data: landing } = useLoad<{ settings: { listingFeeCents?: number } }>('/pod');
+  const fee = landing?.settings.listingFeeCents ?? 15000;
+  const feeText = `$${(fee / 100).toFixed(fee % 100 ? 2 : 0)}`;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { await api.post('/pod/apply/publisher', f); setDone(true); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    try { await api.post('/pod/apply/publisher', { ...f, finishedIssues: Number(f.finishedIssues) }); setDone(true); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
-  if (done) return <Done title="Application received" body="We read every application ourselves and reply within two business days. When you're approved you get a portal login by email, and you can start listing right away." cta={{ to: '/catalog', label: 'Browse the catalog meanwhile' }} />;
+  if (done) return <Done title="Application received" body="Our catalog is juried: the review team reads every application and not every title is accepted. We reply within two business days either way. If you're accepted you get a portal login by email." cta={{ to: '/catalog', label: 'Browse the catalog meanwhile' }} />;
   return (
     <form onSubmit={submit} className="split wide-left">
       <div className="panel rise stack" style={{ gap: '1rem' }}>
-        <div><h2 className="display-md">About your imprint</h2><p className="dim tight" style={{ fontSize: '.9rem' }}>Tell us who you are and what you publish. Nothing here is binding.</p></div>
+        <div><h2 className="display-md">About your imprint</h2><p className="dim tight" style={{ fontSize: '.9rem' }}>Tell us who you are and show us the work. Applying is free and nothing here is binding.</p></div>
+        <div className="notice info" data-testid="juried-note"><div><b>This is a juried catalog.</b> Not every application is approved. We look for titles with two or three issues already finished and production quality that holds up next to the mainstream books on a shop's shelf. We would rather carry fewer books we can stand behind than list everything sent to us.</div></div>
         <div className="form-grid">
           <div className="field span-2"><label>Publisher / imprint name</label><input required value={f.name} onChange={set('name')} placeholder="Midnight Press" /></div>
           <div className="field"><label>Your name</label><input required value={f.contactName} onChange={set('contactName')} /></div>
           <div className="field"><label>Email</label><input required type="email" value={f.contactEmail} onChange={set('contactEmail')} /></div>
           <div className="field span-2"><label>Website or social</label><input value={f.website} onChange={set('website')} placeholder="https://" /></div>
           <div className="field span-2"><label>Titles you'd list first</label><textarea rows={3} value={f.titles} onChange={set('titles')} placeholder="Series, issue numbers, formats, roughly how many a month" /></div>
+          <div className="field"><label>Finished issues of this title</label><input required type="number" min="0" max="999" value={f.finishedIssues} onChange={set('finishedIssues')} placeholder="3" aria-label="Finished issues" /><span className="dim" style={{ fontSize: '.78rem' }}>Complete and ready to print. We look for 2 to 3.</span></div>
+          <div className="field"><label>Link to read the work</label><input required value={f.sampleUrl} onChange={set('sampleUrl')} placeholder="Dropbox, Drive, your site…" aria-label="Link to read the work" /><span className="dim" style={{ fontSize: '.78rem' }}>Full issues if you can. The jury reads them.</span></div>
+          <div className="field span-2"><label>Past sales or crowdfunding <span className="dim">optional</span></label><textarea rows={2} value={f.salesHistory} onChange={set('salesHistory')} placeholder="Campaign links and totals, print runs sold, shops that already carry you" /></div>
           <div className="field span-2"><label>How would you fulfill?</label>
             <div className="seg">
               {[['PRINTED_BY_US', 'You print & ship for me'], ['PARTNER_SHIPS', 'I ship from my own stock'], ['BOTH', 'Some of each']].map(([k, l]) => <button type="button" key={k} className={f.fulfillment === k ? 'on' : ''} onClick={() => setF((x) => ({ ...x, fulfillment: k! }))}>{l}</button>)}
@@ -89,7 +96,8 @@ function PublisherForm() {
         <p className="dim" style={{ fontSize: '.82rem', margin: '.75rem 0 0' }}>By applying you agree to our <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
       </div>
       <aside className="stack rise rise-1">
-        <div className="panel accent"><h3>What happens next</h3><ol style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>We review the application and reply by email.</li><li>You get a portal login and list your first titles.</li><li>Each listing is reviewed; PDFs are preflighted on upload.</li><li>Approved titles go live in the next catalog.</li></ol></div>
+        <div className="panel accent"><h3>What happens next</h3><ol style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>Our review team reads the work and replies by email. Not every title is accepted.</li><li>If you're accepted, you get a portal login and list your first title.</li><li>Each listing is reviewed; PDFs are preflighted on upload.</li><li>Once a series is approved, you pay its one-time {feeText} listing fee.</li><li>Paid series go into the next catalog.</li></ol></div>
+        {fee > 0 && <div className="panel" data-testid="fee-panel"><h3>The listing fee</h3><p className="dim tight" style={{ fontSize: '.92rem' }}><b>{feeText} per series, once.</b> It covers every issue and every cover of that series. You pay it only after we approve the series, never to apply, and it is not refundable once the series is listed.</p></div>}
         <div className="panel"><h3>What you'll need</h3><ul style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>Cover image (JPG/PNG) for the catalog</li><li>Cover and interior PDFs with 0.125" bleed</li><li>Cover price, page count, trim size</li><li>A UPC if you have one (we can work without)</li></ul><Link to="/specs" className="pbtn soft sm" style={{ marginTop: '.75rem' }}>File prep guide</Link></div>
       </aside>
     </form>
@@ -99,7 +107,8 @@ function PublisherForm() {
 function RetailerForm() {
   const { data: landing } = useLoad<{ settings: { tiers: { name: string; discountBps: number }[] } }>('/pod');
   const { user } = useAuth();
-  const [f, setF] = useState({ name: '', contactName: user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '', contactEmail: user?.email ?? '', phone: '', website: '', line1: '', line2: '', city: '', region: '', postalCode: '', resaleCertNumber: '', resaleCertState: '', message: '' });
+  const [f, setF] = useState({ name: '', contactName: user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '', contactEmail: user?.email ?? '', phone: '', website: '', storeHours: '', storefrontUrl: '', line1: '', line2: '', city: '', region: '', postalCode: '', resaleCertNumber: '', resaleCertState: '', message: '' });
+  const [storefront, setStorefront] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -107,28 +116,32 @@ function RetailerForm() {
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      await api.post('/pod/apply/retailer', { name: f.name, contactName: f.contactName, contactEmail: f.contactEmail, phone: f.phone, website: f.website, address: { line1: f.line1, line2: f.line2, city: f.city, region: f.region, postalCode: f.postalCode, country: 'US' }, resaleCertNumber: f.resaleCertNumber, resaleCertState: f.resaleCertState, message: f.message });
+      await api.post('/pod/apply/retailer', { storefront, storeHours: f.storeHours, storefrontUrl: f.storefrontUrl, name: f.name, contactName: f.contactName, contactEmail: f.contactEmail, phone: f.phone, website: f.website, address: { line1: f.line1, line2: f.line2, city: f.city, region: f.region, postalCode: f.postalCode, country: 'US' }, resaleCertNumber: f.resaleCertNumber, resaleCertState: f.resaleCertState, message: f.message });
       setDone(true);
     } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
-  if (done) return <Done title="Application received" body="We check shop applications within two business days. Once you're approved you get a sign-in link by email and the current catalog opens to you at wholesale." cta={{ to: '/catalog', label: 'See the catalog' }} />;
+  if (done) return <Done title="Application received" body="We check shop applications within two business days, including that the shop is a physical store. Once you're approved you get a sign-in link by email and the current catalog opens to you at wholesale." cta={{ to: '/catalog', label: 'See the catalog' }} />;
   return (
     <form onSubmit={submit} className="split wide-left">
       <div className="panel rise stack" style={{ gap: '1rem' }}>
         <div><h2 className="display-md">About your shop</h2><p className="dim tight" style={{ fontSize: '.9rem' }}>Where books ship, who to talk to, and your resale certificate if you have it handy.</p></div>
+        <div className="notice info" data-testid="retailer-note"><div><b>Free to join, for physical shops.</b> There is no fee to open or keep a wholesale account. Accounts are for brick-and-mortar stores with a storefront open to the public; we check every application before approving it.</div></div>
         <div className="form-grid">
           <div className="field span-2"><label>Shop name</label><input required value={f.name} onChange={set('name')} placeholder="Fourth Wall Comics" /></div>
           <div className="field"><label>Your name</label><input required value={f.contactName} onChange={set('contactName')} /></div>
           <div className="field"><label>Email</label><input required type="email" value={f.contactEmail} onChange={set('contactEmail')} /></div>
           <div className="field"><label>Phone</label><input value={f.phone} onChange={set('phone')} /></div>
           <div className="field"><label>Website or social</label><input value={f.website} onChange={set('website')} placeholder="https://" /></div>
-          <div className="field span-2"><label>Ship-to address</label><input required value={f.line1} onChange={set('line1')} placeholder="Street" /></div>
+          <div className="field span-2"><label>Store address</label><input required value={f.line1} onChange={set('line1')} placeholder="Street address of the shop" /></div>
           <div className="field span-2"><input value={f.line2} onChange={set('line2')} placeholder="Suite, unit (optional)" aria-label="Address line 2" /></div>
           <div className="field"><label>City</label><input required value={f.city} onChange={set('city')} /></div>
           <div className="field" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.6rem' }}>
             <div className="field"><label>State</label><select required value={f.region} onChange={set('region')}><option value="">—</option>{US_STATES.map((s) => <option key={s}>{s}</option>)}</select></div>
             <div className="field"><label>ZIP</label><input required value={f.postalCode} onChange={set('postalCode')} /></div>
           </div>
+          <div className="field"><label>Store hours <span className="dim">optional</span></label><input value={f.storeHours} onChange={set('storeHours')} placeholder="Tue–Sat 11–7" /></div>
+          <div className="field"><label>Google Maps or store listing <span className="dim">optional</span></label><input value={f.storefrontUrl} onChange={set('storefrontUrl')} placeholder="A link that shows the storefront" /></div>
+          <div className="field span-2"><label style={{ display: 'flex', gap: '.55rem', alignItems: 'flex-start', fontWeight: 500, textTransform: 'none', letterSpacing: 0 }}><input type="checkbox" required checked={storefront} onChange={(e) => setStorefront(e.target.checked)} style={{ width: 'auto', marginTop: '.2rem' }} data-testid="storefront-check" /><span>I run a brick-and-mortar store, open to the public, at the address above. (Online-only, convention-only and home-based sellers are not eligible.)</span></label></div>
           <div className="field"><label>Resale certificate # <span className="dim">optional</span></label><input value={f.resaleCertNumber} onChange={set('resaleCertNumber')} /></div>
           <div className="field"><label>Certificate state</label><select value={f.resaleCertState} onChange={set('resaleCertState')}><option value="">—</option>{US_STATES.map((s) => <option key={s}>{s}</option>)}</select></div>
           <div className="field span-2"><label>Anything else</label><textarea rows={3} value={f.message} onChange={set('message')} placeholder="How many indie titles you rack a month, what your customers ask for…" /></div>
@@ -138,7 +151,7 @@ function RetailerForm() {
         <p className="dim" style={{ fontSize: '.82rem', margin: '.75rem 0 0' }}>By applying you agree to our <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
       </div>
       <aside className="stack rise rise-1">
-        <div className="panel accent"><h3>How ordering works</h3><ol style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>A new catalog opens each month.</li><li>Order online, or download the sheet and upload it back.</li><li>Change anything until the final order cutoff.</li><li>One shipment lands for the in-store date; shipping billed at cost.</li></ol></div>
+        <div className="panel accent"><h3>How ordering works</h3><ol style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>We check that you are a physical shop and approve the account. It costs nothing.</li><li>A new catalog opens each month.</li><li>Order online, or download the sheet and upload it back.</li><li>Change anything until the final order cutoff.</li><li>One shipment lands for the in-store date; shipping billed at cost.</li></ol></div>
         <div className="panel"><h3>Discounts</h3><p className="dim tight" style={{ fontSize: '.92rem' }}>Set by the order's total at cover price: {tierSentence(landing?.settings.tiers)}. Every title in the order gets the same discount.</p></div>
       </aside>
     </form>

@@ -6,27 +6,29 @@ import { DialogProvider, ToastProvider } from './admin/ui';
 import { GENERAL_KEYS, PERMISSIONS, can, canPath, permissionForPath, podOnly } from '../lib/permissions';
 
 /** Counts that mean "someone is waiting on you", shown as badges in the nav. */
-interface Waiting { inbox: number; pod: number }
+interface Waiting { inbox: number; pod: number; bugs: number }
 
 function useWaiting(user: CurrentUser): Waiting {
-  const [w, setW] = useState<Waiting>({ inbox: 0, pod: 0 });
+  const [w, setW] = useState<Waiting>({ inbox: 0, pod: 0, bugs: 0 });
+  const settings = can(user, 'settings');
   const email = can(user, 'email');
   const pod = can(user, 'pod');
   useEffect(() => {
     let alive = true;
     const tick = async () => {
       try {
-        const [e, p] = await Promise.all([
+        const [e, p, b] = await Promise.all([
           email ? api.get<{ unread?: number }>('/admin/email/inbox/unread').catch(() => null) : null,
           pod ? api.get<{ counts: { toReview: number; retailersPending: number } }>('/admin/pod/overview').catch(() => null) : null,
+          settings ? api.get<{ counts: { open: number } }>('/admin/sentinel?state=open').catch(() => null) : null,
         ]);
-        if (alive) setW({ inbox: e?.unread ?? 0, pod: (p?.counts.toReview ?? 0) + (p?.counts.retailersPending ?? 0) });
+        if (alive) setW({ inbox: e?.unread ?? 0, pod: (p?.counts.toReview ?? 0) + (p?.counts.retailersPending ?? 0), bugs: b?.counts.open ?? 0 });
       } catch { /* badges are a convenience; never block the admin on them */ }
     };
     void tick();
     const t = window.setInterval(tick, 60_000);
     return () => { alive = false; window.clearInterval(t); };
-  }, [email, pod, user]);
+  }, [email, pod, settings, user]);
   return w;
 }
 
@@ -135,6 +137,7 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('users') && <Item to="/admin/users">Users &amp; access</Item>}
         {show('settings') && <Item to="/admin/settings">Settings</Item>}
         {show('settings') && <Item to="/admin/security">Security</Item>}
+        {show('settings') && <Item to="/admin/sentinel" badge={waiting.bugs}>Sentinel</Item>}
       </nav>
       <div style={{ padding: '.5rem 1.5rem' }}>
         <a href="/" style={{ color: '#ddd', fontSize: '.85rem' }}>← View the site</a>

@@ -114,6 +114,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
             <h3>List once. Sell to every shop.</h3>
             <p>Set your cover price, upload the print files, pick a catalog. We take wholesale orders from comic shops, print to the exact count, ship, and pay you out each cycle.</p>
             <ul>
+              <li>A juried catalog: we look for 2 to 3 finished issues and mainstream-quality work</li>
               <li>No print minimums, no inventory, no fulfillment</li>
               <li>Keep {s ? `${(100 - s.commissionBpsPrintedByUs / 100).toFixed(0)}%` : '95%'} of wholesale when we print &amp; ship{s ? `, ${(100 - s.commissionBpsPartnerShips / 100).toFixed(0)}% when you ship` : ''}</li>
               <li>Automatic preflight on every PDF before it reaches the press</li>
@@ -127,6 +128,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
             <h3>Indie books at real wholesale.</h3>
             <p>One catalog a month, one order, one shipment. Order what your racks need; the discount climbs with the size of the order, up to {s ? pct(s.tiers[s.tiers.length - 1]?.discountBps ?? 5000) : '50%'} off cover.</p>
             <ul>
+              <li>Free to join, for brick-and-mortar comic shops</li>
               <li>Tiered discounts on every order, no account minimum</li>
               <li>Change your order freely until final order cutoff</li>
               <li>Download the catalog as a spreadsheet, upload it back as your order</li>
@@ -202,7 +204,8 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
         <div className="eyebrow">Questions</div>
         <h2 className="display-lg" style={{ marginBottom: '1rem' }}>The short answers</h2>
         <div className="faq">
-          <details><summary>What does it cost a publisher to list?</summary><p>Nothing up front. We earn a commission on wholesale sales, and when we print your title the printing is charged per copy against your payout at our public price. If nothing sells, you owe nothing.</p></details>
+          <details><summary>Does every title get in?</summary><p>No. The catalog is juried: our review team reads every submission, and we accept titles with two or three issues already finished and production quality that holds up next to mainstream books. Shops trust the catalog because we do not list everything sent to us.</p></details>
+          <details><summary>What does it cost a publisher to list?</summary><p>Applying is free. Once a series is accepted there is a one-time listing fee of {s ? money(s.listingFeeCents) : '$150'} for that series, covering every issue and cover. After that we earn a commission on wholesale sales, and when we print your title the printing is charged per copy against your payout at our public price. If nothing sells, you owe nothing.</p></details>
           <details><summary>Who sets the cover price?</summary><p>You do. Shops buy at a discount off that cover price, by tier. Your payout is the wholesale total less our commission and any printing.</p></details>
           <details><summary>Can a shop change its order?</summary><p>Yes, freely, until the final order cutoff. After FOC the order is final: we print to the count and the publisher is paid on it.</p></details>
           <details><summary>What file checks do you run?</summary><p>Every cover and interior PDF is checked for opening, page count, consistent page size, two-page spreads, trim size and bleed the moment it is uploaded. Fonts, color and resolution are checked by a person before press.</p></details>
@@ -213,6 +216,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
           <Link to="/apply?as=retailer" className="pbtn hot">Open a wholesale account</Link>
           <Link to="/contact" className="pbtn ghost">Ask us anything</Link>
         </div>
+        <p style={{ textAlign: 'center', marginTop: '1.5rem' }} data-testid="press-link"><span className="dim">In the news: </span><Link to="/press/comic-bistro-launch">Howard Price and Mike Wheeler launch Comic Bistro</Link> · <Link to="/press">All press releases</Link></p>
       </section>
 
       {/* ---------------------------------------------------------- Brand band */}

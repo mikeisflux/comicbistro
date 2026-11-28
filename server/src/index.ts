@@ -11,6 +11,8 @@ import { podFileAccess, podFileInline, uploadPathIsPlain } from './lib/pod/file-
 import { config } from './config.js';
 import { attachSession } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import { captureError, watchProcess } from './lib/sentinel.js';
+import { botGuard, startBotBlocker } from './lib/bot-blocker.js';
 import { startCampaignScheduler } from './lib/email-send.js';
 
 import authRoutes from './routes/auth.js';
@@ -31,6 +33,7 @@ import podRoutes from './routes/pod.js';
 import { attachAllGuestOrders } from './lib/customer-accounts.js';
 import { backfillEmailThreads } from './lib/email-threads.js';
 
+watchProcess();
 const app = express();
 
 // Trust X-Forwarded-For if behind a reverse proxy
@@ -59,7 +62,10 @@ app.use(
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use(attachSession);
 
-// Bot blocker — rejects requests from banned IPs.
+// Bot blocker (lib/bot-blocker.ts): refuses blocked addresses, blocks scanners
+// on sight and addresses that flood the API. nginx sends scanner paths here.
+app.use(botGuard);
+startBotBlocker();
 
 app.use(rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false }));
 
@@ -83,6 +89,18 @@ app.use('/api/files', fileRoutes);
 app.use('/api/webhooks/sendgrid', sendgridWebhookRoutes);
 app.use('/api/webhooks/easypost', easypostWebhookRoutes);
 app.use('/api/webhooks/divinity', divinityWebhookRoutes);
+// Sentinel: browsers report their own crashes here (see web/src/lib/sentinel.ts).
+const reportLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
+app.post('/api/errors', reportLimiter, (req, res) => {
+  const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === 'string' ? v : null);
+  const kind = text(b.kind);
+  if (text(b.message)) void captureError({
+    source: 'browser', kind: kind === 'crash' || kind === 'rejection' || kind === 'api' ? kind : 'error', message: text(b.message)!, stack: text(b.stack), url: text(b.url),
+    method: text(b.method), status: typeof b.status === 'number' ? b.status : null, release: text(b.release), userEmail: req.session?.email ?? null, userAgent: req.get('user-agent') ?? null,
+  });
+  res.status(204).end();
+});
 app.use('/api/pod', podRoutes);
 app.use('/api/admin', adminRoutes);
 

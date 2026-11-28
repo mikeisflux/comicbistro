@@ -10,7 +10,7 @@ import { useAuth } from '../../store/auth';
 import { getViewAs, isPodStaff, onViewAsChange } from '../../lib/view-as';
 import { ViewAsBanner, ViewAsPicker } from '../../components/pod/view-as';
 import { useSeo } from '../../lib/seo';
-import { money, dateShort, dateTime, pct, LISTING_STATUS, FORMAT_LABELS, FULFILLMENT_LABELS, TRIM_PRESETS, AGE_RATINGS, GENRES, type Listing, type PublicSettings, type PodEvent } from '../../lib/pod';
+import { money, dateShort, dateTime, pct, LISTING_STATUS, FORMAT_LABELS, FULFILLMENT_LABELS, TRIM_PRESETS, AGE_RATINGS, GENRES, type Listing, type PublicSettings, type PodEvent, type ListingFeeView } from '../../lib/pod';
 import { Avatar, Barcode, Bars, CoverArt, CycleTimeline, Drawer, Empty, Events, FileSlot, Kpi, Pill, StatusPill, Thumb, TonePill, errText, useFlash, useLoad } from '../../components/pod/ui';
 import { PURCHASE_STATUS, STATEMENT_STATUS, CYCLE_STATUS } from '../../lib/pod';
 
@@ -20,6 +20,7 @@ interface Me {
   sales: { units: number; wholesaleCents: number; owedCents: number; paidCents: number }; purchaseOrdersOpen: number;
   statements: { id: string; number: string; status: string; netCents: number; issuedAt: string | null; paidAt: string | null }[];
   viewingAs?: boolean;
+  listingFees?: ListingFeeView[];
   attention: { kind: string; listingId: string; title: string; text: string }[];
   salesWeeks: { start: string; units: number; cents: number }[];
   bestSeller: { title: string; units: number } | null;
@@ -101,6 +102,12 @@ export function PublisherDashboard() {
         <div><div className="eyebrow">Overview</div><h1>Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, {me.partner.name}</h1><div className="sub">{me.openCycle ? <>The <b>{me.openCycle.name}</b> catalog is open for listings until {dateShort(me.openCycle.catalogDate)}. FOC {dateShort(me.openCycle.focDate)}, in store {dateShort(me.openCycle.inStoreDate)}.</> : 'No catalog is open for new listings right now; drafts can still be prepared.'}</div></div>
         <Link to="/publisher/listings/new" className="pbtn glow"><Plus size={16} /> Submit new title</Link>
       </div>
+      {(me.listingFees ?? []).filter((f) => f.status === 'DUE').map((f) => (
+        <div key={f.id} className="notice warn" style={{ marginBottom: '1rem', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }} data-testid="fee-due">
+          <span><b>{f.seriesLabel} is accepted.</b> Pay the one-time {money(f.amountCents)} listing fee and its approved issues go into the catalog. The fee covers every issue and cover of the series.</span>
+          {f.payUrl && <a className="pbtn glow sm" href={f.payUrl}>Pay {money(f.amountCents)}</a>}
+        </div>
+      ))}
       <div className="grid cols-4" style={{ marginBottom: '1.25rem' }}>
         <Kpi label="Live titles" value={c.LIVE ?? 0} sub={`${(c.APPROVED ?? 0) + (c.SCHEDULED ?? 0)} approved & waiting for a catalog`} to="/publisher/listings?status=LIVE" />
         <Kpi label="Awaiting approval" value={c.SUBMITTED ?? 0} sub={c.CHANGES_REQUESTED ? `${c.CHANGES_REQUESTED} sent back for changes` : 'Pending catalog review'} to="/publisher/listings?status=SUBMITTED" tone={c.CHANGES_REQUESTED ? 'hot' : undefined} />
@@ -313,7 +320,7 @@ export function PublisherListingEdit() {
   const navigate = useNavigate();
   const { me, reload: reloadMe } = useMe();
   const { show, node } = useFlash();
-  const { data, reload } = useLoad<{ listing: Listing; events: PodEvent[]; sales: { units: number; wholesaleCents: number }; editable: boolean }>(isNew ? null : `/pod/publisher/listings/${id}`, [id]);
+  const { data, reload } = useLoad<{ listing: Listing; events: PodEvent[]; sales: { units: number; wholesaleCents: number }; editable: boolean; fee?: ListingFeeView | null }>(isNew ? null : `/pod/publisher/listings/${id}`, [id]);
   // The listing's own cycle stays in the picker even after it closes to new listings.
   const ownCycle = data?.listing?.cycle?.id ?? null;
   const { data: cyc } = useLoad<{ cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate: string; status?: string }[] }>(`/pod/publisher/cycles${ownCycle ? `?include=${encodeURIComponent(ownCycle)}` : ''}`, [ownCycle]);
@@ -378,6 +385,7 @@ export function PublisherListingEdit() {
         </div>
       </div>
 
+      {data?.fee?.status === 'DUE' && (l?.status === 'APPROVED' || l?.status === 'SCHEDULED') && <div className="notice warn" style={{ marginBottom: '1rem', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }} data-testid="fee-due"><span><b>Approved, waiting on the listing fee.</b> This issue goes into the catalog once the one-time {money(data.fee.amountCents)} fee for “{data.fee.seriesLabel}” is paid.</span>{data.fee.payUrl && <a className="pbtn glow sm" href={data.fee.payUrl}>Pay {money(data.fee.amountCents)}</a>}</div>}
       {l?.status === 'CHANGES_REQUESTED' && l.reviewNote && <div className="notice warn" style={{ marginBottom: '1rem' }}><FileText size={18} /><div><b>Changes requested</b><div style={{ whiteSpace: 'pre-wrap' }}>{l.reviewNote}</div></div></div>}
       {l?.status === 'REJECTED' && <div className="notice bad" style={{ marginBottom: '1rem', alignItems: 'center' }}><div style={{ flex: 1 }}><b>Not accepted</b>{l.reviewNote && <div style={{ whiteSpace: 'pre-wrap' }}>{l.reviewNote}</div>}<div className="dim" style={{ fontSize: '.84rem', marginTop: '.3rem' }}>Fix what was raised in a fresh draft and submit that; this one stays here for the record.</div></div><button className="pbtn soft sm" disabled={busy !== null} onClick={async () => { setBusy('dup'); try { const r = await api.post<{ listing: Listing }>(`/pod/publisher/listings/${id}/duplicate`, { coverDescription: l.coverDescription ?? undefined }); navigate(`/publisher/listings/${r.listing.id}`); } catch (x) { show(errText(x), true); } finally { setBusy(null); } }}>Start a new draft from this</button></div>}
       {l && !editable && l.status !== 'REJECTED' && <div className="notice info" style={{ marginBottom: '1rem' }}><CheckCircle2 size={18} /> This listing is {LISTING_STATUS[l.status].label.toLowerCase()}, so its details are locked. Write to us if something must change. Print files can still be replaced on approved or live titles.</div>}

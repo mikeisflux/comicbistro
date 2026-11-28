@@ -49,6 +49,8 @@ export function PublisherHandbook() {
         </ul>
 
         <H id="listing" icon={<BookOpen size={22} style={{ color: 'var(--p-violet)' }} />}>3. Listing a title</H>
+        <p><b>The catalog is juried.</b> Not every title is accepted. We look for a series with two or three issues already finished and production quality comparable to mainstream comics: story, art, lettering, color and print files. Each listing is reviewed on those terms, and we may decline a title or ask for changes.</p>
+        <p><b>The listing fee.</b> When we approve the first issue of a series, you pay a one-time listing fee of {s ? money(s.listingFeeCents) : '$150'} for that series. It covers every later issue and every cover of the series. Approved issues go into a catalog once it is paid; it is not refundable after the series is listed. You pay it from the email we send or from your portal overview.</p>
         <p>One listing per sellable cover. A variant cover is its own listing (use <em>Duplicate as variant</em> on the dashboard). Each listing needs:</p>
         <ul>
           <li><b>The book:</b> title, series, issue number, cover description, format, series code (3–6 letters), UPC.</li>

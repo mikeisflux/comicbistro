@@ -71,7 +71,7 @@ export async function notifyStaffRetailerApplied(retailerId: string): Promise<Ma
   const r = await prisma.retailer.findUnique({ where: { id: retailerId } });
   if (!r) return { sent: false, error: 'Retailer not found' };
   const base = await baseUrl();
-  const html = wrap(`<h2 style="margin:0 0 .5rem">Retailer application</h2><p><strong>${esc(r.name)}</strong> (${esc(r.contactName ?? '')}, ${esc(r.contactEmail)}) applied for a wholesale account.</p>${r.applicationMessage ? `<blockquote style="border-left:3px solid #1e74fc;margin:1rem 0;padding:.5rem 1rem;background:#f4f7fb">${esc(r.applicationMessage)}</blockquote>` : ''}<p>${btn(`${base}/admin/pod/retailers/${r.id}`, 'Review the application')}</p>`, await storeName());
+  const html = wrap(`<h2 style="margin:0 0 .5rem">Retailer application</h2><p><strong>${esc(r.name)}</strong> (${esc(r.contactName ?? '')}, ${esc(r.contactEmail)}) applied for a wholesale account.</p><p>Brick-and-mortar store: <strong>${r.storefront ? 'confirmed by the applicant' : 'NOT confirmed'}</strong>${r.storeHours ? `<br>Hours: ${esc(r.storeHours)}` : ''}${r.storefrontUrl ? `<br>Store listing: ${esc(r.storefrontUrl)}` : ''}</p>${r.applicationMessage ? `<blockquote style="border-left:3px solid #1e74fc;margin:1rem 0;padding:.5rem 1rem;background:#f4f7fb">${esc(r.applicationMessage)}</blockquote>` : ''}<p>${btn(`${base}/admin/pod/retailers/${r.id}`, 'Review the application')}</p>`, await storeName());
   return trySend({ to: { email: to }, subject: `Retailer application: ${r.name}`, html, tags: ['pod-staff'] });
 }
 
@@ -237,7 +237,7 @@ export async function notifyStaff(subject: string, html: string, link?: string |
 export async function notifyStaffPublisherApplied(applicationId: string): Promise<MailResult> {
   const a = await prisma.partnerApplication.findUnique({ where: { id: applicationId } });
   if (!a) return { sent: false, error: 'Application not found' };
-  return notifyStaff(`Publisher application: ${a.name}`, `<h2 style="margin:0 0 .5rem">Publisher application</h2><p><strong>${esc(a.name)}</strong> (${esc(a.contactName)}, ${esc(a.contactEmail)}) applied to list with Distribution.</p>${a.message ? `<blockquote style="border-left:3px solid #ddd;margin:.5rem 0;padding:.25rem 1rem;color:#444;white-space:pre-wrap">${esc(a.message)}</blockquote>` : ''}`, '/admin/pod/publishers?view=applications');
+  return notifyStaff(`Publisher application: ${a.name}`, `<h2 style="margin:0 0 .5rem">Publisher application</h2><p><strong>${esc(a.name)}</strong> (${esc(a.contactName)}, ${esc(a.contactEmail)}) applied to list with Distribution.</p><p>Finished issues: <strong>${a.finishedIssues ?? 'not given'}</strong><br>Read the work: ${a.sampleUrl ? esc(a.sampleUrl) : 'no link given'}${a.salesHistory ? `<br>Track record: ${esc(a.salesHistory)}` : ''}</p>${a.message ? `<blockquote style="border-left:3px solid #ddd;margin:.5rem 0;padding:.25rem 1rem;color:#444;white-space:pre-wrap">${esc(a.message)}</blockquote>` : ''}`, '/admin/pod/publishers?view=applications');
 }
 
 /** The applicant: we have it. */
@@ -246,7 +246,7 @@ export async function sendPublisherApplicationReceivedEmail(applicationId: strin
   if (!a) return { sent: false, error: 'Application not found' };
   const name = await storeName();
   const base = await baseUrl();
-  const html = wrap(`<h2 style="margin:0 0 .5rem">We have your application</h2><p>Thanks, ${esc(a.contactName)}. <strong>${esc(a.name)}</strong> is in our queue; we read every application and reply within two business days. When it is approved you will get a link to your publisher portal.</p><p style="color:#666;font-size:.9rem">Meanwhile, the <a href="${base}/distribution/handbook">Publisher Handbook</a> has everything about files, dates and payouts.</p>`, name);
+  const html = wrap(`<h2 style="margin:0 0 .5rem">We have your application</h2><p>Thanks, ${esc(a.contactName)}. <strong>${esc(a.name)}</strong> is in our queue; our catalog is juried, so every application is read by our review team and not every title is accepted. We reply within two business days either way. If it is accepted you will get a link to your publisher portal.</p><p style="color:#666;font-size:.9rem">Meanwhile, the <a href="${base}/distribution/handbook">Publisher Handbook</a> has everything about files, dates and payouts.</p>`, name);
   return trySend({ to: { email: a.contactEmail }, subject: `Your ${name} Distribution application`, html, tags: ['pod-partner'] });
 }
 

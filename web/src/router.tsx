@@ -11,6 +11,9 @@ import { AccountLayout, AccountProfile, AccountPassword } from './pages/Account'
 import { AccountSetup } from './pages/AccountSetup';
 import { OrderConfirmation } from './pages/OrderConfirmation';
 import { About, Contact } from './pages/StaticPages';
+import { Press, PressRelease } from './pages/Press';
+import { CrashScreen } from './components/CrashScreen';
+import { AdminSentinel } from './pages/admin/Sentinel';
 import { Copyright, Privacy, Returns, Terms } from './pages/Legal';
 import { Specs } from './pages/Specs';
 
@@ -69,6 +72,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <BistroLayout />,
+    errorElement: <CrashScreen />,
     children: [
       { index: true, element: <PrintOnDemand /> },
       { path: 'catalog', element: <PodCatalog /> },
@@ -134,6 +138,8 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'about', element: <About /> },
+      { path: 'press', element: <Press /> },
+      { path: 'press/:slug', element: <PressRelease /> },
       { path: 'shop', element: <Shop /> },
       { path: 'shop/cart', element: <ShopCart /> },
       { path: 'shop/:slug', element: <ShopItem /> },
@@ -147,6 +153,7 @@ export const router = createBrowserRouter([
   {
     path: '/admin',
     element: <AdminLayout />,
+    errorElement: <CrashScreen />,
     children: [
       { index: true, element: <Navigate to="/admin/pod" replace /> },
       {
@@ -188,8 +195,9 @@ export const router = createBrowserRouter([
       { path: 'shop', element: <AdminShop /> },
       { path: 'settings', element: <AdminSettings /> },
       { path: 'security', element: <AdminSecurity /> },
+      { path: 'sentinel', element: <AdminSentinel /> },
     ],
   },
   // A pathless layout with a catch-all child: an index child under a splat never matches, which left this page blank.
-  { element: <BistroLayout />, children: [{ path: '*', element: <NotFound /> }] },
+  { element: <BistroLayout />, errorElement: <CrashScreen />, children: [{ path: '*', element: <NotFound /> }] },
 ]);

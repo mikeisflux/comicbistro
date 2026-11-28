@@ -3,6 +3,7 @@
  * the doors into the portals) and the footer. Everything public renders
  * inside it; the admin has its own shell (AdminLayout).
  */
+import { NetworkBanner } from './NetworkBanner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../store/auth';
@@ -34,9 +35,6 @@ export function BistroLayout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
   const staff = isPodStaff(user);
-  // The merch shop shows in the menu only while it is open (Admin → Shop → Settings).
-  const [shopOpen, setShopOpen] = useState(false);
-  useEffect(() => { api.get<{ enabled: boolean }>('/shop').then((r) => setShopOpen(r.enabled)).catch(() => undefined); }, []);
   const inCart = cartCount(useCart((s) => s.lines));
   const links = (
     <>
@@ -44,7 +42,7 @@ export function BistroLayout() {
       <NavLink to="/publishers">For publishers</NavLink>
       <NavLink to="/retailers">For comic shops</NavLink>
       <NavLink to="/handbook">Handbook</NavLink>
-      {shopOpen && <NavLink to="/shop">Shop{inCart ? ` (${inCart})` : ''}</NavLink>}
+      <NavLink to="/shop">Shop{inCart ? ` (${inCart})` : ''}</NavLink>
     </>
   );
   const doors = user ? (
@@ -114,8 +112,9 @@ export function BistroLayout() {
             <h4>Comic Bistro</h4>
             <ul>
               <li><Link to="/about">About</Link></li>
+              <li><Link to="/press">Press</Link></li>
               <li><Link to="/contact">Contact</Link></li>
-              {shopOpen && <li><Link to="/shop">Shop</Link></li>}
+              <li><Link to="/shop">Shop</Link></li>
               <li><Link to="/login">Sign in</Link></li>
             </ul>
           </div>
@@ -129,6 +128,8 @@ export function BistroLayout() {
             </ul>
           </div>
         </div>
+        {/* Sister sites, on public pages only: not the portals, the cart or the pay page. */}
+        {!/^\/(publisher|retailer|partner|order|account|login|register|shop\/cart)(\/|$)/.test(pathname) && <div className="container" style={{ padding: '1rem 1.25rem 0' }}><NetworkBanner theme="dark" /></div>}
         <div className="container cb-copy">© {new Date().getFullYear()} Comic Bistro. All rights reserved.</div>
       </footer>
     </>

@@ -118,6 +118,7 @@ export function OrderConfirmation() {
   const payable = !!order.payable && !paid && !isCancelled;
   const wholesale = order.source === 'retailer';
   const shopOrder = order.source === 'shop';
+  const feeOrder = order.source === 'listing_fee';
   const shipped = order.status === 'SHIPPED' || order.status === 'DELIVERED';
 
   return (
@@ -130,7 +131,7 @@ export function OrderConfirmation() {
           fontSize: '2rem', marginBottom: '.75rem',
         }}>{paid ? '✓' : payable ? '💳' : '⏳'}</div>
         <h1 style={{ margin: 0 }}>
-          {paid ? 'Thank you!' : payable ? (wholesale && shipped ? 'Your invoice is ready to pay' : 'Your order is ready to pay') : 'Order received'}
+          {paid ? 'Thank you!' : payable ? (feeOrder ? 'Your listing fee is ready to pay' : wholesale && shipped ? 'Your invoice is ready to pay' : 'Your order is ready to pay') : 'Order received'}
         </h1>
         <p className="muted">
           Order <strong>{order.number}</strong> · {new Date(order.createdAt).toLocaleString()}
@@ -148,7 +149,7 @@ export function OrderConfirmation() {
           <p className="muted" style={{ margin: '.75rem auto 0', maxWidth: 560 }}>
             {wholesale
               ? (shipped ? 'Your books have shipped. This is the invoice for them: pay securely with any card.' : 'Your wholesale order, with shipping at cost. Check it over below, then pay securely with any card.')
-              : shopOrder ? 'Almost done. Check your order below, then pay securely with any card.' : 'We set this order up for you. Check it over below, then pay securely with any card — no account needed.'}
+              : feeOrder ? 'Your series was accepted. This one-time fee covers every issue and cover of it; your approved issues go into the catalog as soon as it is paid.' : shopOrder ? 'Almost done. Check your order below, then pay securely with any card.' : 'We set this order up for you. Check it over below, then pay securely with any card — no account needed.'}
           </p>
         )}
         {!paid && !isCancelled && !payable && wholesale && (
@@ -172,7 +173,7 @@ export function OrderConfirmation() {
         />
       )}
 
-      {!isCancelled && (
+      {!isCancelled && !feeOrder && (
         <div className="admin-card">
           <h3>Order status</h3>
           <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative', marginTop: '1rem' }}>
@@ -205,6 +206,12 @@ export function OrderConfirmation() {
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+        {feeOrder ? (
+          <div className="admin-card" style={{ margin: 0 }}>
+            <h4 style={{ marginTop: 0 }}>Billed to</h4>
+            <div style={{ lineHeight: 1.5 }}><div>{(order.shippingAddress as { company?: string }).company ?? order.shippingAddress.firstName}</div><div className="muted">{order.email}</div></div>
+          </div>
+        ) : (
         <div className="admin-card" style={{ margin: 0 }}>
           <h4 style={{ marginTop: 0 }}>Shipping to</h4>
           <div style={{ lineHeight: 1.5 }}>
@@ -222,6 +229,7 @@ export function OrderConfirmation() {
             </div>
           )}
         </div>
+        )}
 
         <div className="admin-card" style={{ margin: 0 }}>
           <h4 style={{ marginTop: 0 }}>Payment</h4>
@@ -267,11 +275,11 @@ export function OrderConfirmation() {
         {order.discountCents > 0 && (
           <div className="spread" style={{ padding: '.5rem 0' }}><span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span><span>−{formatMoney(order.discountCents)}</span></div>
         )}
-        <div className="spread" style={{ padding: '.5rem 0' }}>
+        {!feeOrder && <div className="spread" style={{ padding: '.5rem 0' }}>
           <span>Shipping{order.shippingMethod ? <span className="muted"> · {order.shippingMethod}</span> : null}</span>
           <span>{order.shippingCents === 0 && order.shippingMethod ? (wholesale ? 'Billed at cost when shipped' : 'Free') : formatMoney(order.shippingCents)}</span>
-        </div>
-        <div className="spread" style={{ padding: '.5rem 0' }}><span>Tax</span><span>{formatMoney(order.taxCents)}</span></div>
+        </div>}
+        {!feeOrder && <div className="spread" style={{ padding: '.5rem 0' }}><span>Tax</span><span>{formatMoney(order.taxCents)}</span></div>}
         <div className="spread" style={{ padding: '.75rem 0', borderTop: '1px solid var(--border)', fontWeight: 700, fontSize: '1.1rem' }}>
           <span>Total</span><span>{formatMoney(order.totalCents)}</span>
         </div>

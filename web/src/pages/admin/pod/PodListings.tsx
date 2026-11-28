@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Search, Plus, ArrowLeft, Check, Undo2, XCircle, Archive, Mail, RefreshCw, ExternalLink, Trash2, Send, Upload, Barcode as BarcodeIcon } from 'lucide-react';
 import { api } from '../../../api/client';
-import { money, dateShort, LISTING_STATUS, FORMAT_LABELS, FULFILLMENT_LABELS, type Listing, type PodEvent, type PublicSettings, pct } from '../../../lib/pod';
+import { money, dateShort, LISTING_STATUS, FORMAT_LABELS, FULFILLMENT_LABELS, type Listing, type PodEvent, type PublicSettings, type ListingFeeView, pct } from '../../../lib/pod';
 import { Avatar, Barcode, CoverArt, Drawer, Empty, Events, FileSlot, Pill, StatusPill, Thumb, errText, useFlash, useLoad } from '../../../components/pod/ui';
 import { ListingForm, blankListingForm, listingFormToBody, listingToForm, type ListingFormValue } from '../../pod/PublisherPortal';
 import { useOverview } from './PodLayout';
@@ -161,7 +161,7 @@ function NewListingDrawer({ open, onClose, onCreated }: { open: boolean; onClose
 // Detail
 // ---------------------------------------------------------------------------
 
-interface Detail { listing: Listing; events: PodEvent[]; production: { id: string; number: string; status: string; totalQty: number; cycle: { name: string } | null }[]; sales: { units: number; wholesaleCents: number }; printCostPer100: { unitCents: number; totalCents: number; productSlug: string } | null }
+interface Detail { fee?: ListingFeeView | null; listing: Listing; events: PodEvent[]; production: { id: string; number: string; status: string; totalQty: number; cycle: { name: string } | null }[]; sales: { units: number; wholesaleCents: number }; printCostPer100: { unitCents: number; totalCents: number; productSlug: string } | null }
 
 export function PodListingDetail() {
   const { id = '' } = useParams();
@@ -182,6 +182,14 @@ export function PodListingDetail() {
   const act = async (path: string, body?: unknown, ok?: string) => {
     setBusy(path);
     try { const r = await api.post<{ mail?: { sent: boolean; error?: string } | null }>(`/admin/pod/listings/${id}/${path}`, body); show((ok ?? 'Done') + (r.mail ? (r.mail.sent ? ' · publisher emailed' : ` · email failed: ${r.mail.error}`) : '')); setDecision(null); setNote(''); await reload(); void reloadOverview(); } catch (x) { show(errText(x), true); } finally { setBusy(null); }
+  };
+  const feeAct = async (path: 'waive' | 'mark-paid' | 'remind') => {
+    const fee = data?.fee; if (!fee) return;
+    let body: Record<string, unknown> = {};
+    if (path === 'waive') { const why = window.prompt('Waive the listing fee for this series? Its approved issues go into the catalog without it. Reason (optional):', ''); if (why === null) return; body = { note: why }; }
+    if (path === 'mark-paid') { const ref = window.prompt('Mark the listing fee paid outside the site (check, cash, transfer). Reference or note:', ''); if (ref === null) return; body = { provider: 'other', reference: ref }; }
+    setBusy(path);
+    try { const r = await api.post<{ mail?: { sent: boolean; error?: string } }>(`/admin/pod/listing-fees/${fee.id}/${path}`, body); show(path === 'waive' ? 'Fee waived' : path === 'mark-paid' ? 'Fee marked paid' : r.mail?.sent ? 'Bill sent again' : `Email failed: ${r.mail?.error}`, path === 'remind' && !r.mail?.sent); await reload(); void reloadOverview(); } catch (x) { show(errText(x), true); } finally { setBusy(null); }
   };
   const save = async () => {
     setBusy('save');
@@ -235,6 +243,10 @@ export function PodListingDetail() {
           <div className="row" style={{ marginTop: '.75rem' }}><button className={`pbtn ${decision === 'changes' ? 'primary' : 'danger'}`} disabled={!note.trim() || busy !== null} onClick={() => void act(decision, { note }, decision === 'changes' ? 'Sent back for changes' : 'Rejected')}><Mail size={14} /> Send to publisher</button><button className="pbtn ghost" onClick={() => setDecision(null)}>Cancel</button></div>
         </div>
       )}
+      {data.fee && <div className={`notice ${data.fee.status === 'DUE' ? 'warn' : 'info'}`} style={{ marginBottom: '1rem', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }} data-testid="fee-state">
+        <span><b>Listing fee ({data.fee.seriesLabel}):</b> {data.fee.status === 'DUE' ? <>{money(data.fee.amountCents)} due. Approved issues of this series stay out of the catalog until it is paid or waived.</> : data.fee.status === 'PAID' ? <>{money(data.fee.amountCents)} paid{data.fee.paidAt ? ` ${dateShort(data.fee.paidAt)}` : ''}.</> : <>waived{data.fee.note ? ` (${data.fee.note})` : ''}.</>}</span>
+        {data.fee.status === 'DUE' && <span className="row" style={{ gap: '.4rem', flexWrap: 'nowrap' }}><button className="pbtn ghost xs" disabled={busy !== null} onClick={() => void feeAct('remind')}>Send bill again</button><button className="pbtn ghost xs" disabled={busy !== null} onClick={() => void feeAct('mark-paid')}>Mark paid</button><button className="pbtn ghost xs" disabled={busy !== null} onClick={() => void feeAct('waive')}>Waive</button></span>}
+      </div>}
       {l.reviewNote && (l.status === 'CHANGES_REQUESTED' || l.status === 'REJECTED') && <div className="notice warn" style={{ marginBottom: '1rem', whiteSpace: 'pre-wrap' }}><b>Note to publisher:</b> {l.reviewNote}</div>}
       {l.fulfillment === 'PRINTED_BY_US' && data.printCostPer100 && st && (() => { const top = st.settings.tiers[st.settings.tiers.length - 1]!; const w = Math.round(l.msrpCents * (10000 - top.discountBps) / 10000); const net = Math.round(w * (10000 - (l.partnerCommissionBps ?? st.settings.commissionBpsPrintedByUs)) / 10000); return net < data.printCostPer100.unitCents ? <div className="notice bad" style={{ marginBottom: '1rem' }}><b>Cover price too low to print.</b>&nbsp;At {top.name} a shop pays {money(w)} a copy; after commission the publisher nets {money(net)}, but printing costs {money(data.printCostPer100.unitCents)} a copy at 100 — they would owe us on every sale. Ask for a higher cover price or fewer pages before approving.</div> : null; })()}
 

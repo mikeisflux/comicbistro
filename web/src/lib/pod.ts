@@ -74,7 +74,11 @@ export interface Cycle {
 
 export interface PodEvent { id: string; subjectType: string; subjectId: string; kind: string; message: string | null; actorName: string | null; createdAt: string }
 
+/** The one-time fee for a series: due (with its pay link), paid or waived. */
+export interface ListingFeeView { id: string; status: 'DUE' | 'PAID' | 'WAIVED'; amountCents: number; seriesLabel: string; payUrl: string | null; orderNumber: string | null; paidAt: string | null; note: string | null }
+
 export interface PublicSettings {
+  listingFeeCents: number;
   enabled: boolean; programName: string; intro: string; tiers: { name: string; minCents: number; discountBps: number }[]; retailerMinOrderCents: number;
   commissionBpsPrintedByUs: number; commissionBpsPartnerShips: number; commissionBpsConsignment: number; returnAllowanceByTier: number[]; publishersSelfAssignBarcodes: boolean;
   retailerShipping: { mode: 'billed_later' | 'flat'; flatCents: number }; retailerTerms: string; publisherTerms: string; pageCountStep: number; minPageCount: number; maxPageCount: number;

@@ -13,7 +13,7 @@ import { useOverview } from './PodLayout';
 
 interface Retailer {
   id: string; slug: string; name: string; contactName: string | null; contactEmail: string; phone: string | null; website: string | null; address: Record<string, string> | null; status: string; tierOverride: number | null;
-  resaleCertNumber: string | null; resaleCertState: string | null; resaleCertExpires: string | null; resaleCertStatus: string; taxExempt: boolean; applicationMessage: string | null; notes: string | null; createdAt: string;
+  resaleCertNumber: string | null; resaleCertState: string | null; resaleCertExpires: string | null; resaleCertStatus: string; taxExempt: boolean; applicationMessage: string | null; storefront: boolean; storeHours: string | null; storefrontUrl: string | null; notes: string | null; createdAt: string;
   members: { id: string; email: string; firstName: string | null; lastName: string | null; lastLoginAt: string | null; passwordSetAt: string | null }[]; orderCount: number; wholesaleCents?: number; creditCents?: number; posSystem?: string | null; integrationKeyPrefix?: string | null; integrationKeyCreatedAt?: string | null; webhookUrl?: string | null; hasIntegrationKey?: boolean; lastDelivery?: { event: string; succeeded: boolean; createdAt: string; error: string | null } | null;
 }
 const US = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
@@ -128,6 +128,7 @@ export function PodRetailerDetail() {
           <button className="pbtn primary" onClick={() => setEditing(true)}>Edit</button>
         </div>
       </div>
+      {r.status === 'PENDING' && <div className={`notice ${r.storefront ? 'info' : 'bad'}`} style={{ marginBottom: '1rem' }}><b>Brick-and-mortar check.</b> {r.storefront ? 'The applicant confirmed a physical store open to the public at the address below.' : 'The applicant did not confirm a physical store.'}{r.storeHours ? <> Hours: {r.storeHours}.</> : null}{r.storefrontUrl ? <> <a href={/^https?:\/\//i.test(r.storefrontUrl) ? r.storefrontUrl : `https://${r.storefrontUrl}`} target="_blank" rel="noreferrer noopener">Store listing ↗</a></> : null} Wholesale accounts are for physical comic shops only: look the address up before approving. There is no fee for a shop to join.</div>}
       {r.applicationMessage && <div className="notice info" style={{ marginBottom: '1rem', whiteSpace: 'pre-wrap' }}><b>From the application:</b> {r.applicationMessage}</div>}
       <div className="grid cols-4" style={{ marginBottom: '1.25rem' }}>
         <Kpi label="Orders" value={r.orderCount} sub={`${money(spend)} wholesale`} />

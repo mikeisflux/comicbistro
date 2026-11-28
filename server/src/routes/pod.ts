@@ -31,6 +31,7 @@ import { newOrderNumber } from '../lib/checkout-order.js';
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { orderPayLink, orderPayable } from '../lib/manual-order.js';
+import { feeForListing, feesForPartner } from '../lib/pod/listing-fee.js';
 import { catalogDocument, dispatchRetailerWebhook, mintIntegrationKey, notifyRetailerSystem, orderDocument, publicBase, retailerForKey, revokeIntegrationKey, shipmentDocuments } from '../lib/pod/integration.js';
 import { connectPos, disconnectPos, posAfterOrder, posView, setPosOptions, syncOrderShipmentsToPos, testPos, getPosApps } from '../lib/pod/pos-sync.js';
 import { POS_FORMATS, POS_FORMAT_LABELS, catalogPosCsv, invoiceCsv, isPosFormat, posFileName, type PosFormat } from '../lib/pod/pos-files.js';
@@ -104,11 +105,16 @@ router.get('/publishers/:slug', async (req, res) => {
 });
 
 router.post('/apply/publisher', applyLimiter, async (req, res) => {
-  const body = z.object({ name: str(160), contactName: str(120), contactEmail: z.string().trim().email(), website: opt(200), titles: opt(2000), message: opt(4000), fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS', 'BOTH']).optional() }).parse(req.body);
+  const body = z.object({ name: str(160), contactName: str(120), contactEmail: z.string().trim().email(), website: opt(200), titles: opt(2000), message: opt(4000), fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS', 'BOTH']).optional(),
+    // The jury needs these: how much is finished, and where to read it.
+    finishedIssues: z.coerce.number({ message: 'Tell us how many issues are finished' }).int().min(0).max(999),
+    sampleUrl: z.string().trim().min(4, 'Give us a link where we can read the work').max(500),
+    salesHistory: opt(2000),
+  }).parse(req.body);
   const pending = await prisma.partnerApplication.findFirst({ where: { contactEmail: { equals: body.contactEmail, mode: 'insensitive' }, status: 'PENDING' } });
   if (pending) throw new HttpError(409, 'There is already an application waiting for that email. We will be in touch; reply to our email if you want to add anything.');
   const app = await prisma.partnerApplication.create({ data: {
-    name: body.name, contactName: body.contactName, contactEmail: body.contactEmail, platform: 'publisher', website: body.website ?? null, scopes: ['pod'],
+    name: body.name, contactName: body.contactName, contactEmail: body.contactEmail, platform: 'publisher', website: body.website ?? null, scopes: ['pod'], finishedIssues: body.finishedIssues, sampleUrl: body.sampleUrl, salesHistory: body.salesHistory ?? null,
     message: [body.message, body.titles ? `Titles: ${body.titles}` : null, body.fulfillment ? `Fulfillment: ${body.fulfillment}` : null].filter(Boolean).join('\n\n') || null,
     ipAddress: req.ip ?? null, userAgent: req.get('user-agent')?.slice(0, 300) ?? null,
   } });
@@ -122,12 +128,15 @@ router.post('/apply/retailer', applyLimiter, async (req, res) => {
     name: str(160), contactName: str(120), contactEmail: z.string().trim().email(), phone: opt(40), website: opt(200),
     address: z.object({ line1: str(200), line2: opt(200), city: str(100), region: str(100), postalCode: str(20), country: str(2).default('US') }),
     resaleCertNumber: opt(80), resaleCertState: opt(40), message: opt(4000),
+    // Wholesale accounts are for physical comic shops only.
+    storefront: z.boolean().optional(), storeHours: opt(300), storefrontUrl: opt(500),
   }).parse(req.body);
+  if (!body.storefront) throw new HttpError(400, 'Wholesale accounts are for brick-and-mortar stores. Confirm that you run a physical shop open to the public at this address.');
   const existing = await prisma.retailer.findFirst({ where: { contactEmail: { equals: body.contactEmail, mode: 'insensitive' }, status: { not: 'ARCHIVED' } } });
   if (existing) throw new HttpError(409, 'There is already an application or account for that email. Sign in, or write to us.');
   let slug = slugify(body.name);
   for (let i = 2; await prisma.retailer.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${slugify(body.name)}-${i}`;
-  const r = await prisma.retailer.create({ data: { slug, name: body.name, contactName: body.contactName, contactEmail: body.contactEmail.toLowerCase(), phone: body.phone ?? null, website: body.website ?? null, address: body.address, resaleCertNumber: body.resaleCertNumber ?? null, resaleCertState: body.resaleCertState ?? null, resaleCertStatus: body.resaleCertNumber ? 'submitted' : 'not_submitted', applicationMessage: body.message ?? null, status: 'PENDING' } });
+  const r = await prisma.retailer.create({ data: { slug, name: body.name, contactName: body.contactName, contactEmail: body.contactEmail.toLowerCase(), phone: body.phone ?? null, website: body.website ?? null, address: body.address, resaleCertNumber: body.resaleCertNumber ?? null, resaleCertState: body.resaleCertState ?? null, resaleCertStatus: body.resaleCertNumber ? 'submitted' : 'not_submitted', applicationMessage: body.message ?? null, storefront: true, storeHours: body.storeHours ?? null, storefrontUrl: body.storefrontUrl ?? null, status: 'PENDING' } });
   // A signed-in applicant is attached straight away, so the portal can say "in review" until approval.
   if (req.session?.sub) {
     const u = await prisma.user.findUnique({ where: { id: req.session.sub }, select: { retailerId: true, role: true } });
@@ -230,6 +239,8 @@ partner.get('/me', async (req, res) => {
     settings: publicPodSettings(settings),
     sales: { units: units._sum.quantity ?? 0, wholesaleCents: units._sum.totalCents ?? 0, owedCents: summary.unassignedCents, paidCents: -summary.payoutsCents },
     purchaseOrdersOpen: poOpen, statements,
+    // Listing fees: what is due (with its pay link) and what has been settled.
+    listingFees: await feesForPartner(pid),
   });
 });
 
@@ -279,7 +290,7 @@ partner.post('/listings', async (req, res) => {
 partner.get('/listings/:id', async (req, res) => {
   const l = await ownListing(req);
   const sold = await prisma.orderItem.aggregate({ where: { listingId: l.id, order: { status: { notIn: ['CANCELLED', 'REFUNDED'] } } }, _sum: { quantity: true, totalCents: true } });
-  res.json({ listing: presentListing(l, 'partner'), events: await podEvents('listing', l.id), sales: { units: sold._sum.quantity ?? 0, wholesaleCents: sold._sum.totalCents ?? 0 }, editable: PARTNER_EDITABLE.has(l.status as never) });
+  res.json({ listing: presentListing(l, 'partner'), fee: await feeForListing(l), events: await podEvents('listing', l.id), sales: { units: sold._sum.quantity ?? 0, wholesaleCents: sold._sum.totalCents ?? 0 }, editable: PARTNER_EDITABLE.has(l.status as never) });
 });
 
 partner.patch('/listings/:id', async (req, res) => {

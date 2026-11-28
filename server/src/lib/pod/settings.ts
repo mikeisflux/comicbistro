@@ -44,6 +44,8 @@ export interface PodSettings {
   publisherTerms: string;
   /** Where applications and FOC notices go; the store email when blank. */
   notifyEmail: string;
+  /** One-time fee a publisher pays per series once it is accepted (cents); 0 turns it off. */
+  listingFeeCents: number;
   /** Interior page counts a listing may use (must match our press). */
   pageCountStep: number;
   minPageCount: number;
@@ -132,6 +134,7 @@ export const DEFAULT_POD_SETTINGS: PodSettings = {
   retailerTerms: 'Orders are final at the catalog’s final order cutoff (FOC). Shipping is billed at cost when the order ships. Payment is due on invoice.',
   publisherTerms: 'Approved listings appear in the next open catalog. Wholesale sales are paid out per catalog cycle, less our commission and any printing charges.',
   notifyEmail: '',
+  listingFeeCents: 15000,
   pageCountStep: 4,
   minPageCount: 8,
   maxPageCount: 200,
@@ -174,6 +177,7 @@ export function normalizePodSettings(raw: unknown): PodSettings {
     retailerTerms: String(r.retailerTerms ?? d.retailerTerms),
     publisherTerms: String(r.publisherTerms ?? d.publisherTerms),
     notifyEmail: String(r.notifyEmail ?? '').trim(),
+    listingFeeCents: int(r.listingFeeCents, d.listingFeeCents, 0, 10_000_00),
     pageCountStep: step,
     minPageCount: int(r.minPageCount, d.minPageCount, 1),
     maxPageCount: int(r.maxPageCount, d.maxPageCount, 1),
@@ -236,6 +240,7 @@ export function publicPodSettings(s: PodSettings) {
     retailerShipping: s.retailerShipping,
     retailerTerms: s.retailerTerms,
     publisherTerms: s.publisherTerms,
+    listingFeeCents: s.listingFeeCents,
     pageCountStep: s.pageCountStep,
     minPageCount: s.minPageCount,
     maxPageCount: s.maxPageCount,
