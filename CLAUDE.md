@@ -1,0 +1,106 @@
+# Comic Bistro
+
+Distribution for independent comics: publishers list books, comic shops order
+them at wholesale from a monthly catalog, we print to the count (or the
+publisher ships from a purchase order) and pay out each cycle. Split out of
+the Printing Comics codebase (`mikeisflux/printingcomics`), which keeps the
+printing storefront; this repo keeps only Distribution and the shared
+machinery around it.
+
+Express API + React 19/Vite SPA + Prisma + PostgreSQL, as an npm-workspaces monorepo.
+
+## Repo layout
+
+Run `npm` commands from the repo root unless noted.
+
+- `server/` — Express API (TypeScript, ESM)
+  - `src/routes/` — `pod.ts` (public pages, publisher portal, retailer portal; the retailer
+    router is also mounted at `/api/v1/retail` for POS integrations), `admin/`
+    (`pod.ts`, `pod-preflight.ts`, `users.ts`, `settings.ts`, `email.ts`, `media.ts`,
+    `security.ts`, `backup.ts`, `coupons.ts`), `auth.ts`, `account.ts`, `orders.ts` (the pay
+    page), `files.ts`, `previews.ts`, `config.ts`, `contact.ts`, `newsletter.ts`, `webhooks/`
+  - `src/lib/pod/` — everything Distribution (see below); `src/lib/` — shared: settings,
+    crypto, mailgun, `email-html.ts` (wrap/btn/esc/storeName/baseUrl), customer accounts and
+    magic links, storage/R2, `manual-order.ts` (pay link, payable, mark paid), `paid-order.ts`,
+    `payments/paypal/`, email campaigns/threads/attachments, permissions, sessions
+  - `src/generated/prisma/` — generated client (gitignored); `dist/` — build output
+- `web/` — React SPA: the public site, the publisher portal (`/publisher`), the wholesale
+  portal (`/retailer`) and the admin (`/admin`). `src/pages/pod/*` are the site and portals,
+  `src/pages/admin/pod/*` the admin section, `src/components/pod/ui.tsx` the shared pieces,
+  `src/styles/pod.css` the design tokens (honey gold, coffee, cream), `src/styles/global.css`
+  the shell (`BistroLayout.tsx`) and admin styles.
+- `prisma/` — `schema.prisma`, `seed.ts` (owner admin + brand settings), `seed-pod.ts`
+  (Distribution admin + program defaults; run by every deploy)
+- `deploy/nginx.conf`, `ecosystem.config.cjs` (pm2), `scripts/deploy.sh`,
+  `scripts/generate-brand-images.mjs` (share card + favicon via Playwright)
+
+## Setup & build
+
+```bash
+cp -n .env.example .env   # MUST exist before install: postinstall runs `prisma generate`
+npm install
+npm run db:push           # tables (this project tracks schema with db push)
+npm run db:seed && npm run db:seed:pod
+npm run build             # prisma generate -> server tsc -> web tsc + vite build
+npm run dev               # API :4100, site :5200
+```
+
+Typecheck only: `npm --workspace server run typecheck`, `npm --workspace web run typecheck`.
+Prerequisites: Node 22+, PostgreSQL, `poppler-utils` (`pdfinfo`, `pdftoppm`) for preflight and previews.
+Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
+
+## How Distribution works (the code map)
+
+- Publishers are the `Partner` model (the name stayed when the code was split; every row
+  is a publisher and the word a person sees is always "publisher"). Their users carry
+  `partnerId`; comic shops are `Retailer`, users carry `retailerId`. Listings (`Listing`, one
+  per cover; `catalogKey` = SERIESCODE-last5(UPC)) are reviewed by staff; a `CatalogCycle`
+  publishes a snapshot (`CatalogCycleItem`); shops order at MSRP × tier
+  (`lib/pod/wholesale.ts`, mirrored in `web/src/lib/wholesale.ts`, keep in step); locking the
+  cycle at FOC raises `ProductionOrder`s (we print), `PurchaseOrder`s (publisher ships) and
+  `PartnerLedgerEntry` rows; `PayoutStatement`s sweep the ledger.
+- Print cost: `estimatePrintCost` (lib/pod/catalog.ts) reads the print cost table in
+  Distribution settings (`PodSettings.printCosts`: per copy, by format, interior color, page
+  count and run size, interpolated; `printUnitCost` in `lib/pod/settings.ts`). Edit it under
+  Distribution settings; the defaults came from the press price list.
+- Money is posted as deltas: `applyListingDelta` brings one listing's raised units
+  (`CatalogCycleItem.raisedUnits`) and ledger in line with the shops' live orders;
+  `lockCycle` runs it per eligible listing, `cancelRetailerOrder` with the order gone.
+  `PartnerLedgerEntry.ref` names the running total an entry belongs to
+  (`sale:<cycle>:<listing>`, `commission:…`, `printing:<run>:retailer`, `printing:<run>:addon`,
+  `return:<id>`); `reconcileRunPrinting` charges every run under those refs; a cancelled run
+  hands its copies back (`adjustRaisedForRun`); consignment pulls are counted on
+  `CatalogCycleItem.pulledUnits`; `moveListingCycle` is the one way a listing changes catalog.
+- Wholesale orders are billed later: shipping is set when packed, so they are payable
+  (`orderPayable`, the portal `payLink`, `/order/:number?t=…&pay=1`) while PENDING, SHIPPED or
+  DELIVERED and paying keeps a shipped status (`paidStatusFor`). Every paid path sends the
+  wholesale receipt through `sendPaidReceipt`; a PayPal DENIED goes through
+  `cancelRetailerOrder`; a paid order is voided with a refund record from `/admin/pod/orders`.
+- Shipping is shared: we ship our lines from `/admin/pod/fulfillment`, the publisher theirs
+  from the purchase order (carrier + tracking); `lib/pod/fulfillment.ts` marks the order
+  SHIPPED and sends the shipped email (with the POS invoice attached) once every line has gone.
+- Files: uploads go through `requireUploadType`; who may open a file is decided in
+  `lib/pod/file-access.ts`, used by `/uploads/pod` (index.ts), `/api/files/pod` and
+  `/api/previews`; every `/uploads` path must be plain. Print PDFs are preflighted with
+  `pdfinfo` on upload (`lib/pod/preflight.ts`). File specs for publishers are on `/specs`.
+- Portal seats only ever go to CUSTOMER accounts (`ensurePortalAccount`); staff sign-in
+  links last one hour. Staff view: an ADMIN, or STAFF holding `pod`, opens `/publisher` or
+  `/retailer` and picks who to view as (`web/src/lib/view-as.ts`; the API client sends
+  `X-View-As-Partner` / `X-View-As-Retailer`; the server honors it only for such staff).
+- POS integration (`/retailer/integrations`, public guide `/pos`): `lib/pod/pos-files.ts`
+  builds invoice/shipments/catalog files in `diamond`, `generic`, `shopify`, `lightspeed`,
+  `rmh`, `rmh_receive` layouts; `lib/pod/integration.ts` holds the documents, the shop's
+  integration key (`pcr_…`) and webhooks (`RetailerWebhookDelivery`); live connections
+  (`RetailerPosConnection`, `RetailerPosSync`) live in `lib/pod/pos-connect/` (Lightspeed
+  X-Series by personal token, R-Series by OAuth, Shopify) orchestrated by `lib/pod/pos-sync.ts`;
+  our own app credentials are the `pod.posApps` setting (`/admin/pod/pos-apps`). In tests
+  `POS_MOCK_BASE` points every adapter at a local stand-in.
+- Admin permissions: `pod`, `preflight` (the price-free file desk), `email`, `marketing`
+  (discount codes), `products` (media library), `settings`, `users`. `/admin` is the
+  Distribution overview. `npm run db:seed:pod` creates the Distribution admin
+  (`POD_ADMIN_EMAIL`/`POD_ADMIN_PASSWORD`) with `passwordSetAt: null`, so the first login is
+  forced through `/account/setup`.
+- Public URLs: `/` (landing; `/publishers` and `/retailers` scroll to their sections),
+  `/catalog`, `/catalog/:key`, `/apply`, `/handbook`, `/specs`, `/pos`, `/publishers/:slug`.
+  `/distribution/*` and `/print-on-demand/*` redirect to the same pages at the root.
+- Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.
