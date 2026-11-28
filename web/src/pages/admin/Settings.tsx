@@ -196,6 +196,50 @@ function Toggle({ value, onSave, label }: { value: unknown; onSave: (v: boolean)
   );
 }
 
+interface TestCheck { label: string; status: 'ok' | 'warn' | 'fail'; detail: string }
+interface TestOutcome { ok: boolean; summary: string; checks: TestCheck[] }
+
+/**
+ * "Test connection" for a saved key: runs the server-side check and lists
+ * what worked and what to fix. `emailTo` adds a field and a second button
+ * that also sends one real test email.
+ */
+function ConnectionTest({ service, label, emailTo }: { service: 'email' | 'payments' | 'shipping'; label: string; emailTo?: boolean }) {
+  const [busy, setBusy] = useState<'check' | 'send' | null>(null);
+  const [result, setResult] = useState<TestOutcome | null>(null);
+  const [to, setTo] = useState('');
+  const run = async (send: boolean) => {
+    setBusy(send ? 'send' : 'check'); setResult(null);
+    try { setResult(await api.post<TestOutcome>(`/admin/settings/test/${service}`, send ? { sendTo: to.trim() } : {})); }
+    catch (e) { setResult({ ok: false, summary: errorMessage(e), checks: [] }); }
+    finally { setBusy(null); }
+  };
+  const icon = { ok: '✓', warn: '!', fail: '✕' } as const;
+  const color = { ok: '#15803d', warn: '#b45309', fail: '#b91c1c' } as const;
+  return (
+    <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }} data-testid={`test-${service}`}>
+      <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" className="btn" disabled={busy !== null} onClick={() => void run(false)}>{busy === 'check' ? 'Testing…' : label}</button>
+        {emailTo && <>
+          <input className="inp" type="email" style={{ maxWidth: 260 }} placeholder="you@example.com" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Send a test email to" />
+          <button type="button" className="btn secondary" disabled={busy !== null || !/.+@.+\..+/.test(to.trim())} onClick={() => void run(true)}>{busy === 'send' ? 'Sending…' : 'Test and send me an email'}</button>
+        </>}
+        <span className="muted" style={{ fontSize: '.8rem' }}>Uses the saved values. Save a field first, then test.</span>
+      </div>
+      {result && (
+        <div style={{ marginTop: '.75rem', border: `1px solid ${result.ok ? '#bbf7d0' : '#fecaca'}`, background: result.ok ? '#f0fdf4' : '#fef2f2', borderRadius: 8, padding: '.75rem 1rem' }} role="status" data-testid="test-result">
+          <strong style={{ color: result.ok ? color.ok : color.fail }}>{result.ok ? '✓ ' : '✕ '}{result.summary}</strong>
+          {result.checks.length > 0 && (
+            <ul style={{ listStyle: 'none', margin: '.5rem 0 0', padding: 0, display: 'grid', gap: '.35rem', fontSize: '.9rem' }}>
+              {result.checks.map((c, i) => <li key={i} style={{ display: 'flex', gap: '.5rem' }}><span style={{ color: color[c.status], fontWeight: 700, minWidth: '1rem' }}>{icon[c.status]}</span><span><strong>{c.label}:</strong> {c.detail}</span></li>)}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StoreSection() {
   const { settings, save } = useSettings();
   return (
@@ -256,6 +300,7 @@ function PaymentsSection() {
             Divinity must allow this site’s address to embed the checkout.
           </p>
         </form>
+        <ConnectionTest service="payments" label="Test payment keys" />
       </div>
     </>
   );
@@ -302,6 +347,7 @@ function ShippingSection() {
           <Field label="API key" type="password" placeholder="EZTK… or EZAK… paste to update (encrypted)" value={settings['easypost.apiKey']} onSave={async (v) => { await save('easypost.apiKey', v); setTimeout(() => void load(), 400); }} />
           <Field label="Webhook secret (for delivery updates)" type="password" placeholder="paste to update (encrypted)" value={settings['easypost.webhookSecret']} onSave={(v) => save('easypost.webhookSecret', v)} />
         </form>
+        <ConnectionTest service="shipping" label="Test shipping key" />
         <p className="muted" style={{ fontSize: '.8rem' }}>
           Delivery updates: in EasyPost under <em>Account → Webhooks</em>, add <code>{origin}/api/webhooks/easypost</code> with a secret of your
           choosing, and paste the same secret above. Orders then mark themselves delivered.
@@ -381,6 +427,7 @@ function EmailSection() {
         </div>
         <Toggle label="Test mode (log only, don't actually send)" value={settings['sendgrid.testMode']} onSave={(v) => save('sendgrid.testMode', v)} />
         <SignatureField value={settings['sendgrid.signature']} onSave={(v) => save('sendgrid.signature', v)} />
+        <ConnectionTest service="email" label="Test email key" emailTo />
       </div>
 
       <div className="admin-card">

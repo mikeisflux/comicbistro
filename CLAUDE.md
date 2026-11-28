@@ -172,4 +172,8 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   publisher ships; printing is a separate ledger line and never changes it. The three per-fulfillment fields mirror
   it. Consignment is not offered: the enum value and its code paths remain for safety, but no form offers it and the
   Inventory page is out of the menu.
+- Admin → Settings has a Test button per integration (`lib/connection-tests.ts`, `POST /api/admin/settings/test/
+  email|payments|shipping`): harmless real calls with the saved key (SendGrid scopes and sender check, a made-up
+  Divinity checkout session, an EasyPost address list) reported as ok / warn / fail checks; email can also send one
+  real test message.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.
