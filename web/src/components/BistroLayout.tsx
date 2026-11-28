@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 import { isPodStaff } from '../lib/view-as';
+import { NetworkStrip } from './NetworkStrip';
 
 export function BistroLayout() {
   const { user, loaded, load, logout } = useAuth();
@@ -101,6 +102,7 @@ export function BistroLayout() {
             </ul>
           </div>
         </div>
+        <div className="container"><NetworkStrip hideOn={/^\/(publisher|retailer|account|order)(\/|$)/} /></div>
         <div className="container cb-copy">© {new Date().getFullYear()} Comic Bistro. All rights reserved.</div>
       </footer>
     </>

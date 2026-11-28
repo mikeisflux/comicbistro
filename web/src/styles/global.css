@@ -699,3 +699,6 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
   .cb-footer .cols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 520px) { .cb-footer .cols { grid-template-columns: 1fr; } }
+
+/* The Divinity Comics network strip, above the copyright line; the loader sizes it. */
+.cb-footer .network-strip { margin-top: 1.5rem; }
