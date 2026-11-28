@@ -9,14 +9,14 @@ const mascot = uri('web/public/brand/mascot.webp', 'image/webp');
 const head = uri('web/public/brand/mascot-head.png', 'image/png');
 const logo = uri('web/public/brand/logo.webp', 'image/webp');
 const card = `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:ital,wght@1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 body{margin:0;width:1200px;height:630px;background:#2A170B;font-family:Inter,system-ui,sans-serif;position:relative;overflow:hidden}
 .band{position:absolute;left:0;right:0;bottom:0;height:110px;background:#1A0E06;border-top:5px solid #F2B23A}
 .mark{position:absolute;left:72px;top:96px;z-index:2;font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:900;font-size:128px;line-height:1;letter-spacing:-.02em}
 .w1{background:linear-gradient(180deg,#f4f4f4,#bdbdbd 60%,#7a7a7a);-webkit-background-clip:text;color:transparent}
 .w2{background:linear-gradient(180deg,#ffe08a,#F2B23A 45%,#a86a0c);-webkit-background-clip:text;color:transparent;margin-left:.15em}
-.tag{position:absolute;left:80px;top:270px;font-family:Anton,Impact,sans-serif;font-size:40px;letter-spacing:.02em;color:#FFFBF3}
+.tag{position:absolute;left:80px;top:270px;font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:700;font-size:36px;letter-spacing:-.01em;color:#FFFBF3}
 .sub{position:absolute;left:82px;top:340px;font-size:26px;color:#C4AE8A;max-width:640px;line-height:1.4}
 .url{position:absolute;left:80px;bottom:36px;font-weight:600;font-size:30px;color:#F2B23A}
 .bee{position:absolute;right:28px;bottom:0;height:560px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.3))}
