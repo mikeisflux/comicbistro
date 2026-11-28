@@ -214,6 +214,16 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
           <Link to="/contact" className="pbtn ghost">Ask us anything</Link>
         </div>
       </section>
+
+      {/* ---------------------------------------------------------- Brand band */}
+      <section className="hero-dark brand-band" aria-label="Comic Bistro">
+        <img className="brand-band-scene" src="/brand/cup-scene.webp" alt="" loading="lazy" />
+        <div className="container brand-band-inner">
+          <img className="brand-band-logo" src="/brand/logo.webp" alt="Comic Bistro" width={900} height={263} loading="lazy" />
+          <img className="flourish" src="/brand/book-flourish.png" alt="" loading="lazy" />
+          <p className="lead" style={{ margin: '.75rem auto 0' }}>Independent comics, served to every shop.</p>
+        </div>
+      </section>
     </div>
   );
 }

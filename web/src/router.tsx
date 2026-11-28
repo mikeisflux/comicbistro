@@ -184,5 +184,6 @@ export const router = createBrowserRouter([
       { path: 'security', element: <AdminSecurity /> },
     ],
   },
-  { path: '*', element: <BistroLayout />, children: [{ index: true, element: <NotFound /> }] },
+  // A pathless layout with a catch-all child: an index child under a splat never matches, which left this page blank.
+  { element: <BistroLayout />, children: [{ path: '*', element: <NotFound /> }] },
 ]);

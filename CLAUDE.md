@@ -122,4 +122,8 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   Legal pages (`web/src/pages/Legal.tsx`): `/terms`, `/privacy`, `/returns`, `/copyright`; they point at
   the portals for rates and allowances instead of quoting them, so keep numbers out of them.
   `/distribution/*` and `/print-on-demand/*` redirect to the same pages at the root.
+- Brand art lives in `web/public/brand/`: `logo.webp` (header, footer, landing band; dark surfaces only, its
+  silver half vanishes on cream), `logo-small.png` (emails), `book-flourish.png`, `cup-scene.webp` (keeps its
+  own dark background), `mascot.webp` / `mascot-head.*` and the first-load fly-in (`MascotFlyby.tsx`).
+  `scripts/generate-brand-images.mjs` rebuilds the favicon and share card from those files.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

@@ -51,8 +51,7 @@ export function BistroLayout() {
         <div className="container">
           <Link to="/" className="cb-wordmark" aria-label="Comic Bistro home">
             <img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={40} height={40} />
-            <span className="cb-word cb-word-1">Comic</span><span className="cb-word cb-word-2">Bistro</span>
-            <span className="cb-hex" aria-hidden="true" />
+            <img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={900} height={263} />
           </Link>
           <nav className="cb-nav">{links}</nav>
           <div className="cb-doors">{doors}</div>
@@ -71,7 +70,7 @@ export function BistroLayout() {
       <footer className="cb-footer">
         <div className="container cols">
           <div>
-            <div className="cb-wordmark small"><img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={32} height={32} loading="lazy" /><span className="cb-word cb-word-1">Comic</span><span className="cb-word cb-word-2">Bistro</span></div>
+            <div className="cb-wordmark small"><img className="cb-mascot" src="/brand/mascot-head.webp" alt="" width={32} height={32} loading="lazy" /><img className="cb-logo" src="/brand/logo.webp" alt="Comic Bistro" width={900} height={263} loading="lazy" /></div>
             <p className="dim">Independent comics, served to every shop. A monthly catalog, wholesale ordering, printing to the count, and payouts that add up.</p>
           </div>
           <div>

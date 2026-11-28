@@ -28,6 +28,7 @@ function LegalPage({ title, intro, children }: { title: string; intro: ReactNode
       <div className="container legal" style={{ padding: '2.5rem 1.25rem 4rem', maxWidth: 820 }}>
         <div className="eyebrow">Comic Bistro</div>
         <h1 className="display-lg" style={{ margin: '.3rem 0 .4rem' }}>{title}</h1>
+        <img className="flourish left" src="/brand/book-flourish.png" alt="" />
         <p className="dim" style={{ marginTop: 0 }}>Effective {EFFECTIVE}</p>
         <p className="lead">{intro}</p>
         {children}
