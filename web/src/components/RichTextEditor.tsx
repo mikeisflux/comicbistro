@@ -1,6 +1,5 @@
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import Link from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
 import { useEffect } from 'react';
 
@@ -14,8 +13,8 @@ interface Props {
 export function RichTextEditor({ value, onChange, minHeight = 240 }: Props) {
   const editor = useEditor({
     extensions: [
-      StarterKit,
-      Link.configure({ openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer' } }),
+      // The starter kit carries the link extension; configure it there (adding it again registers it twice).
+      StarterKit.configure({ link: { openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer' } } }),
       Image,
     ],
     content: value,
@@ -25,7 +24,7 @@ export function RichTextEditor({ value, onChange, minHeight = 240 }: Props) {
   // Keep editor in sync when the `value` prop changes from outside (e.g. loading a template).
   useEffect(() => {
     if (editor && editor.getHTML() !== value) {
-      editor.commands.setContent(value || '', false);
+      editor.commands.setContent(value || '', { emitUpdate: false });
     }
   }, [value, editor]);
 
