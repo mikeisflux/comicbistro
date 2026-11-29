@@ -54,6 +54,7 @@ export function AdminUserEdit() {
   const [user, setUser] = useState<UserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sendingActivation, setSendingActivation] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
   const [tab, setTab] = useState<'profile' | 'access' | 'password' | 'orders' | 'activity'>('profile');
 
   const load = async () => {
@@ -104,6 +105,15 @@ export function AdminUserEdit() {
       else { void navigator.clipboard?.writeText(r.link); toast.error(`The email could not be sent (${r.error ?? 'unknown reason'}). The link was copied so you can send it yourself.`); }
     } catch (e) { toast.error(errorMessage(e, 'Could not send')); } finally { setSendingActivation(false); }
   };
+  const sendResetLink = async () => {
+    setSendingReset(true);
+    try {
+      const r = await api.post<{ sent: boolean; link: string; user: UserDetail }>(`/admin/users/${user.id}/password-reset`, { send: true });
+      setUser(r.user);
+      if (r.sent) toast.success(`Password reset link emailed to ${user.email}. It works for 1 hour.`);
+      else { void navigator.clipboard?.writeText(r.link); toast.error('The email could not be sent. The link was copied so you can send it yourself; it works for 1 hour.'); }
+    } catch (e) { toast.error(errorMessage(e, 'Could not send')); } finally { setSendingReset(false); }
+  };
   return (
     <div>
       <div style={{ marginBottom: '1rem' }}><Link to="/admin/users" className="admin-back">← Users &amp; access</Link></div>
@@ -116,10 +126,11 @@ export function AdminUserEdit() {
             {user.partner && <> · <Link to={`/admin/pod/publishers/${user.partner.id}`}>Publisher: {user.partner.name}</Link></>}
             {' · '}{activated ? <span style={{ color: '#15803d' }}>✓ activated</span> : <span style={{ color: '#b45309' }}>{user.hasPassword ? 'email not confirmed' : 'not activated yet'}</span>}
           </div>
-          {!activated && user.active && (
-            <div style={{ marginTop: '.6rem' }}>
-              <button className="btn" disabled={sendingActivation} onClick={() => void resendActivation()} data-testid="resend-activation">{sendingActivation ? 'Sending…' : 'Resend activation link'}</button>
-              <span className="muted" style={{ fontSize: '.82rem', marginLeft: '.6rem' }}>{user.hasPassword ? 'Emails the link to confirm their address.' : 'Emails a link that signs them in to choose a password (good for 7 days).'}</span>
+          {user.active && (
+            <div style={{ marginTop: '.6rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              {!activated && <button className="btn" disabled={sendingActivation || sendingReset} onClick={() => void resendActivation()} data-testid="resend-activation">{sendingActivation ? 'Sending…' : 'Resend activation link'}</button>}
+              {user.hasPassword && <button className="btn secondary" disabled={sendingActivation || sendingReset} onClick={() => void sendResetLink()} data-testid="send-reset">{sendingReset ? 'Sending…' : 'Send password reset link'}</button>}
+              <span className="muted" style={{ fontSize: '.82rem' }}>{!activated ? (user.hasPassword ? 'Activation emails the link to confirm their address.' : 'Emails a link that signs them in to choose a password (good for 7 days).') : 'Emails them a link to choose a new password (good for 1 hour).'}</span>
             </div>
           )}
         </div>
