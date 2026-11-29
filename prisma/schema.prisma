@@ -62,6 +62,10 @@ model User {
   // When the owner proved the address is theirs: by the confirmation link, or by
   // signing in or resetting a password from any link we emailed. Null = not yet.
   emailVerifiedAt DateTime?
+  // Charges staff have excused this account from (see server/src/lib/exemptions.ts),
+  // and why. Set only from the admin.
+  exemptions     String[] @default([])
+  exemptionNote  String?
   // A disabled account cannot sign in, and its open sessions stop working.
   active       Boolean   @default(true)
   // Which admin areas a STAFF account may use (see server/src/lib/permissions.ts).

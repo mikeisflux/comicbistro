@@ -186,4 +186,9 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   `index.ts` checks it. Keys and the on switch are Admin → Settings → Spam protection (`recaptcha.*`); it turns on
   only after a live test, fails open if Google is unreachable or the secret is wrong, and `RECAPTCHA_DISABLED=1`
   forces it off. `RECAPTCHA_VERIFY_URL` points it at a stand-in for tests.
+- Admin exemptions (`lib/exemptions.ts`, `User.exemptions` + `exemptionNote`, the Admin exemptions tab on a user's
+  page, `PUT /api/admin/users/:id/exemptions`): `salesTax` zeroes tax on shop orders with that email (`priceCart`),
+  `listingFee` waives the series fee for the account's publisher (`ensureListingFee`), `commission` makes that
+  publisher's commission 0 (`applyListingDelta` and the purchase-order paths). A publisher is exempt through any
+  member account or its contact email. A reason is required and every change is a `UserEvent`.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

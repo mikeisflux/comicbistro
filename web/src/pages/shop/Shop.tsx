@@ -174,7 +174,7 @@ export function ShopCart() {
   useEffect(() => {
     if (lines.length === 0) { setQuote(null); setProblem(null); return; }
     let alive = true;
-    api.post<{ quote: Quote }>('/shop/quote', { lines, region: f.region || null, postalCode: f.postalCode || null, shipping: choice })
+    api.post<{ quote: Quote }>('/shop/quote', { lines, region: f.region || null, postalCode: f.postalCode || null, shipping: choice, email: /.+@.+\..+/.test(f.email) ? f.email : null })
       .then((r) => { if (alive) { setQuote(r.quote); setProblem(null); } })
       .catch((e) => {
         if (!alive) return;

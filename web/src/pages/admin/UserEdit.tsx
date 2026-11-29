@@ -19,6 +19,7 @@ interface Address {
 }
 interface UserEvent { id: string; actorEmail?: string | null; action: string; details?: any; ip?: string | null; createdAt: string }
 interface UserDetail extends UserRow {
+  exemptions?: string[]; exemptionNote?: string | null;
   notes?: string | null; createdBy?: string | null; lastLoginIp?: string | null; updatedAt: string; outstandingResets: number;
   orders: { id: string; number: string; status: string; paymentStatus: string; totalCents: number; createdAt: string }[];
   partner?: { id: string; slug: string; name: string; status: string; color?: string | null } | null;
@@ -28,7 +29,7 @@ interface UserDetail extends UserRow {
 const ACTION_LABEL: Record<string, string> = {
   created: 'Account created', invite_sent: 'Invitation emailed', login: 'Signed in', updated: 'Details changed', role_changed: 'Role changed',
   permissions_changed: 'Admin areas changed', enabled: 'Account enabled', disabled: 'Account disabled', password_set: 'Password set by staff',
-  activation_sent: 'Activation link emailed', email_verified: 'Email address confirmed', password_reset_sent: 'Password reset link issued', password_reset_used: 'Password reset by the user', sign_in_link: 'Sign-in link issued', signed_out_everywhere: 'Signed out everywhere',
+  exemptions_changed: 'Admin exemptions changed', activation_sent: 'Activation link emailed', email_verified: 'Email address confirmed', password_reset_sent: 'Password reset link issued', password_reset_used: 'Password reset by the user', sign_in_link: 'Sign-in link issued', signed_out_everywhere: 'Signed out everywhere',
 };
 function describeEvent(e: UserEvent): string {
   const d = e.details ?? {};
@@ -55,7 +56,7 @@ export function AdminUserEdit() {
   const [error, setError] = useState<string | null>(null);
   const [sendingActivation, setSendingActivation] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
-  const [tab, setTab] = useState<'profile' | 'access' | 'password' | 'orders' | 'activity'>('profile');
+  const [tab, setTab] = useState<'profile' | 'access' | 'password' | 'orders' | 'activity' | 'exemptions'>('profile');
 
   const load = async () => {
     if (!id) return;
@@ -152,7 +153,7 @@ export function AdminUserEdit() {
 
       <div className="admin-card" style={{ padding: 0, marginBottom: '1rem' }}>
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', padding: '0 .5rem', overflowX: 'auto' }}>
-          {([['profile', 'Profile'], ['access', 'Role & access'], ['password', 'Password & sign-in'], ['orders', `Orders (${user.orders.length})`], ['activity', 'Activity']] as const).map(([k, label]) => (
+          {([['profile', 'Profile'], ['access', 'Role & access'], ['password', 'Password & sign-in'], ['orders', `Orders (${user.orders.length})`], ['activity', 'Activity'], ['exemptions', `Admin exemptions${(user.exemptions?.length ?? 0) ? ` (${user.exemptions!.length})` : ''}`]] as const).map(([k, label]) => (
             <button key={k} type="button" onClick={() => setTab(k)} data-testid={`tab-${k}`} style={{ padding: '.85rem 1rem', background: 'transparent', border: 'none', borderBottom: tab === k ? '3px solid var(--brand)' : '3px solid transparent', color: tab === k ? 'var(--brand)' : 'var(--ink)', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{label}</button>
           ))}
         </div>
@@ -163,6 +164,7 @@ export function AdminUserEdit() {
       {tab === 'password' && <PasswordTab user={user} canManage={canManage} onReload={load} />}
       {tab === 'orders' && <OrdersTab user={user} />}
       {tab === 'activity' && <ActivityTab user={user} />}
+      {tab === 'exemptions' && <ExemptionsTab user={user} canManage={canManage} onSaved={setUser} />}
     </div>
   );
 }
@@ -370,6 +372,48 @@ function OrdersTab({ user }: { user: UserDetail }) {
           </tbody>
         </table>
       )}
+    </div>
+  );
+}
+
+interface ExemptionDef { key: string; label: string; help: string }
+
+/** Admin exemptions: excuse this account from sales tax, listing fees or commission, with the reason on file. */
+function ExemptionsTab({ user, canManage, onSaved }: { user: UserDetail; canManage: boolean; onSaved: (u: UserDetail) => void }) {
+  const toast = useToast();
+  const [defs, setDefs] = useState<ExemptionDef[]>([]);
+  const [picked, setPicked] = useState<string[]>(user.exemptions ?? []);
+  const [note, setNote] = useState(user.exemptionNote ?? '');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void api.get<{ exemptions: ExemptionDef[] }>('/admin/users/meta/exemptions').then((r) => setDefs(r.exemptions)).catch(() => undefined); }, []);
+  useEffect(() => { setPicked(user.exemptions ?? []); setNote(user.exemptionNote ?? ''); }, [user.id, user.exemptions, user.exemptionNote]);
+  const dirty = [...picked].sort().join() !== [...(user.exemptions ?? [])].sort().join() || note !== (user.exemptionNote ?? '');
+  const needsPublisher = (k: string) => (k === 'listingFee' || k === 'commission') && !user.partner;
+  const save = async () => {
+    setBusy(true);
+    try { const r = await api.put<{ user: UserDetail }>(`/admin/users/${user.id}/exemptions`, { exemptions: picked, note: note.trim() || null }); onSaved(r.user); toast.success(picked.length ? 'Exemptions saved.' : 'Exemptions removed.'); }
+    catch (e) { toast.error(errorMessage(e, 'Could not save')); } finally { setBusy(false); }
+  };
+  return (
+    <div className="admin-card" data-testid="exemptions-tab">
+      <h3 style={{ marginTop: 0 }}>Admin exemptions</h3>
+      <p className="muted" style={{ fontSize: '.88rem', maxWidth: 760 }}>Excuse this account from charges the site would otherwise make. Changes apply from now on: charges already billed or posted are not undone. Every change is recorded on the Activity tab.</p>
+      <div style={{ display: 'grid', gap: '.75rem', margin: '1rem 0' }}>
+        {defs.map((d) => (
+          <label key={d.key} style={{ display: 'flex', gap: '.7rem', alignItems: 'flex-start', padding: '.75rem .9rem', border: '1px solid var(--border)', borderRadius: 8, background: picked.includes(d.key) ? '#f0fdf4' : 'transparent', cursor: canManage ? 'pointer' : 'default' }}>
+            <input type="checkbox" style={{ width: 'auto', marginTop: '.25rem' }} disabled={!canManage} checked={picked.includes(d.key)} onChange={(e) => setPicked(e.target.checked ? [...picked, d.key] : picked.filter((k) => k !== d.key))} data-testid={`exempt-${d.key}`} />
+            <span><strong>Exempt from {d.label.toLowerCase()}</strong><div className="muted" style={{ fontSize: '.85rem' }}>{d.help}</div>
+              {needsPublisher(d.key) && <div style={{ fontSize: '.82rem', color: '#b45309' }}>This account is not attached to a publisher yet, so this has nothing to act on until it is (Role &amp; access → Publisher).</div>}
+              {!needsPublisher(d.key) && user.partner && (d.key === 'listingFee' || d.key === 'commission') && <div style={{ fontSize: '.82rem' }}>Applies to the publisher <strong>{user.partner.name}</strong>.</div>}
+            </span>
+          </label>
+        ))}
+      </div>
+      <label htmlFor="exempt-note">Reason <span className="muted">(required when anything is ticked; staff only)</span></label>
+      <textarea id="exempt-note" className="inp" rows={2} disabled={!canManage} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Resale certificate on file · launch partner · owner's own imprint…" />
+      {canManage
+        ? <button className="btn" style={{ marginTop: '.75rem' }} disabled={busy || !dirty || (picked.length > 0 && !note.trim())} onClick={() => void save()} data-testid="save-exemptions">{busy ? 'Saving…' : 'Save exemptions'}</button>
+        : <p className="muted" style={{ fontSize: '.85rem' }}>Only accounts with the Users &amp; access permission can change exemptions.</p>}
     </div>
   );
 }

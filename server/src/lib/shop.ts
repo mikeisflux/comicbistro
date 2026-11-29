@@ -8,6 +8,7 @@
  * worked out here from the database; nothing the browser sends is trusted
  * beyond which variant and how many.
  */
+import { emailExempt } from './exemptions.js';
 import { prisma } from '../db.js';
 import { HttpError } from '../middleware/error.js';
 import { getSetting, setSetting } from './settings.js';
@@ -71,7 +72,7 @@ const DEFAULT_ITEM_OZ = 8;
 export interface ShippingChoice { shipmentId: string; rateId: string }
 
 export interface Quote {
-  lines: PricedLine[]; subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number; freeShippingOverCents: number;
+  lines: PricedLine[]; subtotalCents: number; shippingCents: number; taxCents: number; /** The buyer's account is excused from sales tax. */ taxExempt?: boolean; totalCents: number; freeShippingOverCents: number;
   /** Live rates are on and the shopper has not picked one yet: shipping is not in the total. */
   shippingPending: boolean;
   /** What the shipping line is called (the carrier service, or the flat rate). */
@@ -81,7 +82,7 @@ export interface Quote {
 }
 
 /** Price a cart from the database. Throws a 409 naming the line when something cannot be bought. */
-export async function priceCart(input: CartLine[], shipState: string | null, choice?: ShippingChoice | null, shipZip?: string | null): Promise<Quote> {
+export async function priceCart(input: CartLine[], shipState: string | null, choice?: ShippingChoice | null, shipZip?: string | null, buyerEmail?: string | null): Promise<Quote> {
   const settings = await getShopSettings();
   const wanted = new Map<string, number>();
   for (const l of input) {
@@ -127,9 +128,11 @@ export async function priceCart(input: CartLine[], shipState: string | null, cho
     shippingLabel = rateLabel(rate);
     shipping = { shipmentId: choice.shipmentId, rateId: rate.id, carrier: rate.carrier, service: rate.service, labelCents: rate.cents, weightOz: s.weightOz };
   }
-  const taxed = settings.taxRateBps > 0 && !!shipState && shipState.toUpperCase() === settings.taxState;
+  // An account staff marked tax exempt pays no sales tax (lib/exemptions.ts), matched by the order's email.
+  const taxExempt = await emailExempt(buyerEmail, 'salesTax');
+  const taxed = !taxExempt && settings.taxRateBps > 0 && !!shipState && shipState.toUpperCase() === settings.taxState;
   const taxCents = taxed ? Math.round(((subtotalCents + shippingCents) * settings.taxRateBps) / 10_000) : 0;
-  return { lines, subtotalCents, shippingCents, taxCents, totalCents: subtotalCents + shippingCents + taxCents, freeShippingOverCents: settings.freeShippingOverCents, shippingPending, shippingLabel, shipping };
+  return { lines, subtotalCents, shippingCents, taxCents, taxExempt, totalCents: subtotalCents + shippingCents + taxCents, freeShippingOverCents: settings.freeShippingOverCents, shippingPending, shippingLabel, shipping };
 }
 
 /** What the shopper pays for a rate: the label price, except that free shipping covers the cheapest service. */
@@ -174,7 +177,7 @@ export interface ShopCheckout {
 export async function createShopOrder(c: ShopCheckout): Promise<{ number: string; payUrl: string; totalCents: number }> {
   const settings = await getShopSettings();
   if (!settings.enabled) throw new HttpError(503, 'The shop is not taking orders right now.');
-  const quote = await priceCart(c.lines, c.region, c.shipping ?? null, c.postalCode);
+  const quote = await priceCart(c.lines, c.region, c.shipping ?? null, c.postalCode, c.email);
   if (quote.shippingPending) throw new HttpError(400, 'Choose a shipping option.');
   if (quote.totalCents <= 0) throw new HttpError(400, 'This order has nothing to pay.');
   const address = { firstName: c.firstName, lastName: c.lastName, line1: c.line1, line2: c.line2 || undefined, city: c.city, region: c.region, postalCode: c.postalCode, country: 'US', phone: c.phone || undefined };

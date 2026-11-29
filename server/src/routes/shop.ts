@@ -67,8 +67,8 @@ const lines = z.array(z.object({ variantId: z.string().min(1).max(64), quantity:
 
 router.post('/quote', async (req, res) => {
   await requireOpen();
-  const body = z.object({ lines, region: z.string().max(2).nullable().optional(), postalCode: z.string().max(10).nullable().optional(), shipping: shippingChoice }).parse(req.body);
-  res.json({ quote: await priceCart(body.lines, body.region ?? null, body.shipping ?? null, body.postalCode ?? null) });
+  const body = z.object({ lines, region: z.string().max(2).nullable().optional(), postalCode: z.string().max(10).nullable().optional(), shipping: shippingChoice, email: z.string().max(200).nullable().optional() }).parse(req.body);
+  res.json({ quote: await priceCart(body.lines, body.region ?? null, body.shipping ?? null, body.postalCode ?? null, body.email ?? null) });
 });
 
 const text = (max: number) => z.string().trim().min(1).max(max);

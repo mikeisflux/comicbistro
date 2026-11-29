@@ -17,6 +17,7 @@ import { newOrderNumber } from '../checkout-order.js';
 import { orderPayLink } from '../manual-order.js';
 import { getPodSettings } from './settings.js';
 import { recordPodEvent, type Actor } from './events.js';
+import { partnerExemptVia } from '../exemptions.js';
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 
@@ -79,6 +80,13 @@ export async function ensureListingFee(listingId: string, actor: Actor): Promise
   if (listingFeeCents <= 0) return { held: false, created: false, fee: null };
 
   const label = seriesLabelOf(l);
+  // An account exemption (Admin → the user → Admin exemptions) lets the series in with no fee.
+  const exemptVia = await partnerExemptVia(l.partnerId, 'listingFee');
+  if (exemptVia) {
+    const fee = await prisma.listingFee.create({ data: { partnerId: l.partnerId, seriesKey, seriesLabel: label, amountCents: 0, status: 'WAIVED', note: `Exempt: ${exemptVia} is excused from listing fees` }, include: feeInclude });
+    await recordPodEvent('listing', l.id, 'fee', `No listing fee for “${label}”: ${exemptVia} is exempt`, actor);
+    return { held: false, created: false, fee: await view(fee) };
+  }
   const siblings = await prisma.listing.findMany({ where: { partnerId: l.partnerId, id: { not: l.id }, approvedAt: { not: null } }, select: { title: true, seriesName: true, seriesCode: true } });
   if (siblings.some((s) => seriesKeyOf(s) === seriesKey)) {
     const fee = await prisma.listingFee.create({ data: { partnerId: l.partnerId, seriesKey, seriesLabel: label, amountCents: 0, status: 'WAIVED', note: 'Listed before the listing fee began' }, include: feeInclude });

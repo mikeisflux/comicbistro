@@ -4,6 +4,7 @@
  * locks at FOC (production orders for the books we print, purchase orders
  * for the books the publisher ships, ledger entries for the money).
  */
+import { partnerExempt } from '../exemptions.js';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -226,7 +227,8 @@ export async function applyListingDelta(args: {
   const deltaSale = args.orderedWholesaleCents - postedSale;
   if (deltaUnits === 0 && deltaSale === 0) return;
 
-  const bps = l.partner.commissionBps ?? (l.fulfillment === 'PRINTED_BY_US' ? settings.commissionBpsPrintedByUs : l.fulfillment === 'CONSIGNMENT' ? settings.commissionBpsConsignment : settings.commissionBpsPartnerShips);
+  const noCommission = await partnerExempt(l.partner.id, 'commission');
+  const bps = noCommission ? 0 : l.partner.commissionBps ?? (l.fulfillment === 'PRINTED_BY_US' ? settings.commissionBpsPrintedByUs : l.fulfillment === 'CONSIGNMENT' ? settings.commissionBpsConsignment : settings.commissionBpsPartnerShips);
   const tag = deltaUnits >= 0 ? `${args.orderedUnits} × wholesale` : `${-deltaUnits} copies canceled`;
   const changedPos = new Set<string>();
 
@@ -292,7 +294,7 @@ export async function applyListingDelta(args: {
       // The publisher ships: the copies go on a purchase order to them.
       const open = await tx.purchaseOrder.findFirst({ where: { cycleId, partnerId: l.partnerId, status: { in: ['DRAFT', 'SENT', 'ACKNOWLEDGED'] } }, orderBy: { createdAt: 'desc' } });
       const line: PoLine = { listingId: l.id, catalogKey: l.catalogKey, title: l.title, quantity: args.orderedUnits, wholesaleCents: args.orderedWholesaleCents, shipTo: args.shipTo };
-      const poBps = l.partner.commissionBps ?? settings.commissionBpsPartnerShips;
+      const poBps = noCommission ? 0 : l.partner.commissionBps ?? settings.commissionBpsPartnerShips;
       if (open) {
         const lines = ((open.lines as unknown as PoLine[]) ?? []).filter((x) => x.listingId !== l.id);
         if (args.orderedUnits > 0) lines.push(line);
@@ -483,7 +485,7 @@ export async function cancelPurchaseOrder(poId: string, actor: Actor): Promise<v
   if (!po) throw new HttpError(404, 'Purchase order not found');
   if (po.status === 'CANCELLED') return;
   const settings = await getPodSettings();
-  const bps = po.partner.commissionBps ?? settings.commissionBpsPartnerShips;
+  const bps = (await partnerExempt(po.partnerId, 'commission')) ? 0 : po.partner.commissionBps ?? settings.commissionBpsPartnerShips;
   await prisma.$transaction(async (tx) => {
     await tx.purchaseOrder.update({ where: { id: po.id }, data: { status: 'CANCELLED' } });
     for (const line of (po.lines as unknown as PoLine[]) ?? []) {

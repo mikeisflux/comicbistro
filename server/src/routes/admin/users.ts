@@ -18,6 +18,7 @@
  * Users & access (admins). Nobody can lock themselves out or remove the
  * last admin.
  */
+import { EXEMPTIONS, isExemptionKey } from '../../lib/exemptions.js';
 import { sendActivationEmail, sendVerificationEmail } from '../../lib/email-verification.js';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
@@ -48,7 +49,7 @@ async function logEvent(req: Request, userId: string, action: string, details?: 
 
 const listSelect = {
   id: true, email: true, firstName: true, lastName: true, phone: true, role: true, permissions: true, active: true,
-  passwordSetAt: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true,
+  passwordSetAt: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true, exemptions: true, exemptionNote: true,
   partner: { select: { id: true, slug: true, name: true, color: true } },
   _count: { select: { orders: true } },
 } as const;
@@ -148,6 +149,14 @@ router.get('/:id', requirePermission('users'), async (req, res) => {
 // ---------- write (Users & access permission — admins) ----------
 
 router.use(requirePermission('users'));
+// Belt and braces: everything below changes accounts (roles, permission levels,
+// passwords, exemptions), so it is refused to anyone who is not an ADMIN, whatever
+// permissions are stored on their account. The role is read fresh from the
+// database on every request (session-guard), so a demoted admin loses this at once.
+router.use((req, _res, next) => {
+  if (req.session?.role !== 'ADMIN') return next(new HttpError(403, 'Only an admin can create or change accounts, roles and permission levels.'));
+  next();
+});
 
 const permissionsSchema = z.array(z.string()).max(50).transform((arr) => [...new Set(arr.filter((k) => (STAFF_GRANTABLE as readonly string[]).includes(k)))]);
 
@@ -283,6 +292,24 @@ router.post('/:id/password-reset', async (req, res) => {
   }
   await logEvent(req, id, 'password_reset_sent', { emailed: sent, copied: send === false });
   res.json({ link, sent, expiresAt: expiresAt ?? new Date(Date.now() + 3600_000), user: await detail(id) });
+});
+
+/** What an account can be excused from (for the Admin exemptions tab). */
+router.get('/meta/exemptions', (_req, res) => { res.json({ exemptions: EXEMPTIONS }); });
+
+/** Set which charges this account is excused from, and why. */
+router.put('/:id/exemptions', async (req, res) => {
+  const id = String(req.params.id);
+  const body = z.object({ exemptions: z.array(z.string()).max(20), note: z.string().trim().max(1000).nullable().optional() }).parse(req.body);
+  const target = await prisma.user.findUnique({ where: { id }, select: { id: true, exemptions: true } });
+  if (!target) throw new HttpError(404, 'Account not found');
+  const next = [...new Set(body.exemptions.filter(isExemptionKey))];
+  if (next.length > 0 && !body.note) throw new HttpError(400, 'Say why this account is exempt. The reason is kept with the account.');
+  const added = next.filter((k) => !target.exemptions.includes(k));
+  const removed = target.exemptions.filter((k) => !next.includes(k as never));
+  await prisma.user.update({ where: { id }, data: { exemptions: next, exemptionNote: next.length ? body.note ?? null : null } });
+  if (added.length || removed.length) await logEvent(req, id, 'exemptions_changed', { added, removed, note: body.note ?? null });
+  res.json({ user: await detail(id) });
 });
 
 /**
