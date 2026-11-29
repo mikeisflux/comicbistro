@@ -20,6 +20,7 @@ import authRoutes from './routes/auth.js';
 import configRoutes from './routes/config.js';
 import previewRoutes from './routes/previews.js';
 import orderRoutes from './routes/orders.js';
+import fileCheckRoutes from './routes/file-check.js';
 import adminRoutes from './routes/admin/index.js';
 import newsletterRoutes from './routes/newsletter.js';
 import accountRoutes from './routes/account.js';
@@ -92,6 +93,8 @@ app.use('/api/shop', shopRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/contact', contactRoutes);
+// The public File Checker: a PDF is read and deleted, never stored (routes/file-check.ts).
+app.use('/api/file-check', fileCheckRoutes);
 // Stable, never-expiring URLs for stored files (signs R2 links on demand).
 app.use('/api/files', fileRoutes);
 app.use('/api/webhooks/sendgrid', sendgridWebhookRoutes);

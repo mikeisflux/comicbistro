@@ -26,6 +26,7 @@ export function Specs() {
         <div className="container">
           <div className="eyebrow rise">For publishers · print files</div>
           <h1 className="display-lg rise rise-1" style={{ margin: '.3rem 0' }}>File specs</h1>
+          <p className="rise rise-2" style={{ marginTop: '.75rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}><a className="pbtn glow sm" href="/file-check">Check a PDF now</a><a className="pbtn ghost sm" href="/file-prep" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.35)' }}>Full file prep guide</a></p>
           <p className="lead rise rise-2" style={{ maxWidth: '58ch' }}>Every PDF is measured the moment it lands. These are the numbers it is measured against; a file that misses one is refused with the exact miss, so there is never a surprise at the press.</p>
         </div>
       </section>

@@ -2,13 +2,16 @@
  * Automatic checks on a listing's print PDFs, run with poppler's `pdfinfo`
  * when the file lands: it opens, page count (and divisible by 4 for an
  * interior), every page the same size, no two-page spreads, the page size
- * is the trim or the trim plus 0.125" bleed. Fonts, color and resolution
- * stay with a human — the result says so.
+ * is the trim or the trim plus 0.125" bleed. Then the inside of the file is
+ * read (lib/pdf-inspect.ts): RGB color, no live transparency or masks, image
+ * resolution and format, embedded fonts, PDF version. What is left for a
+ * person is the art itself.
  *
  * Reasons use the same keys as the order "Request new file" list
  * (lib/file-requests.ts), so the words match everywhere.
  */
 import { spawn } from 'node:child_process';
+import { inspectPdfContent, MAX_PDF_VERSION, MIN_IMAGE_PPI, TARGET_IMAGE_PPI } from '../pdf-inspect.js';
 
 export const BLEED_IN = 0.125;
 const TOLERANCE_IN = 0.04;
@@ -144,6 +147,29 @@ export async function preflightPdf(pdfPath: string, spec: PreflightSpec): Promis
       checks.push({ id: 'trim', label: 'Trim size', status: 'warning', detail: 'The listing has no trim size yet, so page dimensions were not checked.' });
     }
   }
-  checks.push({ id: 'manual', label: 'Prepress review', status: 'manual', detail: 'A person confirms embedded fonts, color setup, image resolution, flattening and that art reaches the bleed.' });
+  // Inside the file: color, flatness, images, fonts, version (lib/pdf-inspect.ts, the same reader the public File Checker uses).
+  let inspected = false;
+  if (!pages.encrypted) {
+    try {
+      const content = await inspectPdfContent(pdfPath);
+      inspected = true;
+      const line = (id: string, label: string, reason: string, passDetail: string) => {
+        const p = content.problems.find((x) => x.reason === reason);
+        checks.push(p ? { id, label, status: 'fail', detail: p.detail, reason } : { id, label, status: 'pass', detail: passDetail });
+      };
+      line('color', 'RGB color, no CMYK or spot', 'color_mode', 'No CMYK or spot color: the press converts from RGB with its full gamut.');
+      line('transparency', 'No live transparency', 'transparency', 'No soft masks, transparency groups, blend modes or partial opacity.');
+      line('masks', 'No masks over the art', 'masks', 'No stencil masks or image masks.');
+      line('wrappers', 'Content drawn directly on each page', 'page_wrappers', 'Pages are not wrapped in a form with a clipping mask.');
+      line('resources', 'Every page can render', 'corrupted', 'Every drawn resource is present in the file.');
+      line('resolution', `Images at ${TARGET_IMAGE_PPI} ppi (minimum ${MIN_IMAGE_PPI})`, 'low_resolution', content.images ? `${content.images} image${content.images === 1 ? '' : 's'}, all at print resolution.` : 'No raster images in the file.');
+      line('image-format', 'Images are 8-bit, no JPEG 2000 or JBIG2', 'image_format', 'Ordinary 8-bit images.');
+      line('fonts', 'Fonts embedded or outlined', 'fonts', content.fonts ? `${content.fonts} font${content.fonts === 1 ? '' : 's'}, all embedded.` : 'No fonts: text is outlined, or the pages are images.');
+      line('version', `PDF version ${MAX_PDF_VERSION} or lower`, 'pdf_version', `PDF ${content.version ?? '1.4'}.`);
+    } catch (e: any) {
+      checks.push({ id: 'content', label: 'Color, flatness, images and fonts', status: 'warning', detail: `The inside of the file could not be read automatically (${e?.message ?? 'unknown error'}), so a person checks these.` });
+    }
+  }
+  checks.push({ id: 'manual', label: 'Prepress review', status: 'manual', detail: inspected ? 'A person confirms page order, that art reaches the bleed, that text sits inside the safe area, and overall quality.' : 'A person confirms embedded fonts, color setup, image resolution, flattening and that art reaches the bleed.' });
   return done(pages.pageCount, sizes);
 }

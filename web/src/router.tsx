@@ -12,6 +12,8 @@ import { AccountSetup } from './pages/AccountSetup';
 import { OrderConfirmation } from './pages/OrderConfirmation';
 import { About, Contact } from './pages/StaticPages';
 import { Press, PressRelease } from './pages/Press';
+import { FilePrep } from './pages/FilePrep';
+import { FileCheck } from './pages/FileCheck';
 import { CrashScreen } from './components/CrashScreen';
 import { AdminSentinel } from './pages/admin/Sentinel';
 import { Copyright, Privacy, Returns, Terms } from './pages/Legal';
@@ -138,6 +140,10 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'about', element: <About /> },
+      { path: 'file-prep', element: <FilePrep /> },
+      { path: 'file-check', element: <FileCheck /> },
+      { path: 'resources/file-prep', element: <Navigate to="/file-prep" replace /> },
+      { path: 'resources/file-check', element: <Navigate to="/file-check" replace /> },
       { path: 'press', element: <Press /> },
       { path: 'press/:slug', element: <PressRelease /> },
       { path: 'shop', element: <Shop /> },

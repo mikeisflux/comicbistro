@@ -94,6 +94,8 @@ export function BistroLayout() {
               <li><Link to="/publishers">How it works</Link></li>
               <li><Link to="/apply?as=publisher">Apply to list</Link></li>
               <li><Link to="/handbook">Publisher handbook</Link></li>
+              <li><Link to="/file-prep">File prep guide</Link></li>
+              <li><Link to="/file-check">File Checker</Link></li>
               <li><Link to="/specs">File specs</Link></li>
               <li><Link to="/publisher">Publisher portal</Link></li>
             </ul>

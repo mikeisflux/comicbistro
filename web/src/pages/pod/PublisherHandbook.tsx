@@ -63,7 +63,7 @@ export function PublisherHandbook() {
 
         <H id="files" icon={<FileCheck size={22} style={{ color: 'var(--p-violet)' }} />}>4. Files &amp; preflight</H>
         <p>Build files on our templates and follow our file-prep guide; both are the same ones every Comic Bistro customer uses:</p>
-        <div className="row" style={{ margin: '.5rem 0 1rem' }}><Link to="/specs" className="pbtn primary sm">Print templates</Link><Link to="/specs" className="pbtn soft sm">File prep guide</Link></div>
+        <div className="row" style={{ margin: '.5rem 0 1rem' }}><Link to="/file-prep" className="pbtn primary sm">File prep guide</Link><Link to="/file-check" className="pbtn soft sm">Check a PDF</Link><Link to="/specs" className="pbtn soft sm">Specs at a glance</Link></div>
         <p>The moment a PDF lands we check that it opens, is not password-protected, has the right page count (interiors a multiple of {s?.pageCountStep ?? 4}; covers four pages or a wrap), uses one page size throughout, has no two-page spreads, matches the listed trim, and carries 0.125" bleed. Failures are listed on the file with what to fix. A person then confirms fonts, color, resolution and flattening before press. Every upload is a new version; older versions stay and can be restored from <Link to="/publisher/files">Files</Link>.</p>
 
         <H id="barcodes" icon={<BarcodeIcon size={22} style={{ color: 'var(--p-violet)' }} />}>5. Barcodes &amp; catalog ids</H>

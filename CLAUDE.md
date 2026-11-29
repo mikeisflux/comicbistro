@@ -191,4 +191,12 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   `listingFee` waives the series fee for the account's publisher (`ensureListingFee`), `commission` makes that
   publisher's commission 0 (`applyListingDelta` and the purchase-order paths). A publisher is exempt through any
   member account or its contact email. A reason is required and every change is a `UserEvent`.
+- File prep and the File Checker (`/file-prep`, `/file-check`; `web/src/pages/FilePrep.tsx`, `FileCheck.tsx`,
+  shared pieces and the diagram palette in `components/GuideParts.tsx`) are ported from the Printing Comics
+  storefront, which runs the same press. `lib/pdf-inspect.ts` reads inside a PDF (CMYK or spot color, live
+  transparency, masks, page wrappers, image resolution and format, unembedded fonts, PDF version) with
+  `pdfimages` / `pdffonts`; `lib/print-specs.ts` measures pages against a trim; `lib/file-check.ts` builds the
+  pass / fail report; `POST /api/file-check` reads an uploaded PDF and deletes it, storing nothing. A listing's
+  own print PDFs get the same content checks through `lib/pod/preflight.ts`. Covers are four single pages, or
+  one wrap for a trade (a wrap's size is left to a person).
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.
