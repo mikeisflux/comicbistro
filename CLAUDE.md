@@ -33,6 +33,7 @@ Run `npm` commands from the repo root unless noted.
   (Distribution admin + program defaults; run by every deploy)
 - `deploy/nginx.conf`, `ecosystem.config.cjs` (pm2), `scripts/deploy.sh`,
   `scripts/generate-brand-images.mjs` (share card + favicon via Playwright)
+- `docs/add583dadc79dd1d.zip` — an encrypted reference archive; the password is held by the owner.
 
 ## Setup & build
 
