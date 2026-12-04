@@ -41,3 +41,15 @@ export async function partnerExemptVia(partnerId: string, key: ExemptionKey): Pr
 export async function partnerExempt(partnerId: string, key: ExemptionKey): Promise<boolean> {
   return (await partnerExemptVia(partnerId, key)) !== null;
 }
+
+/** Every publisher excused from a charge, for reports that look at many at once. */
+export async function exemptPartnerIds(key: ExemptionKey): Promise<Set<string>> {
+  const users = await prisma.user.findMany({ where: { active: true, exemptions: { has: key } }, select: { partnerId: true, email: true } });
+  const ids = new Set(users.map((u) => u.partnerId).filter((x): x is string => !!x));
+  const emails = users.map((u) => u.email.toLowerCase());
+  if (emails.length) {
+    const byContact = await prisma.partner.findMany({ where: { contactEmail: { in: emails, mode: 'insensitive' } }, select: { id: true } });
+    for (const p of byContact) ids.add(p.id);
+  }
+  return ids;
+}

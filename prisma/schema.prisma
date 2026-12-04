@@ -89,6 +89,9 @@ model User {
   // A comic shop's member: signs into the retailer portal.
   retailer   Retailer? @relation("RetailerMembers", fields: [retailerId], references: [id])
   retailerId String?
+  // Comic shops this account manages, and what it has been paid in commission (Admin > Accounting).
+  managedRetailers Retailer[]      @relation("RetailerManager")
+  managerPayouts   ManagerPayout[]
 
   orders                 Order[]
   mediaUploads           MediaFile[]
@@ -1008,6 +1011,10 @@ model Retailer {
   updatedAt          DateTime       @updatedAt
 
   members User[]  @relation("RetailerMembers")
+  // The manager who signed this shop up: the distribution charge on its paid orders is theirs
+  // (lib/accounting.ts). Null = the default manager set under Admin > Accounting.
+  manager   User?   @relation("RetailerManager", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId String?
   orders  Order[]
   returns RetailerReturn[]
   webhookDeliveries RetailerWebhookDelivery[]
@@ -1371,4 +1378,21 @@ model SuspiciousActivity {
 
   @@index([ipAddress, createdAt])
   @@index([createdAt])
+}
+
+/// Commission actually paid out to a manager (Admin > Accounting). What a manager has
+/// earned is worked out from paid shop orders; these rows are what has left the bank.
+model ManagerPayout {
+  id          String   @id @default(cuid())
+  manager     User     @relation(fields: [managerId], references: [id], onDelete: Cascade)
+  managerId   String
+  amountCents Int
+  paidAt      DateTime @default(now())
+  method      String?
+  reference   String?
+  note        String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  @@index([managerId, paidAt])
 }

@@ -127,6 +127,9 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('shop') && <div className="nav-group">Merch</div>}
         {show('shop') && <Item to="/admin/shop">Shop</Item>}
 
+        {show('accounting') && <div className="nav-group">Money</div>}
+        {show('accounting') && <Item to="/admin/accounting">Accounting</Item>}
+
         {(show('email') || show('marketing') || show('products')) && <div className="nav-group">Communication</div>}
         {show('email') && <Item to="/admin/email" badge={waiting.inbox}>Email</Item>}
         {show('marketing') && <Item to="/admin/coupons">Discount codes</Item>}

@@ -15,6 +15,7 @@ import shop from './shop.js';
 import shipping from './shipping.js';
 import pod from './pod.js';
 import sentinel from './sentinel.js';
+import accounting from './accounting.js';
 import podPreflight from './pod-preflight.js';
 import { requireAdmin } from '../../middleware/auth.js';
 import { requirePermission } from '../../lib/permissions.js';
@@ -31,6 +32,7 @@ router.use('/backup', requirePermission('settings'), backup);
 router.use('/media', requirePermission('products'), media);
 router.use('/coupons', requirePermission('marketing'), coupons);
 router.use('/shop', requirePermission('shop'), shop);
+router.use('/accounting', requirePermission('accounting'), accounting);
 // Labels serve both the shop and Distribution; the router checks the permission per order.
 router.use('/shipping', shipping);
 // Preflight first: it has its own guard (pod OR preflight) and must not be

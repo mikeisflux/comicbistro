@@ -16,6 +16,7 @@ import { FilePrep } from './pages/FilePrep';
 import { FileCheck } from './pages/FileCheck';
 import { CrashScreen } from './components/CrashScreen';
 import { AdminSentinel } from './pages/admin/Sentinel';
+import { AdminAccounting } from './pages/admin/Accounting';
 import { Copyright, Privacy, Returns, Terms } from './pages/Legal';
 import { Specs } from './pages/Specs';
 
@@ -199,6 +200,7 @@ export const router = createBrowserRouter([
       { path: 'media', element: <AdminMedia /> },
       { path: 'coupons', element: <AdminCoupons /> },
       { path: 'shop', element: <AdminShop /> },
+      { path: 'accounting', element: <AdminAccounting /> },
       { path: 'settings', element: <AdminSettings /> },
       { path: 'security', element: <AdminSecurity /> },
       { path: 'sentinel', element: <AdminSentinel /> },

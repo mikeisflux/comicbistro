@@ -113,7 +113,7 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   our own app credentials are the `pod.posApps` setting (`/admin/pod/pos-apps`). In tests
   `POS_MOCK_BASE` points every adapter at a local stand-in.
 - Admin permissions: `pod`, `preflight` (the price-free file desk), `email`, `marketing`
-  (discount codes), `products` (media library), `shop` (the merch shop), `settings`, `users`. `/admin` is the
+  (discount codes), `products` (media library), `shop` (the merch shop), `accounting`, `settings`, `users`. `/admin` is the
   Distribution overview. `npm run db:seed:pod` creates the Distribution admin
   (`POD_ADMIN_EMAIL`/`POD_ADMIN_PASSWORD`) with `passwordSetAt: null`, so the first login is
   forced through `/account/setup`.
@@ -199,4 +199,12 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   pass / fail report; `POST /api/file-check` reads an uploaded PDF and deletes it, storing nothing. A listing's
   own print PDFs get the same content checks through `lib/pod/preflight.ts`. Covers are four single pages, or
   one wrap for a trade (a wrap's size is left to a person).
+- Accounting (`/admin/accounting`, permission `accounting`; `lib/accounting.ts`, `routes/admin/accounting.ts`,
+  `web/src/pages/admin/Accounting.tsx`): payments received (all sources, CSV), unpaid wholesale invoices with age,
+  each publisher's ledger balance (due now on issued statements, accrued, paid), and manager commission. Commission
+  follows the SHOP: `Retailer.managerId` (a staff or admin account; null = the `accounting.defaultManagerId`
+  setting) earns the publisher's rate on what that shop paid for books (after the order discount, before shipping
+  and tax) once the order is CAPTURED; publishers exempt from commission earn nothing. It is computed from orders
+  on every request, never stored; `ManagerPayout` rows record what was actually paid to a manager. Publisher
+  payouts themselves are still issued and paid under `/admin/pod/payouts`.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.
