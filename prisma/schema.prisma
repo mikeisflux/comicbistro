@@ -1015,6 +1015,8 @@ model Retailer {
   // (lib/accounting.ts). Null = the default manager set under Admin > Accounting.
   manager   User?   @relation("RetailerManager", fields: [managerId], references: [id], onDelete: SetNull)
   managerId String?
+  // "rotation" when the shop signed up on its own and was dealt to the next manager in turn; "manual" when staff chose.
+  managerSource String?
   orders  Order[]
   returns RetailerReturn[]
   webhookDeliveries RetailerWebhookDelivery[]

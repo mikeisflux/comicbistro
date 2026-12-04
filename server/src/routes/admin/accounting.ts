@@ -11,6 +11,7 @@
  *   GET  /managers/:id?from&to        one manager: their shops, the orders behind the figure, payouts (.csv too)
  *   GET  /shops                       every shop and its manager; GET /people: who can be a manager
  *   PUT  /shops/:id/manager           assign a shop { managerId | null }
+ *   PUT  /rotation                    the managers who take turns getting self-signed-up shops { managerIds }
  *   PUT  /default-manager             who earns on shops with no manager { managerId | null }
  *   POST /managers/:id/payouts        record commission paid; DELETE /payouts/:id undoes one
  */
@@ -18,7 +19,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
-import { commissionLines, getDefaultManagerId, managerSummary, overview, paymentsReceived, publisherBalances, receivables, setDefaultManagerId, type Range } from '../../lib/accounting.js';
+import { commissionLines, getDefaultManagerId, getRotation, managerSummary, nextInRotation, overview, paymentsReceived, publisherBalances, receivables, setDefaultManagerId, setRotation, type Range } from '../../lib/accounting.js';
 
 const router = Router();
 
@@ -86,10 +87,10 @@ router.get('/managers/:id/commission.csv', async (req, res) => {
 
 router.get('/shops', async (_req, res) => {
   const [shops, fallback] = await Promise.all([
-    prisma.retailer.findMany({ where: { status: { not: 'ARCHIVED' } }, orderBy: { name: 'asc' }, select: { id: true, name: true, status: true, contactEmail: true, managerId: true, createdAt: true } }),
+    prisma.retailer.findMany({ where: { status: { not: 'ARCHIVED' } }, orderBy: { name: 'asc' }, select: { id: true, name: true, status: true, contactEmail: true, managerId: true, managerSource: true, createdAt: true } }),
     getDefaultManagerId(),
   ]);
-  res.json({ shops, defaultManagerId: fallback });
+  res.json({ shops, defaultManagerId: fallback, rotation: await getRotation(), next: await nextInRotation() });
 });
 
 /** Who can be a manager: staff and admin accounts. */
@@ -108,8 +109,16 @@ async function assertManager(id: string | null) {
 router.put('/shops/:id/manager', async (req, res) => {
   const body = managerId.parse(req.body);
   await assertManager(body.managerId);
-  const shop = await prisma.retailer.update({ where: { id: String(req.params.id) }, data: { managerId: body.managerId }, select: { id: true, name: true, managerId: true } });
+  const shop = await prisma.retailer.update({ where: { id: String(req.params.id) }, data: { managerId: body.managerId, managerSource: body.managerId ? 'manual' : null }, select: { id: true, name: true, managerId: true } });
   res.json({ shop });
+});
+
+/** The managers who take turns receiving shops that sign up on their own, in order. */
+router.put('/rotation', async (req, res) => {
+  const body = z.object({ managerIds: z.array(z.string().min(1).max(40)).max(50) }).parse(req.body);
+  for (const id of body.managerIds) await assertManager(id);
+  await setRotation(body.managerIds);
+  res.json({ rotation: await getRotation(), next: await nextInRotation() });
 });
 
 router.put('/default-manager', async (req, res) => {

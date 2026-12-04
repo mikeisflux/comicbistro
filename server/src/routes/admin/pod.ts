@@ -20,6 +20,7 @@ import { assignBarcode, barcodeSvg, expandBlock, loadBlock, normalizeBarcode, re
 import { RETURN_REASONS, decideReturn } from '../../lib/pod/returns.js';
 import { parseCsv } from '../../lib/pod/csv.js';
 import { markOrderPaid, orderPayLink } from '../../lib/manual-order.js';
+import { assignByRotation } from '../../lib/accounting.js';
 import { ensureListingFee, feeForListing, sendListingFeeEmail, waiveListingFee } from '../../lib/pod/listing-fee.js';
 import { sendPayRequestEmail } from '../../lib/order-emails.js';
 import { FILE_KIND_LABELS } from '../../lib/pod/present.js';
@@ -666,6 +667,12 @@ router.post('/retailers/:id/approve', async (req, res) => {
     userId = user.id;
   }
   await prisma.retailer.update({ where: { id: r.id }, data: { status: 'ACTIVE' } });
+  // A shop that signed up on its own goes to the next manager in turn (Admin > Accounting).
+  const dealtTo = await assignByRotation(r.id);
+  if (dealtTo && !r.managerId) {
+    const m = await prisma.user.findUnique({ where: { id: dealtTo }, select: { firstName: true, lastName: true, email: true } });
+    await recordPodEvent('retailer', r.id, 'manager', `Assigned to ${[m?.firstName, m?.lastName].filter(Boolean).join(' ') || m?.email} by rotation`, actorOf(req));
+  }
   const mail = await sendRetailerApprovedEmail(r.id, userId);
   await recordPodEvent('retailer', r.id, 'approved', mail.sent ? `Welcome email sent to ${mail.to}` : `Approved; email not sent (${mail.error})`, actorOf(req));
   res.json({ retailer: await prisma.retailer.findUnique({ where: { id: r.id }, include: retailerInclude }), mail });

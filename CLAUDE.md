@@ -205,6 +205,8 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   follows the SHOP: `Retailer.managerId` (a staff or admin account; null = the `accounting.defaultManagerId`
   setting) earns the publisher's rate on what that shop paid for books (after the order discount, before shipping
   and tax) once the order is CAPTURED; publishers exempt from commission earn nothing. It is computed from orders
-  on every request, never stored; `ManagerPayout` rows record what was actually paid to a manager. Publisher
+  on every request, never stored; `ManagerPayout` rows record what was actually paid to a manager. A shop that
+  signs up on its own is dealt to the managers in turn when it is approved (`assignByRotation`, the ordered
+  `accounting.rotation` setting, `Retailer.managerSource = "rotation"`); one staff assign by hand is left alone. Publisher
   payouts themselves are still issued and paid under `/admin/pod/payouts`.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

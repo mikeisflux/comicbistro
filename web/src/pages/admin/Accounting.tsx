@@ -24,7 +24,7 @@ interface Receivable { orderId: string; orderNumber: string; retailer: string; c
 interface Publisher { id: string; name: string; exempt: boolean; salesCents: number; commissionCents: number; printingCents: number; otherCents: number; paidCents: number; dueNowCents: number; accruedCents: number; owedCents: number }
 interface Manager { id: string | null; name: string; email: string | null; isDefault: boolean; shops: number; periodBooksCents: number; periodCommissionCents: number; periodOrders: number; earnedCents: number; paidCents: number; balanceCents: number; pendingCents: number }
 interface Person { id: string; firstName: string | null; lastName: string | null; email: string; role: string }
-interface Shop { id: string; name: string; status: string; contactEmail: string; managerId: string | null }
+interface Shop { id: string; name: string; status: string; contactEmail: string; managerId: string | null; managerSource: string | null }
 interface ManagerDetail {
   user: { id: string; firstName: string | null; lastName: string | null; email: string };
   lines: { orderId: string; orderNumber: string; retailer: string; paidAt: string; booksCents: number; exemptBooksCents: number; commissionCents: number }[];
@@ -283,20 +283,48 @@ function ManagerPage({ id, qs, back, changed }: { id: string; qs: string; back: 
 }
 
 function ShopsTab() {
-  const { data, error, reload } = useGet<{ shops: Shop[]; defaultManagerId: string | null }>('/admin/accounting/shops');
+  const { data, error, reload } = useGet<{ shops: Shop[]; defaultManagerId: string | null; rotation: string[]; next: string | null }>('/admin/accounting/shops');
   const people = useGet<{ people: Person[] }>('/admin/accounting/people');
   const toast = useToast();
   const [q, setQ] = useState('');
   const list = people.data?.people ?? [];
   const assign = async (shop: Shop, managerId: string) => { try { await api.put(`/admin/accounting/shops/${shop.id}/manager`, { managerId: managerId || null }); toast.success(`${shop.name} ${managerId ? 'assigned' : 'set to the default manager'}.`); await reload(); } catch (e) { toast.error(errorMessage(e)); } };
   const setDefault = async (managerId: string) => { try { await api.put('/admin/accounting/default-manager', { managerId: managerId || null }); toast.success('Default manager saved.'); await reload(); } catch (e) { toast.error(errorMessage(e)); } };
+  const rotation = data?.rotation ?? [];
+  const saveRotation = async (ids: string[]) => { try { await api.put('/admin/accounting/rotation', { managerIds: ids }); await reload(); } catch (e) { toast.error(errorMessage(e)); } };
+  const move = (i: number, by: number) => { const next = [...rotation]; const j = i + by; if (j < 0 || j >= next.length) return; [next[i], next[j]] = [next[j]!, next[i]!]; void saveRotation(next); };
+  const who = (id: string) => { const p = list.find((x) => x.id === id); return p ? nameOf(p) : 'Unknown account'; };
   const shops = (data?.shops ?? []).filter((s) => !q || `${s.name} ${s.contactEmail}`.toLowerCase().includes(q.toLowerCase()));
   const defName = list.find((p) => p.id === data?.defaultManagerId);
   return (
     <>
+      <div className="admin-card" data-testid="rotation-card">
+        <h3 style={{ marginTop: 0 }}>Managers</h3>
+        <p className="muted" style={{ fontSize: '.85rem', maxWidth: 800 }}>A comic shop that signs up on its own is given to the managers in turn, in the order below, when you approve it: the first shop to the first manager, the next shop to the next, and round again. A shop a manager brings in themselves is assigned to that manager by hand in the table further down. Managers are staff or admin accounts; create one under <Link to="/admin/users">Users &amp; access</Link>.</p>
+        {rotation.length === 0 ? <p style={{ color: '#b45309' }}>No managers in the rotation yet. Until you add some, shops that sign up on their own go to the default manager.</p> : (
+          <ol style={{ margin: '.5rem 0 1rem', paddingLeft: '1.25rem', display: 'grid', gap: '.4rem' }}>
+            {rotation.map((id, i) => (
+              <li key={id} data-testid="rotation-row">
+                <span className="row" style={{ gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <strong>{who(id)}</strong>
+                  {data?.next === id && <span className="badge" data-testid="rotation-next">gets the next shop</span>}
+                  <button className="btn secondary" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${who(id)} up`}>↑</button>
+                  <button className="btn secondary" disabled={i === rotation.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${who(id)} down`}>↓</button>
+                  <button className="btn secondary" onClick={() => void saveRotation(rotation.filter((x) => x !== id))}>Remove</button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <select className="inp" style={{ maxWidth: 360 }} value="" onChange={(e) => { if (e.target.value) void saveRotation([...rotation, e.target.value]); }} aria-label="Add a manager to the rotation" data-testid="rotation-add">
+          <option value="">Add a manager to the rotation…</option>
+          {list.filter((p) => !rotation.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{nameOf(p)} ({p.email})</option>)}
+        </select>
+        <p className="muted" style={{ fontSize: '.8rem', margin: '.5rem 0 0' }}>Removing a manager from the rotation stops new shops going to them. The shops they already have stay theirs.</p>
+      </div>
       <div className="admin-card">
         <h3 style={{ marginTop: 0 }}>Default manager</h3>
-        <p className="muted" style={{ fontSize: '.85rem', maxWidth: 780 }}>Earns the commission on every shop that has no manager of its own: shops already on board, and any that join without being brought in by someone. Managers are staff or admin accounts; create one under <Link to="/admin/users">Users &amp; access</Link>.</p>
+        <p className="muted" style={{ fontSize: '.85rem', maxWidth: 780 }}>Earns the commission on any shop that has no manager: shops that were approved before a rotation was set up, or while it was empty.</p>
         <select className="inp" style={{ maxWidth: 360 }} value={data?.defaultManagerId ?? ''} onChange={(e) => void setDefault(e.target.value)} aria-label="Default manager" data-testid="default-manager">
           <option value="">Nobody (unassigned shops earn no one commission)</option>
           {list.map((p) => <option key={p.id} value={p.id}>{nameOf(p)} ({p.email})</option>)}
@@ -309,6 +337,7 @@ function ShopsTab() {
         {!data ? <p className="muted">Loading…</p> : shops.length === 0 ? <p className="muted">No comic shops yet.</p> : (
           <table className="admin-table"><thead><tr><th>Comic shop</th><th>Status</th><th>Manager</th></tr></thead><tbody>
             {shops.map((s) => <tr key={s.id} data-testid="shop-row"><td><Link to={`/admin/pod/retailers/${s.id}`}>{s.name}</Link><div className="muted" style={{ fontSize: '.76rem' }}>{s.contactEmail}</div></td><td>{s.status.toLowerCase()}</td><td>
+              {s.managerSource === 'rotation' && <div className="muted" style={{ fontSize: '.75rem' }}>assigned by rotation</div>}
               <select className="inp" style={{ maxWidth: 340 }} value={s.managerId ?? ''} onChange={(e) => void assign(s, e.target.value)} aria-label={`Manager for ${s.name}`}>
                 <option value="">Default manager{defName ? ` (${nameOf(defName)})` : ' (none set)'}</option>
                 {list.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}

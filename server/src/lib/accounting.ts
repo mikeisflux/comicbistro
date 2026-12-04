@@ -3,9 +3,12 @@
  * is still owed by them, what is owed to publishers, and what each manager
  * has earned in distribution charge.
  *
- * Manager commission follows the SHOP. A comic shop is assigned to the manager
- * who signed it up (`Retailer.managerId`; unassigned shops belong to the
- * default manager, the `accounting.defaultManagerId` setting). The manager
+ * Manager commission follows the SHOP. A comic shop belongs to one manager
+ * (`Retailer.managerId`): the one who signed it up, chosen by staff, or, for a
+ * shop that signed up on its own, the next manager in the rotation
+ * (`accounting.rotation`, dealt out in alternating order when the shop is
+ * approved). A shop with no manager falls to the default manager
+ * (`accounting.defaultManagerId`). The manager
  * earns the distribution charge on that shop's wholesale orders once they are
  * paid: the publisher's rate (15%, or its own rate) on what the shop paid for
  * books, after the order's discount and before shipping and tax. Titles from
@@ -34,6 +37,47 @@ export async function getDefaultManagerId(): Promise<string | null> {
   return u?.id ?? null;
 }
 export async function setDefaultManagerId(id: string | null): Promise<void> { await setSetting('accounting.defaultManagerId', id ?? ''); }
+
+// ---------------------------------------------------------------------------
+// The rotation: shops that sign up on their own are dealt to the managers in turn
+// ---------------------------------------------------------------------------
+
+/** The managers, in the order they take turns. Only active staff and admin accounts count. */
+export async function getRotation(): Promise<string[]> {
+  const raw = await getSetting<unknown>('accounting.rotation');
+  const ids = Array.isArray(raw) ? raw.map(String) : [];
+  if (!ids.length) return [];
+  const ok = await prisma.user.findMany({ where: { id: { in: ids }, active: true, role: { in: ['ADMIN', 'STAFF'] } }, select: { id: true } });
+  const live = new Set(ok.map((u) => u.id));
+  return ids.filter((id, i) => live.has(id) && ids.indexOf(id) === i);
+}
+export async function setRotation(ids: string[]): Promise<void> { await setSetting('accounting.rotation', [...new Set(ids)]); }
+
+/** Who gets the next shop that signs up on its own: the manager after the one who got the last. */
+export async function nextInRotation(): Promise<string | null> {
+  const list = await getRotation();
+  if (!list.length) return null;
+  const last = String((await getSetting<string>('accounting.rotationLast')) ?? '');
+  const i = list.indexOf(last);
+  return list[(i + 1) % list.length]!;
+}
+
+/**
+ * Give a shop that signed up on its own to the next manager in turn. Does
+ * nothing if the shop already has a manager or no rotation is set (the shop
+ * then falls to the default manager). Returns the manager it went to.
+ */
+export async function assignByRotation(retailerId: string): Promise<string | null> {
+  const shop = await prisma.retailer.findUnique({ where: { id: retailerId }, select: { managerId: true } });
+  if (!shop || shop.managerId) return shop?.managerId ?? null;
+  const next = await nextInRotation();
+  if (!next) return null;
+  // Only claim the turn if the shop is still unassigned, so two approvals at once cannot both take it.
+  const claimed = await prisma.retailer.updateMany({ where: { id: retailerId, managerId: null }, data: { managerId: next, managerSource: 'rotation' } });
+  if (claimed.count === 0) return null;
+  await setSetting('accounting.rotationLast', next);
+  return next;
+}
 
 const personName = (u: { firstName: string | null; lastName: string | null; email: string }) => [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email;
 
