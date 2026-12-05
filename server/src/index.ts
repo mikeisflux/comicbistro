@@ -32,6 +32,7 @@ import easypostWebhookRoutes from './routes/webhooks/easypost.js';
 import fileRoutes from './routes/files.js';
 import { retailerApi } from './routes/pod.js';
 import podRoutes from './routes/pod.js';
+import agentRoutes from './routes/agent.js';
 import { attachAllGuestOrders } from './lib/customer-accounts.js';
 import { backfillEmailThreads } from './lib/email-threads.js';
 
@@ -114,6 +115,8 @@ app.post('/api/errors', reportLimiter, (req, res) => {
 });
 app.use('/api/pod', podRoutes);
 app.use('/api/admin', adminRoutes);
+// Agent API for the NAS MCP server / Claude (env-key auth, see routes/agent.ts).
+app.use('/api/agent', agentRoutes);
 
 // A comic shop's POS integration: the retailer portal's API under a stable
 // path, authenticated with the shop's integration key (routes/pod.ts).
