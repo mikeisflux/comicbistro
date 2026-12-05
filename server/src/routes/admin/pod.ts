@@ -763,7 +763,7 @@ router.delete('/retailers/:id/members/:userId', async (req, res) => {
 // put a Connect button in every shop's portal.
 // ---------------------------------------------------------------------------
 
-router.get('/pos-apps', async (_req, res) => { const { posAppsView } = await import('../../lib/pod/pos-sync.js'); res.json(await posAppsView()); });
+router.get('/pos-apps', async (_req, res) => { const { posAppsView, posSystemTally } = await import('../../lib/pod/pos-sync.js'); res.json({ ...(await posAppsView()), tally: await posSystemTally() }); });
 router.put('/pos-apps', async (req, res) => {
   const body = z.object({ shopify: z.object({ clientId: opt(200), clientSecret: opt(500) }).optional(), lightspeedR: z.object({ clientId: opt(200), clientSecret: opt(500) }).optional() }).parse(req.body ?? {});
   const { savePosApps, posAppsView } = await import('../../lib/pod/pos-sync.js');

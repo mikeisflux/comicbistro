@@ -174,6 +174,23 @@ export async function sendRetailerShippedEmail(orderId: string): Promise<MailRes
 }
 
 /** A shop's wholesale order was cancelled, by them or by us. */
+/** A shipped box could not be received into the shop's point of sale. Sent once per box; we keep trying on our own. */
+export async function sendPosPushFailedEmail(retailerId: string, orderNumber: string, why: string): Promise<MailResult> {
+  const r = await prisma.retailer.findUnique({ where: { id: retailerId }, select: { name: true, contactEmail: true } });
+  if (!r?.contactEmail) return { sent: false, error: 'No contact email' };
+  const name = await storeName();
+  const base = await baseUrl();
+  const html = wrap(`
+    <h2 style="margin:0 0 .5rem">Order ${esc(orderNumber)} did not reach your point of sale</h2>
+    <p>${esc(r.name)}, your box shipped, but when we tried to receive its copies into your point of sale the store did not accept them:</p>
+    <p style="background:#f6f1e7;padding:.7rem .9rem;border-radius:6px;font-size:.92rem">${esc(why)}</p>
+    <p>We will keep trying every hour for three days, and nothing is counted twice. If your point of sale login or token changed, reconnect it; you can also press <b>Send again</b> yourself.</p>
+    <p>${btn(`${base}/retailer/integrations`, 'Open POS & integrations')}</p>
+    <p style="color:#666;font-size:.9rem">The invoice file attached to your shipped email imports the same copies by hand if you would rather not wait. Questions? Just reply to this email.</p>
+  `, name);
+  return trySend({ to: { email: r.contactEmail }, subject: `Order ${orderNumber} did not reach your point of sale — ${name} wholesale`, html, tags: ['pod-retailer'] });
+}
+
 export async function sendRetailerOrderCancelledEmail(orderId: string, reason?: string | null): Promise<MailResult> {
   const o = await prisma.order.findUnique({ where: { id: orderId }, include: { cycle: true, retailer: true } });
   if (!o) return { sent: false, error: 'Order not found' };

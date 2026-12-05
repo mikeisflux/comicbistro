@@ -2,6 +2,7 @@
 // handler natively — no express-async-errors patch needed.
 import { chunkedRouter } from './lib/chunked-upload.js';
 import { startManagerStatements } from './lib/manager-statements.js';
+import { startPosRetries } from './lib/pod/pos-sync.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -220,6 +221,7 @@ app.use(errorHandler);
 startCampaignScheduler(60_000);
 // Close each month for the managers' commission and remind the owners when it is due.
 startManagerStatements();
+startPosRetries();
 
 
 const server = app.listen(config.port, () => {

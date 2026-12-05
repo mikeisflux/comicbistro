@@ -173,6 +173,7 @@ router.post('/apply/publisher', applyLimiter, async (req, res) => {
   res.status(201).json({ ok: true, id: app.id });
 });
 
+const POS_SYSTEMS = ['manage_comics', 'comichub', 'comic_shop_assistant', 'lightspeed', 'rmh', 'other', 'shopify_pos'] as const;
 router.post('/apply/retailer', applyLimiter, async (req, res) => {
   const body = z.object({
     name: str(160), contactName: str(120), contactEmail: z.string().trim().email(), phone: opt(40), website: opt(200),
@@ -180,13 +181,15 @@ router.post('/apply/retailer', applyLimiter, async (req, res) => {
     resaleCertNumber: opt(80), resaleCertState: opt(40), message: opt(4000),
     // Wholesale accounts are for physical comic shops only.
     storefront: z.boolean().optional(), storeHours: opt(300), storefrontUrl: opt(500),
+    // What runs the register: decides which files or live link the shop is offered, and what we connect next.
+    posSystem: z.enum(POS_SYSTEMS).nullable().optional(), posSystemOther: opt(120),
   }).parse(req.body);
   if (!body.storefront) throw new HttpError(400, 'Wholesale accounts are for brick-and-mortar stores. Confirm that you run a physical shop open to the public at this address.');
   const existing = await prisma.retailer.findFirst({ where: { contactEmail: { equals: body.contactEmail, mode: 'insensitive' }, status: { not: 'ARCHIVED' } } });
   if (existing) throw new HttpError(409, 'There is already an application or account for that email. Sign in, or write to us.');
   let slug = slugify(body.name);
   for (let i = 2; await prisma.retailer.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${slugify(body.name)}-${i}`;
-  const r = await prisma.retailer.create({ data: { slug, name: body.name, contactName: body.contactName, contactEmail: body.contactEmail.toLowerCase(), phone: body.phone ?? null, website: body.website ?? null, address: body.address, resaleCertNumber: body.resaleCertNumber ?? null, resaleCertState: body.resaleCertState ?? null, resaleCertStatus: body.resaleCertNumber ? 'submitted' : 'not_submitted', applicationMessage: body.message ?? null, storefront: true, storeHours: body.storeHours ?? null, storefrontUrl: body.storefrontUrl ?? null, status: 'PENDING' } });
+  const r = await prisma.retailer.create({ data: { slug, name: body.name, posSystem: body.posSystem ?? null, posSystemOther: body.posSystemOther ?? null, contactName: body.contactName, contactEmail: body.contactEmail.toLowerCase(), phone: body.phone ?? null, website: body.website ?? null, address: body.address, resaleCertNumber: body.resaleCertNumber ?? null, resaleCertState: body.resaleCertState ?? null, resaleCertStatus: body.resaleCertNumber ? 'submitted' : 'not_submitted', applicationMessage: body.message ?? null, storefront: true, storeHours: body.storeHours ?? null, storefrontUrl: body.storefrontUrl ?? null, status: 'PENDING' } });
   // A signed-in applicant is attached straight away, so the portal can say "in review" until approval.
   if (req.session?.sub) {
     const u = await prisma.user.findUnique({ where: { id: req.session.sub }, select: { retailerId: true, role: true } });
@@ -957,7 +960,6 @@ retailer.post('/orders/:number/cancel', async (req, res) => {
 // and the webhook that tells its system what happened.
 // ---------------------------------------------------------------------------
 
-const POS_SYSTEMS = ['manage_comics', 'comichub', 'comic_shop_assistant', 'lightspeed', 'rmh', 'other', 'shopify_pos'] as const;
 
 async function integrationView(retailerId: string) {
   const r = await prisma.retailer.findUniqueOrThrow({ where: { id: retailerId }, select: { id: true, posSystem: true, integrationKeyPrefix: true, integrationKeyCreatedAt: true, webhookUrl: true, webhookSecret: true } });

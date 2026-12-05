@@ -131,11 +131,18 @@ function PublisherForm() {
   );
 }
 
+const POS_CHOICES: [string, string][] = [
+  ['manage_comics', 'Manage Comics'], ['comichub', 'ComicHub'], ['comic_shop_assistant', 'Comic Shop Assistant'],
+  ['lightspeed', 'Lightspeed Retail'], ['shopify_pos', 'Shopify POS'], ['rmh', 'Retail Management Hero (RMH)'], ['other', 'Something else, or none'],
+];
+
 function RetailerForm() {
   const { data: landing } = useLoad<{ settings: { tiers: { name: string; discountBps: number }[] } }>('/pod');
   const { user } = useAuth();
   const [f, setF] = useState({ name: '', contactName: user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '', contactEmail: user?.email ?? '', phone: '', website: '', storeHours: '', storefrontUrl: '', line1: '', line2: '', city: '', region: '', postalCode: '', resaleCertNumber: '', resaleCertState: '', message: '' });
   const [storefront, setStorefront] = useState(false);
+  const [pos, setPos] = useState('');
+  const [posOther, setPosOther] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -143,7 +150,7 @@ function RetailerForm() {
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      await api.post('/pod/apply/retailer', { storefront, storeHours: f.storeHours, storefrontUrl: f.storefrontUrl, name: f.name, contactName: f.contactName, contactEmail: f.contactEmail, phone: f.phone, website: f.website, address: { line1: f.line1, line2: f.line2, city: f.city, region: f.region, postalCode: f.postalCode, country: 'US' }, resaleCertNumber: f.resaleCertNumber, resaleCertState: f.resaleCertState, message: f.message });
+      await api.post('/pod/apply/retailer', { storefront, storeHours: f.storeHours, storefrontUrl: f.storefrontUrl, name: f.name, contactName: f.contactName, contactEmail: f.contactEmail, phone: f.phone, website: f.website, address: { line1: f.line1, line2: f.line2, city: f.city, region: f.region, postalCode: f.postalCode, country: 'US' }, resaleCertNumber: f.resaleCertNumber, resaleCertState: f.resaleCertState, message: f.message, posSystem: pos || null, posSystemOther: pos === 'other' ? posOther : '' });
       setDone(true);
     } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
@@ -169,6 +176,14 @@ function RetailerForm() {
           <div className="field"><label>Store hours <span className="dim">optional</span></label><input value={f.storeHours} onChange={set('storeHours')} placeholder="Tue–Sat 11–7" /></div>
           <div className="field"><label>Google Maps or store listing <span className="dim">optional</span></label><input value={f.storefrontUrl} onChange={set('storefrontUrl')} placeholder="A link that shows the storefront" /></div>
           <div className="field span-2"><label style={{ display: 'flex', gap: '.55rem', alignItems: 'flex-start', fontWeight: 500, textTransform: 'none', letterSpacing: 0 }}><input type="checkbox" required checked={storefront} onChange={(e) => setStorefront(e.target.checked)} style={{ width: 'auto', marginTop: '.2rem' }} data-testid="storefront-check" /><span>I run a brick-and-mortar store, open to the public, at the address above. (Online-only, convention-only and home-based sellers are not eligible.)</span></label></div>
+          <div className="field span-2" data-testid="pos-question"><label>What point of sale does your shop run?</label>
+            <select required value={pos} onChange={(e) => setPos(e.target.value)} aria-label="Point of sale system">
+              <option value="">Pick one…</option>
+              {POS_CHOICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            {pos === 'other' && <input style={{ marginTop: '.4rem' }} value={posOther} onChange={(e) => setPosOther(e.target.value)} maxLength={120} placeholder="Its name (Square, Clover, pen and paper…)" aria-label="Name of your point of sale" />}
+            <span className="dim" style={{ fontSize: '.78rem' }}>{pos === 'lightspeed' || pos === 'shopify_pos' ? 'Good news: this one connects live. Titles you order appear in your register and your box receives itself into stock.' : pos === 'manage_comics' ? 'We hand you each invoice in the Diamond layout Manage Comics imports. If your register underneath is Lightspeed or Shopify, that can connect live too.' : pos && pos !== 'other' ? 'We hand you each invoice in the layout this system imports, so there is nothing to retype.' : 'So your invoices arrive in a form your register takes. It also tells us which systems to connect next.'} <Link to="/pos">How it plugs in</Link>.</span>
+          </div>
           <div className="field"><label>Resale certificate # <span className="dim">optional</span></label><input value={f.resaleCertNumber} onChange={set('resaleCertNumber')} /></div>
           <div className="field"><label>Certificate state</label><select value={f.resaleCertState} onChange={set('resaleCertState')}><option value="">—</option>{US_STATES.map((s) => <option key={s}>{s}</option>)}</select></div>
           <div className="field span-2"><label>Anything else</label><textarea rows={3} value={f.message} onChange={set('message')} placeholder="How many indie titles you rack a month, what your customers ask for…" /></div>

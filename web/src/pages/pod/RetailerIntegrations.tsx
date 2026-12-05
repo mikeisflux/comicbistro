@@ -166,11 +166,14 @@ export function RetailerIntegrations() {
 }
 
 
+const SYNC_WORDS: Record<string, string> = { shipment: 'Box received', order: 'Titles added', test: 'Connection test', catalog: 'Catalog' };
+
 interface PosView {
   connection: { kind: string; mode: string; shop: string; locationId: string | null; locationName: string | null; syncShipments: boolean; syncOrders: boolean; status: string; lastError: string | null; lastSyncAt: string | null; createdAt: string } | null;
   kinds: { key: string; label: string }[];
   oauth: { shopify: boolean; lightspeed_r: boolean };
-  syncs: { id: string; kind: string; orderId: string | null; succeeded: boolean; summary: string; createdAt: string }[];
+  syncs: { id: string; kind: string; orderId: string | null; orderNumber: string | null; succeeded: boolean; summary: string; createdAt: string; open: boolean }[];
+  locations: { id: string; name: string }[];
 }
 
 /**
@@ -183,13 +186,16 @@ function LiveConnection({ pos, show }: { pos: string; show: (m: string, bad?: bo
   const [busy, setBusy] = useState<string | null>(null);
   const [kind, setKind] = useState<'shopify' | 'lightspeed_x' | 'lightspeed_r'>(pos === 'shopify_pos' ? 'shopify' : 'lightspeed_x');
   const [f, setF] = useState({ shop: '', token: '', clientId: '', clientSecret: '', way: 'app' as 'app' | 'token' });
-  const [locations, setLocations] = useState<{ id: string; name: string }[]>([]);
+  const [tested, setLocations] = useState<{ id: string; name: string }[]>([]);
   const c = data?.connection ?? null;
+  // Fresh from a test when there is one, else what the store listed last time.
+  const locations = tested.length ? tested : data?.locations ?? [];
   const run = async <T,>(label: string, fn: () => Promise<T>, ok: (r: T) => string) => { setBusy(label); try { const r = await fn(); show(ok(r)); await reload(); return r; } catch (e) { show(errText(e), true); return null; } finally { setBusy(null); } };
   const connect = () => run('connect', () => api.put<PosView>('/pod/retailer/integration/pos', { kind, shop: f.shop, mode: kind === 'shopify' && f.way === 'token' ? 'token' : kind === 'shopify' ? 'client_credentials' : 'token', token: f.token || null, clientId: f.clientId || null, clientSecret: f.clientSecret || null }), () => 'Connected — the store answered').then((v) => { if (v) { setData(v); setF({ shop: '', token: '', clientId: '', clientSecret: '', way: 'app' }); } });
   const oauth = (system: 'shopify' | 'lightspeed_r') => run('oauth', () => api.post<{ url: string }>(`/pod/retailer/integration/pos/oauth/${system}/start`, { shop: f.shop }), () => 'Opening the store to approve…').then((r) => { if (r?.url) window.location.href = r.url; });
   const test = () => run('test', () => api.post<{ ok: boolean; account: string; locations: { id: string; name: string }[]; error?: string; view: PosView }>('/pod/retailer/integration/pos/test'), (r) => (r.ok ? `Connected to ${r.account}` : `Not connected: ${r.error}`)).then((r) => { if (r) { setLocations(r.locations); setData(r.view); } });
   const disconnect = () => { if (confirm('Disconnect the store? Shipments stop syncing; nothing already in the store is removed.')) void run('disconnect', () => api.del<PosView>('/pod/retailer/integration/pos'), () => 'Disconnected').then((v) => v && setData(v)); };
+  const again = (number: string) => run(`again:${number}`, () => api.post<{ results: { ok: boolean; summary: string }[]; view: PosView }>(`/pod/retailer/integration/pos/sync/${number}`), (r) => (r.results.every((x) => x.ok) ? `Order ${number} is in your point of sale` : `Still not going in: ${r.results.find((x) => !x.ok)?.summary ?? 'no details'}`)).then((r) => r && setData(r.view));
   const patch = (body: Record<string, unknown>) => run('patch', () => api.patch<PosView>('/pod/retailer/integration/pos', body), () => 'Saved').then((v) => v && setData(v));
   if (!data) return null;
   void pos;
@@ -252,7 +258,7 @@ function LiveConnection({ pos, show }: { pos: string; show: (m: string, bad?: bo
       {data.syncs.length > 0 && (
         <div className="scroll-x" style={{ marginTop: '.75rem' }}>
           <table className="ptable"><thead><tr><th>When</th><th>What</th><th>Result</th></tr></thead><tbody>
-            {data.syncs.map((s) => <tr key={s.id}><td className="dim" style={{ whiteSpace: 'nowrap' }}>{dateTime(s.createdAt)}</td><td className="mono">{s.kind}</td><td>{s.succeeded ? <span className="row" style={{ gap: '.3rem', color: 'var(--p-green)' }}><CheckCircle2 size={14} /> {s.summary}</span> : <span className="row" style={{ gap: '.3rem', color: 'var(--p-magenta)' }}><XCircle size={14} /> {s.summary}</span>}</td></tr>)}
+            {data.syncs.map((s) => <tr key={s.id}><td className="dim" style={{ whiteSpace: 'nowrap' }}>{dateTime(s.createdAt)}</td><td>{SYNC_WORDS[s.kind] ?? s.kind}{s.orderNumber ? <div className="mono dim" style={{ fontSize: '.74rem' }}>{s.orderNumber}</div> : null}</td><td>{s.succeeded ? <span className="row" style={{ gap: '.3rem', color: 'var(--p-green)' }}><CheckCircle2 size={14} /> {s.summary}</span> : <span className="row" style={{ gap: '.3rem', color: 'var(--p-magenta)' }}><XCircle size={14} /> {s.summary}</span>}{s.open && s.orderNumber && <div style={{ marginTop: '.3rem' }}><button className="pbtn soft xs" data-testid="pos-send-again" disabled={busy !== null} onClick={() => void again(s.orderNumber!)}><RefreshCw size={12} /> Send again</button> <span className="dim" style={{ fontSize: '.76rem' }}>We also try again every hour for three days. Nothing is counted twice.</span></div>}</td></tr>)}
           </tbody></table>
         </div>
       )}

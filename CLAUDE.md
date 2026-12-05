@@ -259,5 +259,17 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   public uploads folder (`application-samples/`, `APPLICATION_SAMPLES_DIR`) and served only by the staff routes
   `/api/admin/pod/publishers/applications/:id/sample` (the PDF) and `/sample/pages/:n` (a page as an image). Staff read
   it in the browser with `components/admin/PdfReader.tsx` from the Applications tab.
+- The live POS adapters follow the vendors' dated API versions, checked against their documentation in December 2026:
+  Lightspeed X-Series `2026-10` (`LIGHTSPEED_X_API_VERSION`; a title is a STANDARD product family whose codes are our
+  catalog id as CUSTOM, which becomes the SKU, plus the barcode; unknown fields are refused; stock arrives as a supplier
+  consignment taken OPEN → DISPATCHED → RECEIVED), Shopify `2026-10` (`SHOPIFY_API_VERSION`; every inventory mutation
+  carries `@idempotent` and `changeFromQuantity`), Lightspeed R-Series V3 (scopes `employee:inventory` and
+  `employee:product_cost`). Each dated version lasts about a year and a retired one is answered by an older-shaped
+  fallback, so move both constants forward before October 2027. None has run against a real store yet.
+- A box that fails to reach a shop's POS is never dropped: the shop is emailed once (`sendPosPushFailedEmail`), the
+  Integrations page shows "Send again", and `retryFailedPosPushes` (hourly, `startPosRetries` in `index.ts`) retries for
+  three days. A retry skips titles an earlier attempt already received (`RetailerPosSync.detail`), so nothing is
+  counted twice. The shop application asks which POS the shop runs (`Retailer.posSystem`, `posSystemOther`), and
+  Distribution settings shows the tally (`posSystemTally`) for deciding what to connect next.
 - Never name the card processor anywhere a person can see; say "card processor". The default card fee is 2.9% + 30¢.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

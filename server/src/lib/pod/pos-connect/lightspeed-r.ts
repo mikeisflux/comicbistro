@@ -11,7 +11,8 @@
 import { money2, posFetch, posOrigin, PosError, type PosAdapter, type PosLineResult, type PosLocation } from './types.js';
 import type { PosLine } from '../pos-files.js';
 
-export const LIGHTSPEED_R_SCOPE = 'employee:inventory';
+// Items and stock, plus cost: Lightspeed keeps cost values behind their own permission.
+export const LIGHTSPEED_R_SCOPE = 'employee:inventory+employee:product_cost';
 const AUTH = () => `${posOrigin('lsr', 'https://cloud.lightspeedapp.com')}/auth/oauth`;
 const API = () => `${posOrigin('lsr', 'https://api.lightspeedapp.com')}/API/V3`;
 

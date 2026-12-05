@@ -15,10 +15,17 @@
  * catalog id as SKU and the wholesale price as cost. Received copies are
  * added as an "available" adjustment with reason "received".
  */
+import { createHash } from 'node:crypto';
 import { money2, posFetch, posOrigin, PosError, type PosAdapter, type PosLineResult, type PosLocation } from './types.js';
 import type { PosLine as Line } from '../pos-files.js';
 
-export const SHOPIFY_API_VERSION = '2026-01';
+/**
+ * Checked against shopify.dev for this version (supported until October 16, 2027; a
+ * retired version is answered by the oldest supported one, so move this forward
+ * each year). From 2026-04 every inventory mutation must carry an @idempotent key
+ * and state `changeFromQuantity` (null = add to whatever is there).
+ */
+export const SHOPIFY_API_VERSION = '2026-10';
 export const SHOPIFY_SCOPES = 'write_products,write_inventory,read_locations';
 
 export interface ShopifySecrets {
@@ -26,6 +33,12 @@ export interface ShopifySecrets {
   expiresAt?: string;
   clientId?: string;
   clientSecret?: string;
+}
+
+/** The same box and title always make the same key, so a push sent twice is only counted once by Shopify. */
+export function idempotencyKey(...parts: string[]): string {
+  const h = createHash('sha256').update(parts.join('|')).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
 const gidTail = (gid: string) => gid.split('/').pop() ?? gid;
@@ -125,10 +138,10 @@ export class ShopifyAdapter implements PosAdapter {
         if (upd.productVariantsBulkUpdate.userErrors.length) throw new PosError(upd.productVariantsBulkUpdate.userErrors.map((e) => e.message).join('; '));
         if (qty > 0) {
           // The item must be stocked at the location before it can be adjusted; activating an already-active item is harmless.
-          await this.gql(`mutation($i: ID!, $l: ID!) { inventoryActivate(inventoryItemId: $i, locationId: $l) { userErrors { message } } }`, { i: found.inventoryItemId, l: opts.locationId }).catch(() => undefined);
+          await this.gql(`mutation($i: ID!, $l: ID!, $key: String!) { inventoryActivate(inventoryItemId: $i, locationId: $l) @idempotent(key: $key) { userErrors { message } } }`, { i: found.inventoryItemId, l: opts.locationId, key: idempotencyKey('activate', this.shop, found.inventoryItemId, opts.locationId) }).catch(() => undefined);
           const adj = await this.gql<{ inventoryAdjustQuantities: { userErrors: { message: string }[] } }>(
-            `mutation($input: InventoryAdjustQuantitiesInput!) { inventoryAdjustQuantities(input: $input) { userErrors { field message } } }`,
-            { input: { reason: 'received', name: 'available', referenceDocumentUri: `gid://comicbistro/Shipment/${opts.reference}`, changes: [{ delta: qty, inventoryItemId: found.inventoryItemId, locationId: opts.locationId }] } },
+            `mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { userErrors { field message } } }`,
+            { input: { reason: 'received', name: 'available', referenceDocumentUri: `gid://comicbistro/Shipment/${opts.reference}`, changes: [{ delta: qty, changeFromQuantity: null, inventoryItemId: found.inventoryItemId, locationId: opts.locationId }] }, key: idempotencyKey('receive', this.shop, opts.reference, line.catalogKey, opts.locationId) },
           );
           if (adj.inventoryAdjustQuantities.userErrors.length) throw new PosError(adj.inventoryAdjustQuantities.userErrors.map((e) => e.message).join('; '));
         }

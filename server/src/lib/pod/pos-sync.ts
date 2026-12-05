@@ -15,7 +15,8 @@ import type { PosLine } from './pos-files.js';
 import { LightspeedRAdapter, type LightspeedRSecrets } from './pos-connect/lightspeed-r.js';
 import { LightspeedXAdapter, type LightspeedXSecrets } from './pos-connect/lightspeed-x.js';
 import { ShopifyAdapter, type ShopifySecrets } from './pos-connect/shopify.js';
-import type { PosAdapter, PosConnectionInput, PosKind, PosLineResult } from './pos-connect/types.js';
+import type { PosAdapter, PosConnectionInput, PosKind, PosLineResult, PosLocation } from './pos-connect/types.js';
+import { sendPosPushFailedEmail } from './emails.js';
 
 export const POS_KINDS: PosKind[] = ['lightspeed_x', 'lightspeed_r', 'shopify'];
 export const POS_KIND_LABELS: Record<PosKind, string> = { shopify: 'Shopify / Shopify POS', lightspeed_x: 'Lightspeed Retail (X-Series)', lightspeed_r: 'Lightspeed Retail (R-Series)' };
@@ -119,14 +120,22 @@ export async function testPos(retailerId: string) {
 /** The connection as the portal shows it: no secrets, the recent log. */
 export async function posView(retailerId: string) {
   const c = await prisma.retailerPosConnection.findUnique({ where: { retailerId } });
-  const syncs = await prisma.retailerPosSync.findMany({ where: { retailerId }, orderBy: { createdAt: 'desc' }, take: 25, select: { id: true, kind: true, orderId: true, succeeded: true, summary: true, detail: true, createdAt: true } });
+  const rows = await prisma.retailerPosSync.findMany({ where: { retailerId }, orderBy: { createdAt: 'desc' }, take: 25, select: { id: true, kind: true, orderId: true, shipmentId: true, succeeded: true, summary: true, detail: true, createdAt: true } });
   const apps = await getPosApps();
+  const orders = await prisma.order.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.orderId).filter((x): x is string => !!x))] } }, select: { id: true, number: true } });
+  const numberOf = new Map(orders.map((o) => [o.id, o.number]));
+  // A failed push is still open (worth a "send again") until the same box, or the same order's titles, has gone through.
+  const done = new Set(rows.filter((r) => r.succeeded).map((r) => r.shipmentId ?? `order:${r.orderId}`));
+  const syncs = rows.map((r) => ({ id: r.id, kind: r.kind, orderId: r.orderId, orderNumber: r.orderId ? numberOf.get(r.orderId) ?? null : null, succeeded: r.succeeded, summary: r.summary, createdAt: r.createdAt, open: !r.succeeded && r.kind !== 'test' && !!r.orderId && !done.has(r.shipmentId ?? `order:${r.orderId}`) }));
+  // Where stock can land, as the store last listed them, so the shop can choose without testing first.
+  const lastTest = c ? await prisma.retailerPosSync.findFirst({ where: { connectionId: c.id, kind: 'test', succeeded: true }, orderBy: { createdAt: 'desc' }, select: { detail: true } }) : null;
+  const locations = ((lastTest?.detail as { locations?: PosLocation[] } | null)?.locations ?? []).filter((l) => l && typeof l.id === 'string');
   return {
     connection: c ? { kind: c.kind, mode: c.mode, shop: c.shop, locationId: c.locationId, locationName: c.locationName, syncShipments: c.syncShipments, syncOrders: c.syncOrders, status: c.status, lastError: c.lastError, lastSyncAt: c.lastSyncAt, createdAt: c.createdAt } : null,
     kinds: POS_KINDS.map((k) => ({ key: k, label: POS_KIND_LABELS[k] })),
     // Connect buttons only for the systems we hold app credentials for.
     oauth: { shopify: Boolean(apps.shopify.clientId && apps.shopify.clientSecret), lightspeed_r: Boolean(apps.lightspeedR.clientId && apps.lightspeedR.clientSecret) },
-    syncs,
+    syncs, locations,
   };
 }
 
@@ -177,7 +186,15 @@ export async function syncShipmentToPos(shipmentId: string): Promise<{ ok: boole
     if (base && qty > 0) lines.push({ ...base, quantity: qty, totalCents: qty * base.unitCents });
   }
   if (!lines.length) return null;
-  return runPush(s.order.retailerId, lines, { kind: 'shipment', orderId: s.order.id, shipmentId, receive: true, reference: `${s.order.number}/${s.trackingCode ?? shipmentId.slice(-6)}` });
+  // Sending a box again must never count a title twice: leave out what an earlier try already received.
+  const earlier = await prisma.retailerPosSync.findMany({ where: { shipmentId }, select: { detail: true } });
+  const already = new Set(earlier.flatMap((e) => (Array.isArray(e.detail) ? (e.detail as unknown as PosLineResult[]) : [])).filter((r) => r && r.ok && r.received > 0).map((r) => r.catalogKey));
+  const todo = lines.filter((l) => !already.has(l.catalogKey));
+  if (!todo.length) { await prisma.retailerPosSync.create({ data: { connectionId: c.id, retailerId: s.order.retailerId, kind: 'shipment', orderId: s.order.id, shipmentId, succeeded: true, summary: 'Every title in this box was already received' } }); return { ok: true, summary: 'already received' }; }
+  const result = await runPush(s.order.retailerId, todo, { kind: 'shipment', orderId: s.order.id, shipmentId, receive: true, reference: `${s.order.number}/${s.trackingCode ?? shipmentId.slice(-6)}` });
+  // The first time a box does not go in, the shop is told; after that the hourly retry works quietly.
+  if (result && !result.ok && earlier.length === 0) void sendPosPushFailedEmail(s.order.retailerId, s.order.number, result.summary).catch(() => undefined);
+  return result;
 }
 
 /** The shop ordered: the titles exist in its POS (no stock yet) so pre-orders can be taken against them. */
@@ -204,3 +221,43 @@ export async function syncOrderShipmentsToPos(retailerId: string, orderNumber: s
 /** Fire-and-forget hooks for the fulfillment and order paths. */
 export function posAfterShipment(shipmentId: string): void { void syncShipmentToPos(shipmentId).catch((e: any) => console.warn('[pos] shipment sync failed:', e?.message ?? e)); }
 export function posAfterOrder(orderId: string): void { void syncOrderToPos(orderId).catch((e: any) => console.warn('[pos] order sync failed:', e?.message ?? e)); }
+
+// ---------------------------------------------------------------------------
+// Boxes that did not go in are tried again on their own
+// ---------------------------------------------------------------------------
+
+const RETRY_FOR_MS = 72 * 60 * 60 * 1000;
+const RETRY_MAX = 12;
+
+/** Every shipped box whose push failed and has not since succeeded: try it again (hourly, for three days). */
+export async function retryFailedPosPushes(now = new Date()): Promise<{ tried: number; fixed: number }> {
+  const failed = await prisma.retailerPosSync.findMany({ where: { kind: 'shipment', succeeded: false, shipmentId: { not: null }, createdAt: { gte: new Date(now.getTime() - RETRY_FOR_MS) } }, select: { shipmentId: true }, distinct: ['shipmentId'] });
+  let tried = 0; let fixed = 0;
+  for (const f of failed) {
+    const id = f.shipmentId!;
+    if (await prisma.retailerPosSync.findFirst({ where: { shipmentId: id, succeeded: true }, select: { id: true } })) continue;
+    if ((await prisma.retailerPosSync.count({ where: { shipmentId: id, succeeded: false } })) >= RETRY_MAX) continue;
+    tried++;
+    const r = await syncShipmentToPos(id).catch(() => null);
+    if (r?.ok) fixed++;
+  }
+  return { tried, fixed };
+}
+
+export function startPosRetries(): void {
+  const tick = () => void retryFailedPosPushes().then((r) => { if (r.tried) console.log(`[pos] retried ${r.tried} box(es), ${r.fixed} went in`); }).catch((e: any) => console.warn('[pos] retry failed:', e?.message ?? e));
+  setInterval(tick, 60 * 60 * 1000).unref();
+  setTimeout(tick, 5 * 60 * 1000).unref();
+}
+
+/** What shops run, for deciding which system to connect next. */
+export async function posSystemTally(): Promise<{ systems: { system: string; shops: number }[]; other: { name: string; shops: number }[]; live: { kind: string; shops: number }[] }> {
+  const shops = await prisma.retailer.findMany({ where: { status: { not: 'ARCHIVED' } }, select: { posSystem: true, posSystemOther: true } });
+  const count = (xs: (string | null)[]) => { const m = new Map<string, number>(); for (const x of xs) { const k = (x ?? '').trim(); if (k) m.set(k, (m.get(k) ?? 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); };
+  const conns = await prisma.retailerPosConnection.groupBy({ by: ['kind'], _count: { _all: true } });
+  return {
+    systems: count(shops.map((s) => s.posSystem ?? 'not_asked')).map(([system, n]) => ({ system, shops: n })),
+    other: count(shops.map((s) => (s.posSystemOther ? s.posSystemOther.toLowerCase() : null))).map(([name, n]) => ({ name, shops: n })),
+    live: conns.map((c) => ({ kind: c.kind, shops: c._count._all })),
+  };
+}

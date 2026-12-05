@@ -78,7 +78,7 @@ export function PodSettings() {
  * still paste a token or a Dev Dashboard app of their own.
  */
 function PosAppsPanel() {
-  const { data, reload } = useLoad<{ shopify: { clientId: string; hasSecret: boolean }; lightspeedR: { clientId: string; hasSecret: boolean } }>('/admin/pod/pos-apps');
+  const { data, reload } = useLoad<{ shopify: { clientId: string; hasSecret: boolean }; lightspeedR: { clientId: string; hasSecret: boolean }; tally?: { systems: { system: string; shops: number }[]; other: { name: string; shops: number }[]; live: { kind: string; shops: number }[] } }>('/admin/pod/pos-apps');
   const { show, node } = useFlash();
   const [f, setF] = useState({ shopifyId: '', shopifySecret: '', lsId: '', lsSecret: '' });
   const [busy, setBusy] = useState(false);
@@ -102,6 +102,17 @@ function PosAppsPanel() {
         <div className="field"><label>Lightspeed R-Series client secret {data?.lightspeedR.hasSecret && <span className="dim">· set</span>}</label><input className="inp mono" type="password" placeholder={data?.lightspeedR.hasSecret ? '•••••••• (blank keeps it)' : ''} value={f.lsSecret} onChange={(e) => setF((x) => ({ ...x, lsSecret: e.target.value }))} /></div>
       </div>
       <button className="pbtn primary sm" style={{ marginTop: '.75rem' }} disabled={busy} onClick={() => void save()}>Save app credentials</button>
+      {data?.tally && (
+        <div style={{ marginTop: '1.25rem' }} data-testid="pos-tally">
+          <h4 style={{ margin: '0 0 .3rem' }}>What shops run</h4>
+          <p className="dim" style={{ fontSize: '.84rem', marginTop: 0 }}>From the shop application and each shop's Integrations page. Use it to decide which system to connect next.</p>
+          <table className="ptable"><thead><tr><th>System</th><th>Shops</th></tr></thead><tbody>
+            {data.tally.systems.map((s) => <tr key={s.system}><td>{s.system === 'not_asked' ? <span className="dim">not answered yet</span> : s.system.replace(/_/g, ' ')}</td><td>{s.shops}</td></tr>)}
+            {data.tally.other.map((s) => <tr key={`o-${s.name}`}><td style={{ paddingLeft: '1.5rem' }}>↳ {s.name}</td><td>{s.shops}</td></tr>)}
+          </tbody></table>
+          <p className="dim" style={{ fontSize: '.84rem' }}>Connected live right now: {data.tally.live.length ? data.tally.live.map((l) => `${l.kind.replace(/_/g, ' ')} ${l.shops}`).join(' · ') : 'none yet'}.</p>
+        </div>
+      )}
     </div>
   );
 }

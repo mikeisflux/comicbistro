@@ -1019,6 +1019,8 @@ model Retailer {
   /// display prefix are kept. Webhooks POST order/invoice/shipment events to
   /// the shop's URL, HMAC-signed with the secret when one is set.
   posSystem               String?
+  /// What the shop typed when its system is not one we list (asked on the application).
+  posSystemOther          String?
   integrationKeyHash      String?
   integrationKeyPrefix    String?
   integrationKeyCreatedAt DateTime?
