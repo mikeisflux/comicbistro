@@ -209,4 +209,13 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   signs up on its own is dealt to the managers in turn when it is approved (`assignByRotation`, the ordered
   `accounting.rotation` setting, `Retailer.managerSource = "rotation"`); one staff assign by hand is left alone. Publisher
   payouts themselves are still issued and paid under `/admin/pod/payouts`.
+- The site follows the joint venture agreement (Article 4.5 and Article 5), so keep these in step with it. An owners'
+  imprint (`Partner.ownerImprint`, the switch in the publisher editor) pays no distribution charge and is charged
+  the card processor's fee on its share of each card payment at cost (`chargeOwnerCardFees` from `settlePaidOrder`,
+  rate in `accounting.cardFee`, ledger ref `cardfee:<order>:<publisher>`). Managers are staff accounts added under
+  Accounting → Shops & managers (`POST /api/admin/accounting/managers` creates and invites one); a shop a manager
+  adds is theirs, any other shop is dealt out by rotation. A paid order's commission is fixed to the shop's manager
+  of that moment (`Order.commissionManagerId`), so reassigning a shop, or a manager leaving (`reassignShopsOf`),
+  never moves what was already earned. A manager without the `accounting` permission sees only their own figures
+  at `/admin/my-commission`.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

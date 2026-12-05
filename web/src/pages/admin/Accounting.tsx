@@ -43,6 +43,7 @@ function presets(): { key: string; label: string; from: string; to: string }[] {
   const y = now.getUTCFullYear(); const m = now.getUTCMonth(); const q = Math.floor(m / 3) * 3;
   return [
     { key: 'month', label: 'This month', from: iso(new Date(Date.UTC(y, m, 1))), to: iso(now) },
+    { key: 'lastm', label: 'Last month', from: iso(new Date(Date.UTC(y, m - 1, 1))), to: iso(new Date(Date.UTC(y, m, 0))) },
     { key: 'quarter', label: 'This quarter', from: iso(new Date(Date.UTC(y, q, 1))), to: iso(now) },
     { key: 'lastq', label: 'Last quarter', from: iso(new Date(Date.UTC(y, q - 3, 1))), to: iso(new Date(Date.UTC(y, q, 0))) },
     { key: 'year', label: 'This year', from: iso(new Date(Date.UTC(y, 0, 1))), to: iso(now) },
@@ -57,8 +58,8 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 export function AdminAccounting() {
   const [params, setParams] = useSearchParams();
   const tab = (TABS.find(([k]) => k === params.get('tab'))?.[0] ?? 'overview') as Tab;
-  const [from, setFrom] = useState(() => presets()[1]!.from);
-  const [to, setTo] = useState(() => presets()[1]!.to);
+  const [from, setFrom] = useState(() => presets()[2]!.from);
+  const [to, setTo] = useState(() => presets()[2]!.to);
   const qs = `${from ? `from=${from}` : ''}${from && to ? '&' : ''}${to ? `to=${to}` : ''}`;
   const go = (t: Tab, extra: Record<string, string> = {}) => setParams(t === 'overview' ? extra : { tab: t, ...extra });
   const usesDates = tab === 'overview' || tab === 'payments' || tab === 'managers';
@@ -175,22 +176,45 @@ function ReceivablesTab() {
   );
 }
 
+function CardFeeCard() {
+  const { data, reload } = useGet<{ rate: { bps: number; fixedCents: number } }>('/admin/accounting/card-fee');
+  const toast = useToast();
+  const [pct, setPct] = useState(''); const [fixed, setFixed] = useState('');
+  useEffect(() => { if (data) { setPct(String(data.rate.bps / 100)); setFixed((data.rate.fixedCents / 100).toFixed(2)); } }, [data]);
+  const save = async () => { try { await api.put('/admin/accounting/card-fee', { percent: Number(pct), fixed: Number(fixed) }); toast.success('Card fee rate saved.'); await reload(); } catch (e) { toast.error(errorMessage(e)); } };
+  return (
+    <div className="admin-card" data-testid="card-fee-card">
+      <h3 style={{ marginTop: 0 }}>Card fees on owners' titles</h3>
+      <p className="muted" style={{ fontSize: '.85rem', maxWidth: 820 }}>Publishers marked as an owners' imprint pay no distribution charge, so they carry their own card fees. When a shop pays an order by card, the fee on the imprint's share of that payment is taken off the imprint's payout at this rate and shows on its statement as “Card processing fee at cost”. Enter what your card processor actually charges. Orders paid by check or transfer cost nothing.</p>
+      <div className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <label>Percent of the payment<input className="inp" type="number" step="0.01" min="0" style={{ width: 120 }} value={pct} onChange={(e) => setPct(e.target.value)} aria-label="Card fee percent" /></label>
+        <label>Plus per payment ($)<input className="inp" type="number" step="0.01" min="0" style={{ width: 120 }} value={fixed} onChange={(e) => setFixed(e.target.value)} aria-label="Card fee fixed" /></label>
+        <button className="btn secondary" onClick={() => void save()}>Save rate</button>
+      </div>
+      <p className="muted" style={{ fontSize: '.8rem', margin: '.5rem 0 0' }}>Mark a publisher as an owners' imprint on its page under <Link to="/admin/pod/publishers">Publishers</Link> → Edit.</p>
+    </div>
+  );
+}
+
 function PublishersTab() {
   const { data, error } = useGet<{ publishers: Publisher[] }>('/admin/accounting/publishers');
   const rows = data?.publishers ?? [];
   const sum = (k: keyof Publisher) => rows.reduce((n, r) => n + (r[k] as number), 0);
   return (
+    <>
     <div className="admin-card">
       <div className="spread" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}><h3 style={{ margin: 0 }}>What is owed to each publisher</h3><div className="row" style={{ gap: '.5rem' }}><a className="btn secondary" href="/api/admin/accounting/publishers.csv">Download spreadsheet</a><Link className="btn" to="/admin/pod/payouts">Issue statements and pay</Link></div></div>
       <p className="muted" style={{ fontSize: '.85rem', maxWidth: 820 }}>Sales post when a catalog locks. <strong>Due now</strong> is on statements you have issued and not yet paid. <strong>Not on a statement yet</strong> has been earned and is waiting for you to issue one. Commission and printing show as deductions.</p>
       {error && <div className="error">{error}</div>}
       {!data ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">Nothing has been sold yet, so nothing is owed.</p> : (
         <table className="admin-table"><thead><tr><th>Publisher</th><th style={{ textAlign: 'right' }}>Wholesale sales</th><th style={{ textAlign: 'right' }}>Commission</th><th style={{ textAlign: 'right' }}>Printing</th><th style={{ textAlign: 'right' }}>Credits</th><th style={{ textAlign: 'right' }}>Paid out</th><th style={{ textAlign: 'right' }}>Due now</th><th style={{ textAlign: 'right' }}>Not on a statement yet</th><th style={{ textAlign: 'right' }}>Total owed</th></tr></thead><tbody>
-          {rows.map((p) => <tr key={p.id} data-testid="publisher-row"><td><Link to={`/admin/pod/publishers/${p.id}`}>{p.name}</Link>{p.exempt && <div className="muted" style={{ fontSize: '.75rem' }}>no commission (exempt)</div>}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.salesCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.commissionCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.printingCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.otherCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.paidCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.dueNowCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.accruedCents)}</td><td style={{ textAlign: 'right' }}><strong>{formatMoney(p.owedCents)}</strong></td></tr>)}
+          {rows.map((p) => <tr key={p.id} data-testid="publisher-row"><td><Link to={`/admin/pod/publishers/${p.id}`}>{p.name}</Link>{p.exempt && <div className="muted" style={{ fontSize: '.75rem' }}>no distribution charge (owners' imprint or exempt)</div>}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.salesCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.commissionCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.printingCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.otherCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.paidCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.dueNowCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(p.accruedCents)}</td><td style={{ textAlign: 'right' }}><strong>{formatMoney(p.owedCents)}</strong></td></tr>)}
           <tr><td><strong>Total</strong></td><td style={{ textAlign: 'right' }}>{formatMoney(sum('salesCents'))}</td><td style={{ textAlign: 'right' }}>{formatMoney(sum('commissionCents'))}</td><td style={{ textAlign: 'right' }}>{formatMoney(sum('printingCents'))}</td><td style={{ textAlign: 'right' }}>{formatMoney(sum('otherCents'))}</td><td style={{ textAlign: 'right' }}>{formatMoney(sum('paidCents'))}</td><td style={{ textAlign: 'right' }}>{formatMoney(sum('dueNowCents'))}</td><td style={{ textAlign: 'right' }}>{formatMoney(sum('accruedCents'))}</td><td style={{ textAlign: 'right' }}><strong>{formatMoney(sum('owedCents'))}</strong></td></tr>
         </tbody></table>
       )}
     </div>
+    <CardFeeCard />
+    </>
   );
 }
 
@@ -294,6 +318,24 @@ function ShopsTab() {
   const saveRotation = async (ids: string[]) => { try { await api.put('/admin/accounting/rotation', { managerIds: ids }); await reload(); } catch (e) { toast.error(errorMessage(e)); } };
   const move = (i: number, by: number) => { const next = [...rotation]; const j = i + by; if (j < 0 || j >= next.length) return; [next[i], next[j]] = [next[j]!, next[i]!]; void saveRotation(next); };
   const who = (id: string) => { const p = list.find((x) => x.id === id); return p ? nameOf(p) : 'Unknown account'; };
+  const confirm = useConfirm();
+  const [nm, setNm] = useState({ firstName: '', lastName: '', email: '' });
+  const [adding, setAdding] = useState(false);
+  const addManager = async () => {
+    setAdding(true);
+    try {
+      const r = await api.post<{ manager: { email: string }; created: boolean; invited: boolean; inviteError: string | null }>('/admin/accounting/managers', nm);
+      toast.success(r.created ? (r.invited ? `${r.manager.email} is now a manager. An email to set their password is on its way.` : `${r.manager.email} is now a manager, but the invitation email failed (${r.inviteError}). Use "Resend activation link" on their account.`) : `${r.manager.email} added to the rotation.`);
+      setNm({ firstName: '', lastName: '', email: '' });
+      await Promise.all([reload(), people.reload()]);
+    } catch (e) { toast.error(errorMessage(e)); } finally { setAdding(false); }
+  };
+  const handOff = async (id: string) => {
+    const others = rotation.filter((x) => x !== id);
+    if (others.length === 0) { toast.error('There is no other manager to give the shops to. Add one first.'); return; }
+    if (!(await confirm({ title: `Hand off ${who(id)}'s shops?`, body: `Use this when a manager leaves. ${who(id)} comes out of the rotation and every shop they have is given to the remaining managers in turn. What ${who(id)} already earned on paid orders stays theirs and stays on their page until you pay it.`, confirmLabel: 'Hand off their shops', danger: true }))) return;
+    try { const r = await api.post<{ moved: number }>(`/admin/accounting/managers/${id}/reassign`); toast.success(`${r.moved} shop${r.moved === 1 ? '' : 's'} handed to the other managers.`); await reload(); } catch (e) { toast.error(errorMessage(e)); }
+  };
   const shops = (data?.shops ?? []).filter((s) => !q || `${s.name} ${s.contactEmail}`.toLowerCase().includes(q.toLowerCase()));
   const defName = list.find((p) => p.id === data?.defaultManagerId);
   return (
@@ -311,6 +353,7 @@ function ShopsTab() {
                   <button className="btn secondary" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${who(id)} up`}>↑</button>
                   <button className="btn secondary" disabled={i === rotation.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${who(id)} down`}>↓</button>
                   <button className="btn secondary" onClick={() => void saveRotation(rotation.filter((x) => x !== id))}>Remove</button>
+                  <button className="btn secondary" onClick={() => void handOff(id)} data-testid="hand-off">Leaving: hand off their shops</button>
                 </span>
               </li>
             ))}
@@ -320,7 +363,15 @@ function ShopsTab() {
           <option value="">Add a manager to the rotation…</option>
           {list.filter((p) => !rotation.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{nameOf(p)} ({p.email})</option>)}
         </select>
-        <p className="muted" style={{ fontSize: '.8rem', margin: '.5rem 0 0' }}>Removing a manager from the rotation stops new shops going to them. The shops they already have stay theirs.</p>
+        <p className="muted" style={{ fontSize: '.8rem', margin: '.5rem 0 1rem' }}>“Remove” stops new shops going to them; the shops they already have stay theirs. “Leaving” also gives their shops to the others.</p>
+        <h4 style={{ margin: '0 0 .4rem' }}>Add a new manager</h4>
+        <p className="muted" style={{ fontSize: '.85rem', margin: '0 0 .5rem' }}>Creates their staff account, emails them a link to set a password, and puts them at the end of the rotation. They can see Distribution and their own commission, nothing else, until you give them more under Users &amp; access.</p>
+        <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <label>First name<input className="inp" style={{ width: 150 }} value={nm.firstName} onChange={(e) => setNm({ ...nm, firstName: e.target.value })} /></label>
+          <label>Last name<input className="inp" style={{ width: 150 }} value={nm.lastName} onChange={(e) => setNm({ ...nm, lastName: e.target.value })} /></label>
+          <label>Email<input className="inp" type="email" style={{ width: 240 }} value={nm.email} onChange={(e) => setNm({ ...nm, email: e.target.value })} aria-label="New manager email" /></label>
+          <button className="btn" disabled={adding || !/.+@.+\..+/.test(nm.email)} onClick={() => void addManager()} data-testid="add-manager">{adding ? 'Adding…' : 'Add manager'}</button>
+        </div>
       </div>
       <div className="admin-card">
         <h3 style={{ marginTop: 0 }}>Default manager</h3>
@@ -332,7 +383,7 @@ function ShopsTab() {
       </div>
       <div className="admin-card">
         <div className="spread" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}><h3 style={{ margin: 0 }}>Which manager each comic shop belongs to</h3><input className="inp" style={{ maxWidth: 260 }} placeholder="Find a shop" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <p className="muted" style={{ fontSize: '.85rem' }}>Changing a shop's manager moves all of that shop's commission, past orders included, to the new manager.</p>
+        <p className="muted" style={{ fontSize: '.85rem' }}>Changing a shop's manager changes who earns on that shop's future payments. Commission on orders already paid stays with the manager who had the shop at the time.</p>
         {error && <div className="error">{error}</div>}
         {!data ? <p className="muted">Loading…</p> : shops.length === 0 ? <p className="muted">No comic shops yet.</p> : (
           <table className="admin-table"><thead><tr><th>Comic shop</th><th>Status</th><th>Manager</th></tr></thead><tbody>

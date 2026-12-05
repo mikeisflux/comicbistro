@@ -15,7 +15,7 @@ import shop from './shop.js';
 import shipping from './shipping.js';
 import pod from './pod.js';
 import sentinel from './sentinel.js';
-import accounting from './accounting.js';
+import accounting, { managerDetail } from './accounting.js';
 import podPreflight from './pod-preflight.js';
 import { requireAdmin } from '../../middleware/auth.js';
 import { requirePermission } from '../../lib/permissions.js';
@@ -32,6 +32,17 @@ router.use('/backup', requirePermission('settings'), backup);
 router.use('/media', requirePermission('products'), media);
 router.use('/coupons', requirePermission('marketing'), coupons);
 router.use('/shop', requirePermission('shop'), shop);
+// Any staff account that manages shops can see its own commission (and only its own).
+router.get('/my-commission', async (req, res) => {
+  const { getRotation, getDefaultManagerId } = await import('../../lib/accounting.js');
+  const { prisma } = await import('../../db.js');
+  const me = req.session!.sub;
+  const isManager = (await getRotation()).includes(me) || (await getDefaultManagerId()) === me || (await prisma.retailer.count({ where: { managerId: me } })) > 0;
+  if (!isManager) return res.json({ isManager: false });
+  const d = (v: unknown, end: boolean) => { const s = String(v ?? ''); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T${end ? '23:59:59.999' : '00:00:00.000'}Z`) : null; };
+  const [period, all] = await Promise.all([managerDetail(me, { from: d(req.query.from, false), to: d(req.query.to, true) }), managerDetail(me, { from: null, to: null })]);
+  res.json({ isManager: true, ...period, earnedAllCents: all.lines.reduce((n, l) => n + l.commissionCents, 0) });
+});
 router.use('/accounting', requirePermission('accounting'), accounting);
 // Labels serve both the shop and Distribution; the router checks the permission per order.
 router.use('/shipping', shipping);

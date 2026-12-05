@@ -44,6 +44,11 @@ export async function settlePaidOrder(orderId: string): Promise<void> {
   // A paid shop order takes its copies out of stock.
   const { takeShopStock } = await import('./shop.js');
   await takeShopStock(orderId).catch((e: any) => console.warn('[shop] stock update failed:', e?.message ?? e));
+  // Owners' imprints carry their own card fees (agreement 4.5).
+  const { chargeOwnerCardFees, stampCommissionManager } = await import('./accounting.js');
+  // The distribution charge on this order belongs to the shop's manager as of now.
+  await stampCommissionManager(orderId).catch((e: any) => console.warn('[accounting] commission stamp failed:', e?.message ?? e));
+  await chargeOwnerCardFees(orderId).catch((e: any) => console.warn('[accounting] owner card fees failed:', e?.message ?? e));
   // A paid listing fee clears its series for the catalogs.
   const { onListingFeePaid } = await import('./pod/listing-fee.js');
   await onListingFeePaid(orderId).catch((e: any) => console.warn('[pod] listing fee release failed:', e?.message ?? e));

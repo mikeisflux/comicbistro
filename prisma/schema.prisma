@@ -186,6 +186,9 @@ model Order {
   cycleId         String?
   productionOrder ProductionOrder?
   listingFee      ListingFee?
+  // The manager the shop belonged to when this order was paid: its distribution charge is theirs for good,
+  // even if the shop later moves to another manager (agreement 5.12).
+  commissionManagerId String?
   wholesale       Json?
   retailerReturns RetailerReturn[]
 
@@ -216,6 +219,9 @@ model Partner {
 
   // Our commission on wholesale sales, in basis points; null = the default in Settings.
   commissionBps Int?
+  // An owners' imprint (agreement 4.5): no distribution charge on its titles, and the card
+  // processing fees on its sales come out of its own payout at cost.
+  ownerImprint  Boolean @default(false)
   // Publisher profile: shown on the catalog and in the portal.
   phone         String?
   address       Json?

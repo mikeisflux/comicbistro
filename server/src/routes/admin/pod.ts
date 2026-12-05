@@ -20,7 +20,7 @@ import { assignBarcode, barcodeSvg, expandBlock, loadBlock, normalizeBarcode, re
 import { RETURN_REASONS, decideReturn } from '../../lib/pod/returns.js';
 import { parseCsv } from '../../lib/pod/csv.js';
 import { markOrderPaid, orderPayLink } from '../../lib/manual-order.js';
-import { assignByRotation } from '../../lib/accounting.js';
+import { assignByRotation, getRotation } from '../../lib/accounting.js';
 import { ensureListingFee, feeForListing, sendListingFeeEmail, waiveListingFee } from '../../lib/pod/listing-fee.js';
 import { sendPayRequestEmail } from '../../lib/order-emails.js';
 import { FILE_KIND_LABELS } from '../../lib/pod/present.js';
@@ -80,7 +80,7 @@ router.get('/overview', async (_req, res) => {
 router.get('/publishers', async (_req, res) => {
   const partners = await prisma.partner.findMany({
     where: { status: { not: 'ARCHIVED' } }, orderBy: { name: 'asc' },
-    select: { id: true, name: true, slug: true, platform: true, contactEmail: true, commissionBps: true, status: true, _count: { select: { listings: true, members: true } } },
+    select: { id: true, name: true, slug: true, platform: true, contactEmail: true, commissionBps: true, ownerImprint: true, status: true, _count: { select: { listings: true, members: true } } },
   });
   res.json({ publishers: partners.map((p) => ({ ...p, listingCount: p._count.listings, memberCount: p._count.members })) });
 });
@@ -104,7 +104,7 @@ async function publisherView(id: string) {
 
 const publisherBody = z.object({
   name: str(160).optional(), contactName: opt(120), contactEmail: z.string().trim().email().nullable().optional(), website: opt(200), phone: opt(40), bio: opt(2000), printerInfo: opt(500),
-  payoutMethod: opt(60), payoutDetails: opt(500), notes: opt(5000), commissionBps: z.coerce.number().int().min(0).max(9999).nullable().optional(), color: opt(20),
+  payoutMethod: opt(60), payoutDetails: opt(500), notes: opt(5000), commissionBps: z.coerce.number().int().min(0).max(9999).nullable().optional(), ownerImprint: z.boolean().optional(), color: opt(20),
   address: z.object({ line1: opt(200), line2: opt(200), city: opt(100), region: opt(100), postalCode: opt(20), country: opt(2) }).partial().nullable().optional(),
 });
 
@@ -611,7 +611,7 @@ const retailerBody = z.object({
   resaleCertStatus: z.enum(['not_submitted', 'submitted', 'approved', 'rejected']).optional(), taxExempt: z.boolean().optional(), notes: opt(5000),
 });
 
-const retailerInclude = { members: { select: { id: true, email: true, firstName: true, lastName: true, lastLoginAt: true, passwordSetAt: true } }, resaleCert: { select: { id: true, url: true, originalName: true } }, _count: { select: { orders: true } } } satisfies Prisma.RetailerInclude;
+const retailerInclude = { manager: { select: { id: true, firstName: true, lastName: true, email: true } }, members: { select: { id: true, email: true, firstName: true, lastName: true, lastLoginAt: true, passwordSetAt: true } }, resaleCert: { select: { id: true, url: true, originalName: true } }, _count: { select: { orders: true } } } satisfies Prisma.RetailerInclude;
 
 router.get('/retailers', async (req, res) => {
   const status = String(req.query.status ?? '');
@@ -634,6 +634,10 @@ router.post('/retailers', async (req, res) => {
   for (let i = 2; await prisma.retailer.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${slugify(body.name)}-${i}`;
   const r = await prisma.retailer.create({ data: { ...body, address: body.address ?? undefined, slug, status: 'ACTIVE' } });
   await recordPodEvent('retailer', r.id, 'created', 'Created by staff', actorOf(req));
+  // A manager who adds a shop signed it up, so it is theirs; a shop anyone else adds is dealt out in turn.
+  const me = req.session?.sub ?? null;
+  if (me && (await getRotation()).includes(me)) await prisma.retailer.update({ where: { id: r.id }, data: { managerId: me, managerSource: 'manual' } });
+  else await assignByRotation(r.id);
   res.status(201).json({ retailer: await prisma.retailer.findUnique({ where: { id: r.id }, include: retailerInclude }) });
 });
 

@@ -8,7 +8,8 @@
  *   commission  no commission on that publisher's wholesale sales
  *
  * A publisher is exempt when any of its member accounts is, or the account
- * whose email is the publisher's contact address.
+ * whose email is the publisher's contact address. A publisher marked as an
+ * owners' imprint (`Partner.ownerImprint`) is always exempt from commission.
  */
 import { prisma } from '../db.js';
 
@@ -31,6 +32,10 @@ export async function emailExempt(email: string | null | undefined, key: Exempti
 
 /** Is this publisher excused, through any of its accounts? Returns the account's email for the record, or null. */
 export async function partnerExemptVia(partnerId: string, key: ExemptionKey): Promise<string | null> {
+  if (key === 'commission') {
+    const own = await prisma.partner.findUnique({ where: { id: partnerId }, select: { ownerImprint: true } });
+    if (own?.ownerImprint) return "an owners' imprint";
+  }
   const member = await prisma.user.findFirst({ where: { partnerId, active: true, exemptions: { has: key } }, select: { email: true } });
   if (member) return member.email;
   const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { contactEmail: true } });
@@ -46,6 +51,7 @@ export async function partnerExempt(partnerId: string, key: ExemptionKey): Promi
 export async function exemptPartnerIds(key: ExemptionKey): Promise<Set<string>> {
   const users = await prisma.user.findMany({ where: { active: true, exemptions: { has: key } }, select: { partnerId: true, email: true } });
   const ids = new Set(users.map((u) => u.partnerId).filter((x): x is string => !!x));
+  if (key === 'commission') for (const p of await prisma.partner.findMany({ where: { ownerImprint: true }, select: { id: true } })) ids.add(p.id);
   const emails = users.map((u) => u.email.toLowerCase());
   if (emails.length) {
     const byContact = await prisma.partner.findMany({ where: { contactEmail: { in: emails, mode: 'insensitive' } }, select: { id: true } });

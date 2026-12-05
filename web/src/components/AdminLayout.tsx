@@ -6,10 +6,10 @@ import { DialogProvider, ToastProvider } from './admin/ui';
 import { GENERAL_KEYS, PERMISSIONS, can, canPath, permissionForPath, podOnly } from '../lib/permissions';
 
 /** Counts that mean "someone is waiting on you", shown as badges in the nav. */
-interface Waiting { inbox: number; pod: number; bugs: number }
+interface Waiting { inbox: number; pod: number; bugs: number; manager: boolean }
 
 function useWaiting(user: CurrentUser): Waiting {
-  const [w, setW] = useState<Waiting>({ inbox: 0, pod: 0, bugs: 0 });
+  const [w, setW] = useState<Waiting>({ inbox: 0, pod: 0, bugs: 0, manager: false });
   const settings = can(user, 'settings');
   const email = can(user, 'email');
   const pod = can(user, 'pod');
@@ -17,12 +17,13 @@ function useWaiting(user: CurrentUser): Waiting {
     let alive = true;
     const tick = async () => {
       try {
-        const [e, p, b] = await Promise.all([
+        const [e, p, b, mc] = await Promise.all([
           email ? api.get<{ unread?: number }>('/admin/email/inbox/unread').catch(() => null) : null,
           pod ? api.get<{ counts: { toReview: number; retailersPending: number } }>('/admin/pod/overview').catch(() => null) : null,
           settings ? api.get<{ counts: { open: number } }>('/admin/sentinel?state=open').catch(() => null) : null,
+          api.get<{ isManager: boolean }>('/admin/my-commission?from=2999-01-01').catch(() => null),
         ]);
-        if (alive) setW({ inbox: e?.unread ?? 0, pod: (p?.counts.toReview ?? 0) + (p?.counts.retailersPending ?? 0), bugs: b?.counts.open ?? 0 });
+        if (alive) setW({ inbox: e?.unread ?? 0, pod: (p?.counts.toReview ?? 0) + (p?.counts.retailersPending ?? 0), bugs: b?.counts.open ?? 0, manager: Boolean(mc?.isManager) });
       } catch { /* badges are a convenience; never block the admin on them */ }
     };
     void tick();
@@ -127,8 +128,9 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('shop') && <div className="nav-group">Merch</div>}
         {show('shop') && <Item to="/admin/shop">Shop</Item>}
 
-        {show('accounting') && <div className="nav-group">Money</div>}
+        {(show('accounting') || waiting.manager) && <div className="nav-group">Money</div>}
         {show('accounting') && <Item to="/admin/accounting">Accounting</Item>}
+        {waiting.manager && <Item to="/admin/my-commission">My commission</Item>}
 
         {(show('email') || show('marketing') || show('products')) && <div className="nav-group">Communication</div>}
         {show('email') && <Item to="/admin/email" badge={waiting.inbox}>Email</Item>}

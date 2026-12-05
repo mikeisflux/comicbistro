@@ -19,7 +19,10 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
-import { commissionLines, getDefaultManagerId, getRotation, managerSummary, nextInRotation, overview, paymentsReceived, publisherBalances, receivables, setDefaultManagerId, setRotation, type Range } from '../../lib/accounting.js';
+import { commissionLines, getCardFeeRate, getDefaultManagerId, getRotation, managerSummary, nextInRotation, overview, paymentsReceived, publisherBalances, reassignShopsOf, receivables, setCardFeeRate, setDefaultManagerId, setRotation, type Range } from '../../lib/accounting.js';
+import { randomBytes } from 'node:crypto';
+import { hashPassword } from '../../lib/password.js';
+import { sendActivationEmail } from '../../lib/email-verification.js';
 
 const router = Router();
 
@@ -60,7 +63,7 @@ router.get('/publishers.csv', async (_req, res) => {
 
 router.get('/managers', async (req, res) => { res.json({ managers: await managerSummary(rangeOf(req)), defaultManagerId: await getDefaultManagerId() }); });
 
-async function managerDetail(id: string, range: Range) {
+export async function managerDetail(id: string, range: Range) {
   const fallback = await getDefaultManagerId();
   const [user, paid, pending, payouts, shops] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: { id: true, firstName: true, lastName: true, email: true, role: true } }),
@@ -139,6 +142,43 @@ router.post('/managers/:id/payouts', async (req, res) => {
 router.delete('/payouts/:id', async (req, res) => {
   await prisma.managerPayout.delete({ where: { id: String(req.params.id) } });
   res.json({ ok: true });
+});
+
+/**
+ * Add a manager in one step: a staff account (invited by email to choose a
+ * password), put at the end of the rotation. Admins only, since it creates an
+ * account. An existing staff or admin account is simply added to the rotation.
+ */
+router.post('/managers', async (req, res) => {
+  if (req.session?.role !== 'ADMIN') throw new HttpError(403, 'Only an admin can add a manager, because it creates a staff account.');
+  const body = z.object({ email: z.string().trim().toLowerCase().email(), firstName: z.string().trim().max(100).optional(), lastName: z.string().trim().max(100).optional() }).parse(req.body);
+  let user = await prisma.user.findUnique({ where: { email: body.email } });
+  let invited = false; let inviteError: string | null = null;
+  if (user && user.role === 'CUSTOMER') throw new HttpError(409, 'That email belongs to a customer, publisher or shop account. A manager needs a staff account: use a different email, or change the account\'s role under Users & access.');
+  if (user && !user.active) throw new HttpError(409, 'That account is disabled. Enable it under Users & access first.');
+  if (!user) {
+    user = await prisma.user.create({ data: { email: body.email, firstName: body.firstName || null, lastName: body.lastName || null, role: 'STAFF', permissions: ['pod'], passwordHash: await hashPassword(randomBytes(24).toString('base64url')), passwordSetAt: null, createdBy: req.session?.email ?? null } });
+    await prisma.userEvent.create({ data: { userId: user.id, actorEmail: req.session?.email ?? null, action: 'created', details: { as: 'manager' } } }).catch(() => undefined);
+    const mail = await sendActivationEmail(user);
+    invited = mail.sent; inviteError = mail.sent ? null : mail.error ?? 'not sent';
+  }
+  const rotation = await getRotation();
+  if (!rotation.includes(user.id)) await setRotation([...rotation, user.id]);
+  res.status(201).json({ manager: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName }, created: invited || inviteError !== null, invited, inviteError, rotation: await getRotation() });
+});
+
+/** A manager is leaving: take them out of the rotation and deal their shops to the others in turn. */
+router.post('/managers/:id/reassign', async (req, res) => {
+  const out = await reassignShopsOf(String(req.params.id));
+  if (out.moved === 0 && (await getRotation()).length === 0) throw new HttpError(400, 'There is no other manager in the rotation to give the shops to. Add one first.');
+  res.json(out);
+});
+
+router.get('/card-fee', async (_req, res) => { res.json({ rate: await getCardFeeRate() }); });
+router.put('/card-fee', async (req, res) => {
+  const body = z.object({ percent: z.coerce.number().min(0).max(20), fixed: z.coerce.number().min(0).max(10) }).parse(req.body);
+  await setCardFeeRate({ bps: Math.round(body.percent * 100), fixedCents: Math.round(body.fixed * 100) });
+  res.json({ rate: await getCardFeeRate() });
 });
 
 export default router;

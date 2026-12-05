@@ -15,8 +15,11 @@
  * a publisher excused from commission (the owners' own imprints, see
  * lib/exemptions.ts) earn nothing. Refunded and cancelled orders earn nothing.
  *
- * Earned is worked out from orders each time it is asked for, so correcting a
- * shop's manager or a publisher's rate corrects the figures. What has actually
+ * An order's commission is fixed to the manager the shop belonged to when the
+ * order was paid (`Order.commissionManagerId`, stamped by `stampCommissionManager`
+ * from `settlePaidOrder`), so moving a shop to another manager changes who
+ * earns on its future payments and never takes back what someone already
+ * earned. The amount is worked out from the order each time it is asked for. What has actually
  * been paid to a manager is the `ManagerPayout` rows.
  */
 import { prisma } from '../db.js';
@@ -162,7 +165,7 @@ export async function commissionLines(opts: { paid: boolean; range?: Range }): P
   const orders = await prisma.order.findMany({
     where: { source: 'retailer', retailerId: { not: null }, status: { notIn: ['CANCELLED', 'REFUNDED'] }, paymentStatus: opts.paid ? 'CAPTURED' : 'PENDING' },
     select: {
-      id: true, number: true, subtotalCents: true, discountCents: true, createdAt: true, retailerId: true,
+      id: true, number: true, subtotalCents: true, discountCents: true, createdAt: true, retailerId: true, commissionManagerId: true,
       retailer: { select: { name: true, managerId: true } },
       payments: { where: { status: 'CAPTURED' }, orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
       items: { select: { totalCents: true, listing: { select: { partnerId: true, partner: { select: { commissionBps: true } } } } } },
@@ -183,7 +186,7 @@ export async function commissionLines(opts: { paid: boolean; range?: Range }): P
       books += base;
       commission += (base * (it.listing?.partner.commissionBps ?? settings.commissionBps)) / 10_000;
     }
-    out.push({ orderId: o.id, orderNumber: o.number, retailerId: o.retailerId!, retailer: o.retailer?.name ?? 'Unknown shop', managerId: o.retailer?.managerId ?? fallback, paidAt, booksCents: Math.round(books), exemptBooksCents: Math.round(exemptBooks), commissionCents: Math.round(commission) });
+    out.push({ orderId: o.id, orderNumber: o.number, retailerId: o.retailerId!, retailer: o.retailer?.name ?? 'Unknown shop', managerId: o.commissionManagerId ?? o.retailer?.managerId ?? fallback, paidAt, booksCents: Math.round(books), exemptBooksCents: Math.round(exemptBooks), commissionCents: Math.round(commission) });
   }
   return out.sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime());
 }
@@ -250,4 +253,82 @@ export async function overview(range: Range) {
     commissionOwedCents: managers.reduce((n, m) => n + m.balanceCents, 0),
     commissionPendingCents: managers.reduce((n, m) => n + m.pendingCents, 0),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Card fees on owners' titles (agreement 4.5)
+// ---------------------------------------------------------------------------
+
+export interface CardFeeRate { bps: number; fixedCents: number }
+/** What the card processor charges us per payment: a percentage plus a fixed amount. Set under Admin > Accounting. */
+export async function getCardFeeRate(): Promise<CardFeeRate> {
+  const raw = ((await getSetting<unknown>('accounting.cardFee')) ?? {}) as Record<string, unknown>;
+  const n = (v: unknown, d: number, max: number) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? Math.min(max, Math.round(x)) : d; };
+  return { bps: n(raw.bps, 290, 2000), fixedCents: n(raw.fixedCents, 30, 1000) };
+}
+export async function setCardFeeRate(r: CardFeeRate): Promise<void> { await setSetting('accounting.cardFee', { bps: Math.round(r.bps), fixedCents: Math.round(r.fixedCents) }); }
+
+/**
+ * When a shop pays a wholesale order by card, the processor's fee on the
+ * owners' imprints' share of that payment is charged to those imprints, at
+ * cost: they pay no distribution charge, so they carry their own card fees.
+ * Posted once per order and publisher as a ledger adjustment (ref
+ * `cardfee:<order>:<publisher>`). Orders paid by check or transfer cost nothing.
+ */
+export async function chargeOwnerCardFees(orderId: string): Promise<number> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true, number: true, source: true, cycleId: true, subtotalCents: true, discountCents: true, totalCents: true,
+      payments: { where: { status: 'CAPTURED' }, select: { provider: true, amountCents: true } },
+      items: { select: { totalCents: true, listing: { select: { partnerId: true, partner: { select: { ownerImprint: true } } } } } },
+    },
+  });
+  if (!order || order.source !== 'retailer' || order.totalCents <= 0) return 0;
+  const card = order.payments.filter((p) => p.provider === 'divinity');
+  if (!card.length) return 0;
+  const rate = await getCardFeeRate();
+  const paid = card.reduce((n, p) => n + p.amountCents, 0);
+  const fee = Math.round((paid * rate.bps) / 10_000) + rate.fixedCents * card.length;
+  if (fee <= 0) return 0;
+  const factor = order.subtotalCents > 0 ? Math.max(0, Math.min(1, (order.subtotalCents - order.discountCents) / order.subtotalCents)) : 0;
+  const byPartner = new Map<string, number>();
+  for (const it of order.items) if (it.listing?.partner.ownerImprint) byPartner.set(it.listing.partnerId, (byPartner.get(it.listing.partnerId) ?? 0) + it.totalCents * factor);
+  let posted = 0;
+  for (const [partnerId, books] of byPartner) {
+    // The imprint's share of the fee is its share of what was paid.
+    const share = Math.round((fee * books) / order.totalCents);
+    if (share <= 0) continue;
+    const ref = `cardfee:${order.id}:${partnerId}`;
+    if (await prisma.partnerLedgerEntry.findFirst({ where: { ref }, select: { id: true } })) continue;
+    await prisma.partnerLedgerEntry.create({ data: { partnerId, kind: 'ADJUSTMENT', amountCents: -share, description: `Card processing fee at cost, order ${order.number}`, cycleId: order.cycleId, orderId: order.id, ref, actorName: 'Accounting' } });
+    posted += share;
+  }
+  return posted;
+}
+
+// ---------------------------------------------------------------------------
+// A manager leaves: their shops go to the others in turn (agreement 5.12)
+// ---------------------------------------------------------------------------
+
+export async function reassignShopsOf(managerId: string): Promise<{ moved: number; to: Record<string, number> }> {
+  const rotation = (await getRotation()).filter((id) => id !== managerId);
+  if (!rotation.length) return { moved: 0, to: {} };
+  await setRotation(rotation);
+  const shops = await prisma.retailer.findMany({ where: { managerId, status: { not: 'ARCHIVED' } }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+  const to: Record<string, number> = {};
+  for (const s of shops) {
+    await prisma.retailer.update({ where: { id: s.id }, data: { managerId: null, managerSource: null } });
+    const next = await assignByRotation(s.id);
+    if (next) to[next] = (to[next] ?? 0) + 1;
+  }
+  return { moved: shops.length, to };
+}
+
+/** Fix a just-paid wholesale order's commission to the shop's manager of that moment. Does nothing if already stamped. */
+export async function stampCommissionManager(orderId: string): Promise<void> {
+  const o = await prisma.order.findUnique({ where: { id: orderId }, select: { source: true, commissionManagerId: true, retailer: { select: { managerId: true } } } });
+  if (!o || o.source !== 'retailer' || o.commissionManagerId) return;
+  const managerId = o.retailer?.managerId ?? (await getDefaultManagerId());
+  if (managerId) await prisma.order.updateMany({ where: { id: orderId, commissionManagerId: null }, data: { commissionManagerId: managerId } });
 }

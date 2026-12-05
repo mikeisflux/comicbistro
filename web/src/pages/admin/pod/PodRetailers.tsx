@@ -12,6 +12,7 @@ import { Avatar, Drawer, Empty, Events, Kpi, Pill, TonePill, errText, useFlash, 
 import { useOverview } from './PodLayout';
 
 interface Retailer {
+  manager?: { id: string; firstName: string | null; lastName: string | null; email: string } | null; managerSource?: string | null;
   id: string; slug: string; name: string; contactName: string | null; contactEmail: string; phone: string | null; website: string | null; address: Record<string, string> | null; status: string; tierOverride: number | null;
   resaleCertNumber: string | null; resaleCertState: string | null; resaleCertExpires: string | null; resaleCertStatus: string; taxExempt: boolean; applicationMessage: string | null; storefront: boolean; storeHours: string | null; storefrontUrl: string | null; notes: string | null; createdAt: string;
   members: { id: string; email: string; firstName: string | null; lastName: string | null; lastLoginAt: string | null; passwordSetAt: string | null }[]; orderCount: number; wholesaleCents?: number; creditCents?: number; posSystem?: string | null; integrationKeyPrefix?: string | null; integrationKeyCreatedAt?: string | null; webhookUrl?: string | null; hasIntegrationKey?: boolean; lastDelivery?: { event: string; succeeded: boolean; createdAt: string; error: string | null } | null;
@@ -129,6 +130,7 @@ export function PodRetailerDetail() {
         </div>
       </div>
       {r.status === 'PENDING' && <div className={`notice ${r.storefront ? 'info' : 'bad'}`} style={{ marginBottom: '1rem' }}><b>Brick-and-mortar check.</b> {r.storefront ? 'The applicant confirmed a physical store open to the public at the address below.' : 'The applicant did not confirm a physical store.'}{r.storeHours ? <> Hours: {r.storeHours}.</> : null}{r.storefrontUrl ? <> <a href={/^https?:\/\//i.test(r.storefrontUrl) ? r.storefrontUrl : `https://${r.storefrontUrl}`} target="_blank" rel="noreferrer noopener">Store listing ↗</a></> : null} Wholesale accounts are for physical comic shops only: look the address up before approving. There is no fee for a shop to join.</div>}
+      {r.status !== 'PENDING' && <div className="notice info" style={{ marginBottom: '1rem' }} data-testid="shop-manager"><span><b>Manager:</b> {r.manager ? `${[r.manager.firstName, r.manager.lastName].filter(Boolean).join(' ') || r.manager.email}${r.managerSource === 'rotation' ? ' (assigned by rotation)' : ''}` : 'none of its own, so the default manager'}. The distribution charge on this shop's paid orders is theirs. <Link to="/admin/accounting?tab=shops">Change in Accounting</Link></span></div>}
       {r.applicationMessage && <div className="notice info" style={{ marginBottom: '1rem', whiteSpace: 'pre-wrap' }}><b>From the application:</b> {r.applicationMessage}</div>}
       <div className="grid cols-4" style={{ marginBottom: '1.25rem' }}>
         <Kpi label="Orders" value={r.orderCount} sub={`${money(spend)} wholesale`} />
