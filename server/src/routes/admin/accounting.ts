@@ -21,6 +21,8 @@ import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
 import { commissionLines, getCardFeeRate, getDefaultManagerId, getRotation, managerSummary, nextInRotation, overview, paymentsReceived, publisherBalances, reassignShopsOf, receivables, setCardFeeRate, setDefaultManagerId, setRotation, type Range } from '../../lib/accounting.js';
 import { randomBytes } from 'node:crypto';
+import { closeMonth, lastMonth, listStatements, payStatement, reopenStatementOfPayout, statementsDue } from '../../lib/manager-statements.js';
+import { getBookSchedule, setBookSchedule } from '../../lib/book-terms.js';
 import { hashPassword } from '../../lib/password.js';
 import { sendActivationEmail } from '../../lib/email-verification.js';
 
@@ -45,7 +47,7 @@ function csv(res: Response, name: string, header: string[], rows: (string | numb
   res.send([header, ...rows].map((r) => r.map(cell).join(',')).join('\n'));
 }
 
-router.get('/overview', async (req, res) => { res.json({ overview: await overview(rangeOf(req)) }); });
+router.get('/overview', async (req, res) => { res.json({ overview: await overview(rangeOf(req)), statements: await statementsDue() }); });
 
 router.get('/payments', async (req, res) => { res.json({ payments: await paymentsReceived(rangeOf(req), String(req.query.source ?? '') || null) }); });
 router.get('/payments.csv', async (req, res) => {
@@ -140,6 +142,7 @@ router.post('/managers/:id/payouts', async (req, res) => {
 });
 
 router.delete('/payouts/:id', async (req, res) => {
+  await reopenStatementOfPayout(String(req.params.id));
   await prisma.managerPayout.delete({ where: { id: String(req.params.id) } });
   res.json({ ok: true });
 });
@@ -179,6 +182,46 @@ router.put('/card-fee', async (req, res) => {
   const body = z.object({ percent: z.coerce.number().min(0).max(20), fixed: z.coerce.number().min(0).max(10) }).parse(req.body);
   await setCardFeeRate({ bps: Math.round(body.percent * 100), fixedCents: Math.round(body.fixed * 100) });
   res.json({ rate: await getCardFeeRate() });
+});
+
+// ---- Monthly statements (agreement 5.4) ----------------------------------
+
+const fail = (e: unknown): never => { throw new HttpError(400, e instanceof Error ? e.message : 'That did not work'); };
+
+router.get('/statements', async (req, res) => {
+  const managerId = String(req.query.managerId ?? '') || undefined;
+  res.json({ statements: await listStatements(managerId), due: await statementsDue(), lastMonth: lastMonth() });
+});
+
+/** Close a month by hand (the hourly job closes last month on its own). */
+router.post('/statements/close', async (req, res) => {
+  const body = z.object({ period: z.string().regex(/^\d{4}-\d{2}$/).optional(), notify: z.boolean().optional() }).parse(req.body ?? {});
+  const result = await closeMonth(body.period ?? lastMonth(), { notify: body.notify !== false }).catch(fail);
+  res.json({ result });
+});
+
+router.post('/statements/:id/pay', async (req, res) => {
+  const body = z.object({ paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), method: z.string().trim().max(60).optional(), reference: z.string().trim().max(120).optional(), note: z.string().trim().max(500).optional() }).parse(req.body ?? {});
+  const result = await payStatement(String(req.params.id), { paidAt: body.paidAt ? new Date(`${body.paidAt}T18:00:00Z`) : undefined, method: body.method, reference: body.reference, note: body.note, by: req.session?.email ?? null }).catch(fail);
+  res.json(result);
+});
+
+// ---- Trades and hardcovers through Critical Blast (agreement 6.2) --------
+
+router.get('/book-schedule', async (req, res) => {
+  const lines = (await commissionLines({ paid: true, range: rangeOf(req) })).filter((l) => l.criticalBlastCents > 0 || l.tradeBooksCents > 0);
+  const pending = (await commissionLines({ paid: false })).reduce((n, l) => n + l.criticalBlastCents, 0);
+  res.json({ schedule: await getBookSchedule(), lines, earnedCents: lines.reduce((n, l) => n + l.criticalBlastCents, 0), booksCents: lines.reduce((n, l) => n + l.tradeBooksCents, 0), pendingCents: pending });
+});
+router.get('/book-schedule.csv', async (req, res) => {
+  const lines = (await commissionLines({ paid: true, range: rangeOf(req) })).filter((l) => l.criticalBlastCents > 0);
+  csv(res, 'critical-blast-trades-hardcovers.csv', ['Paid on', 'Order', 'Comic shop', 'Trades and hardcovers', 'Critical Blast share'], lines.map((l) => [day(l.paidAt), l.orderNumber, l.retailer, usd(l.tradeBooksCents), usd(l.criticalBlastCents)]));
+});
+/** The schedule's terms change what publishers are charged, so only an admin sets them. */
+router.put('/book-schedule', async (req, res) => {
+  if (req.session?.role !== 'ADMIN') throw new HttpError(403, 'Only an admin can change the trade and hardcover terms.');
+  const body = z.object({ active: z.boolean(), criticalBlastPercent: z.coerce.number().min(0).max(99), distributionCharge: z.boolean(), note: z.string().trim().max(500).default('') }).parse(req.body);
+  res.json({ schedule: await setBookSchedule({ active: body.active, criticalBlastBps: Math.round(body.criticalBlastPercent * 100), distributionCharge: body.distributionCharge, note: body.note }, req.session?.email ?? null) });
 });
 
 export default router;

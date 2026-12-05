@@ -26,6 +26,7 @@ import { prisma } from '../db.js';
 import { getSetting, setSetting } from './settings.js';
 import { getPodSettings } from './pod/settings.js';
 import { exemptPartnerIds } from './exemptions.js';
+import { chargeRates, getBookSchedule } from './book-terms.js';
 
 export interface Range { from: Date | null; to: Date | null }
 const inRange = (d: Date, r: Range) => (!r.from || d >= r.from) && (!r.to || d <= r.to);
@@ -154,21 +155,21 @@ export async function publisherBalances(): Promise<PublisherRow[]> {
 // Manager commission
 // ---------------------------------------------------------------------------
 
-export interface CommissionLine { orderId: string; orderNumber: string; retailerId: string; retailer: string; managerId: string | null; paidAt: Date; booksCents: number; exemptBooksCents: number; commissionCents: number }
+export interface CommissionLine { orderId: string; orderNumber: string; retailerId: string; retailer: string; managerId: string | null; paidAt: Date; booksCents: number; exemptBooksCents: number; commissionCents: number; /** Trades and hardcovers on the order, and what Critical Blast earns on them (agreement 6.2). */ tradeBooksCents: number; criticalBlastCents: number }
 
 /**
  * The distribution charge on every paid wholesale order, with the manager it
  * belongs to. `paid: false` gives the same for orders invoiced but not paid yet.
  */
 export async function commissionLines(opts: { paid: boolean; range?: Range }): Promise<CommissionLine[]> {
-  const [settings, exempt, fallback] = await Promise.all([getPodSettings(), exemptPartnerIds('commission'), getDefaultManagerId()]);
+  const [settings, exempt, fallback, schedule] = await Promise.all([getPodSettings(), exemptPartnerIds('commission'), getDefaultManagerId(), getBookSchedule()]);
   const orders = await prisma.order.findMany({
     where: { source: 'retailer', retailerId: { not: null }, status: { notIn: ['CANCELLED', 'REFUNDED'] }, paymentStatus: opts.paid ? 'CAPTURED' : 'PENDING' },
     select: {
       id: true, number: true, subtotalCents: true, discountCents: true, createdAt: true, retailerId: true, commissionManagerId: true,
       retailer: { select: { name: true, managerId: true } },
       payments: { where: { status: 'CAPTURED' }, orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
-      items: { select: { totalCents: true, listing: { select: { partnerId: true, partner: { select: { commissionBps: true } } } } } },
+      items: { select: { totalCents: true, listing: { select: { partnerId: true, format: true, partner: { select: { commissionBps: true } } } } } },
     },
     take: 20000,
   });
@@ -178,15 +179,17 @@ export async function commissionLines(opts: { paid: boolean; range?: Range }): P
     if (opts.range && !inRange(paidAt, opts.range)) continue;
     // The order's discount (store credit, a code) comes off every line in proportion.
     const factor = o.subtotalCents > 0 ? Math.max(0, Math.min(1, (o.subtotalCents - o.discountCents) / o.subtotalCents)) : 0;
-    let books = 0; let exemptBooks = 0; let commission = 0;
+    let books = 0; let exemptBooks = 0; let commission = 0; let tradeBooks = 0; let criticalBlast = 0;
     for (const it of o.items) {
       const base = it.totalCents * factor;
       const pid = it.listing?.partnerId;
       if (pid && exempt.has(pid)) { exemptBooks += base; continue; }
       books += base;
-      commission += (base * (it.listing?.partner.commissionBps ?? settings.commissionBps)) / 10_000;
+      const rates = chargeRates(schedule, { format: it.listing?.format, standardBps: it.listing?.partner.commissionBps ?? settings.commissionBps, exempt: false });
+      commission += (base * rates.commissionBps) / 10_000;
+      if (rates.criticalBlastBps > 0) { tradeBooks += base; criticalBlast += (base * rates.criticalBlastBps) / 10_000; }
     }
-    out.push({ orderId: o.id, orderNumber: o.number, retailerId: o.retailerId!, retailer: o.retailer?.name ?? 'Unknown shop', managerId: o.commissionManagerId ?? o.retailer?.managerId ?? fallback, paidAt, booksCents: Math.round(books), exemptBooksCents: Math.round(exemptBooks), commissionCents: Math.round(commission) });
+    out.push({ orderId: o.id, orderNumber: o.number, retailerId: o.retailerId!, retailer: o.retailer?.name ?? 'Unknown shop', managerId: o.commissionManagerId ?? o.retailer?.managerId ?? fallback, paidAt, booksCents: Math.round(books), exemptBooksCents: Math.round(exemptBooks), commissionCents: Math.round(commission), tradeBooksCents: Math.round(tradeBooks), criticalBlastCents: Math.round(criticalBlast) });
   }
   return out.sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime());
 }

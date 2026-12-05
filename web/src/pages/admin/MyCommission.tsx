@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { api, formatMoney } from '../../api/client';
+import { StatementStatus, type Statement } from './AccountingExtras';
 
 interface Mine {
   isManager: boolean;
@@ -13,6 +14,7 @@ interface Mine {
   lines?: { orderId: string; orderNumber: string; retailer: string; paidAt: string; booksCents: number; exemptBooksCents: number; commissionCents: number }[];
   pending?: { orderNumber: string; retailer: string; commissionCents: number }[];
   payouts?: { id: string; amountCents: number; paidAt: string; method: string | null; reference: string | null }[];
+  statements?: Statement[];
   shops?: { id: string; name: string; status: string; orders: number; booksCents: number; commissionCents: number; pendingCents: number }[];
 }
 
@@ -54,7 +56,16 @@ export function MyCommission() {
         <div className="stat"><div className="label">Owed to you now</div><div className="value" style={{ color: owed > 0 ? '#15803d' : 'inherit' }}>{formatMoney(owed)}</div></div>
         <div className="stat"><div className="label">Still to come</div><div className="value">{formatMoney(pending.reduce((n, l) => n + l.commissionCents, 0))}</div><div className="muted" style={{ fontSize: '.78rem' }}>on invoices your shops have not paid</div></div>
       </div>
-      <div className="admin-card" style={{ marginTop: '1rem' }}>
+      <div className="admin-card" style={{ marginTop: '1rem' }} data-testid="my-statements">
+        <h3 style={{ marginTop: 0 }}>Your monthly statements</h3>
+        <p className="muted" style={{ fontSize: '.85rem', maxWidth: 760 }}>Each month is closed when it ends and paid on or before the 15th of the next month. You are emailed the statement, and again when the payment is sent.</p>
+        {(data.statements ?? []).length === 0 ? <p className="muted">No statements yet. Your first one arrives after the first month with paid orders.</p> : (
+          <table className="admin-table"><thead><tr><th>Month</th><th>Paid orders</th><th style={{ textAlign: 'right' }}>Books paid for</th><th style={{ textAlign: 'right' }}>Your commission</th><th>Status</th></tr></thead><tbody>
+            {(data.statements ?? []).map((s) => <tr key={s.id}><td><strong>{s.label}</strong></td><td>{s.orderCount}</td><td style={{ textAlign: 'right' }}>{formatMoney(s.booksCents)}</td><td style={{ textAlign: 'right' }}><strong>{formatMoney(s.earnedCents)}</strong></td><td><StatementStatus s={s} /></td></tr>)}
+          </tbody></table>
+        )}
+      </div>
+      <div className="admin-card">
         <h3 style={{ marginTop: 0 }}>Your comic shops ({shops.length})</h3>
         {shops.length === 0 ? <p className="muted">None yet. New shops are shared out between the managers in turn.</p> : (
           <table className="admin-table"><thead><tr><th>Comic shop</th><th>Paid orders</th><th style={{ textAlign: 'right' }}>Books paid for</th><th style={{ textAlign: 'right' }}>Your commission</th><th style={{ textAlign: 'right' }}>Still to come</th></tr></thead><tbody>

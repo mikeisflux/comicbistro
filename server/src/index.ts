@@ -1,5 +1,6 @@
 // Express 5 forwards async rejections from handlers/middleware to the error
 // handler natively — no express-async-errors patch needed.
+import { startManagerStatements } from './lib/manager-statements.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -215,6 +216,8 @@ app.use(errorHandler);
 
 // Poll for scheduled email campaigns every minute.
 startCampaignScheduler(60_000);
+// Close each month for the managers' commission and remind the owners when it is due.
+startManagerStatements();
 
 
 const server = app.listen(config.port, () => {

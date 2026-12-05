@@ -9,9 +9,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, formatMoney } from '../../api/client';
 import { errorMessage, useConfirm, useToast } from '../../components/admin/ui';
+import { BooksTab, MonthlyStatements, type StatementsDue } from './AccountingExtras';
 
-type Tab = 'overview' | 'payments' | 'receivables' | 'publishers' | 'managers' | 'shops';
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['payments', 'Payments in'], ['receivables', 'Unpaid invoices'], ['publishers', 'Publisher payouts'], ['managers', 'Manager commission'], ['shops', 'Shops & managers']];
+type Tab = 'overview' | 'payments' | 'receivables' | 'publishers' | 'managers' | 'shops' | 'books';
+const TABS: [Tab, string][] = [['overview', 'Overview'], ['payments', 'Payments in'], ['receivables', 'Unpaid invoices'], ['publishers', 'Publisher payouts'], ['managers', 'Manager commission'], ['shops', 'Shops & managers'], ['books', 'Trades & hardcovers']];
 
 interface Overview {
   receivedCents: number; receivedBySource: { source: string; label: string; cents: number }[]; paymentCount: number;
@@ -62,7 +63,7 @@ export function AdminAccounting() {
   const [to, setTo] = useState(() => presets()[2]!.to);
   const qs = `${from ? `from=${from}` : ''}${from && to ? '&' : ''}${to ? `to=${to}` : ''}`;
   const go = (t: Tab, extra: Record<string, string> = {}) => setParams(t === 'overview' ? extra : { tab: t, ...extra });
-  const usesDates = tab === 'overview' || tab === 'payments' || tab === 'managers';
+  const usesDates = tab === 'overview' || tab === 'payments' || tab === 'managers' || tab === 'books';
 
   return (
     <div data-testid="accounting">
@@ -87,6 +88,7 @@ export function AdminAccounting() {
       {tab === 'publishers' && <PublishersTab />}
       {tab === 'managers' && <ManagersTab qs={qs} openId={params.get('manager')} open={(id) => go('managers', id ? { manager: id } : {})} />}
       {tab === 'shops' && <ShopsTab />}
+      {tab === 'books' && <BooksTab qs={qs} />}
     </div>
   );
 }
@@ -100,12 +102,19 @@ function useGet<T>(path: string): { data: T | null; error: string | null; reload
 }
 
 function OverviewTab({ qs, go }: { qs: string; go: (t: Tab) => void }) {
-  const { data, error } = useGet<{ overview: Overview }>(`/admin/accounting/overview?${qs}`);
+  const { data, error } = useGet<{ overview: Overview; statements?: StatementsDue }>(`/admin/accounting/overview?${qs}`);
   if (error) return <div className="error">{error}</div>;
   if (!data) return <p className="muted">Loading…</p>;
   const o = data.overview;
+  const st = data.statements;
   return (
     <>
+      {st && st.dueCount > 0 && (
+        <div data-testid="statements-due-banner" style={{ margin: '0 0 1rem', padding: '.7rem .9rem', borderRadius: 8, background: st.lateCount ? '#fef2f2' : '#fffbeb', color: st.lateCount ? '#991b1b' : '#92400e', display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span><strong>{formatMoney(st.dueCents)}</strong> of manager commission is waiting to be paid on {st.dueCount} monthly statement{st.dueCount === 1 ? '' : 's'}.{st.lateCount > 0 ? <> <strong>{formatMoney(st.lateCents)} is past the 15th and late.</strong></> : st.nextDueAt ? <> Due {new Date(st.nextDueAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Chicago' })}.</> : null}</span>
+          <button className="btn" onClick={() => go('managers')}>Pay the statements</button>
+        </div>
+      )}
       <h3>Money in</h3>
       <div className="stat-grid">
         <Stat label="Received in this period" value={formatMoney(o.receivedCents)} sub={`${o.paymentCount} payment${o.paymentCount === 1 ? '' : 's'}`} tone="good" />
@@ -186,6 +195,7 @@ function CardFeeCard() {
     <div className="admin-card" data-testid="card-fee-card">
       <h3 style={{ marginTop: 0 }}>Card fees on owners' titles</h3>
       <p className="muted" style={{ fontSize: '.85rem', maxWidth: 820 }}>Publishers marked as an owners' imprint pay no distribution charge, so they carry their own card fees. When a shop pays an order by card, the fee on the imprint's share of that payment is taken off the imprint's payout at this rate and shows on its statement as “Card processing fee at cost”. Enter what your card processor actually charges. Orders paid by check or transfer cost nothing.</p>
+      <p className="muted" style={{ fontSize: '.85rem', maxWidth: 820 }}>The standard rate is <strong>2.9% + 30¢</strong> per successful card charge, which is what is set here unless you change it. The processor also charges extras the site cannot see and does not pass on by itself: <strong>+1.5%</strong> on international cards, <strong>+1%</strong> when a currency is converted, <strong>$15</strong> for each dispute, and it keeps the original fee when a payment is refunded. If one of those lands on an owners' title, take it off that imprint with an adjustment on its page under Payouts.</p>
       <div className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <label>Percent of the payment<input className="inp" type="number" step="0.01" min="0" style={{ width: 120 }} value={pct} onChange={(e) => setPct(e.target.value)} aria-label="Card fee percent" /></label>
         <label>Plus per payment ($)<input className="inp" type="number" step="0.01" min="0" style={{ width: 120 }} value={fixed} onChange={(e) => setFixed(e.target.value)} aria-label="Card fee fixed" /></label>
@@ -223,6 +233,8 @@ function ManagersTab({ qs, openId, open }: { qs: string; openId: string | null; 
   const rows = data?.managers ?? [];
   if (openId) return <ManagerPage id={openId} qs={qs} back={() => open(null)} changed={reload} />;
   return (
+    <>
+    <MonthlyStatements onChange={reload} />
     <div className="admin-card">
       <h3 style={{ marginTop: 0 }}>What each manager has earned</h3>
       <p className="muted" style={{ fontSize: '.85rem', maxWidth: 820 }}>A manager earns the distribution charge on wholesale orders from the comic shops assigned to them, once the shop has paid. It is figured on what the shop paid for books, after any discount and before shipping and tax. Books from publishers that are exempt from commission earn nothing.</p>
@@ -233,6 +245,7 @@ function ManagersTab({ qs, openId, open }: { qs: string; openId: string | null; 
         </tbody></table>
       )}
     </div>
+    </>
   );
 }
 

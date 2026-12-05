@@ -41,7 +41,8 @@ router.get('/my-commission', async (req, res) => {
   if (!isManager) return res.json({ isManager: false });
   const d = (v: unknown, end: boolean) => { const s = String(v ?? ''); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T${end ? '23:59:59.999' : '00:00:00.000'}Z`) : null; };
   const [period, all] = await Promise.all([managerDetail(me, { from: d(req.query.from, false), to: d(req.query.to, true) }), managerDetail(me, { from: null, to: null })]);
-  res.json({ isManager: true, ...period, earnedAllCents: all.lines.reduce((n, l) => n + l.commissionCents, 0) });
+  const { listStatements } = await import('../../lib/manager-statements.js');
+  res.json({ isManager: true, ...period, earnedAllCents: all.lines.reduce((n, l) => n + l.commissionCents, 0), statements: await listStatements(me) });
 });
 router.use('/accounting', requirePermission('accounting'), accounting);
 // Labels serve both the shop and Distribution; the router checks the permission per order.

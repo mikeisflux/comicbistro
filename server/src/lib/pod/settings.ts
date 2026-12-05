@@ -106,7 +106,7 @@ export const DEFAULT_PRINT_COSTS: PrintCostTable = {
 
 /** Per-copy cost in cents for a run, or null when the table has no rows for that format and color. */
 export function printUnitCost(table: PrintCostTable, format: string, color: string | null, pages: number, quantity: number): number | null {
-  const fmt: PrintCostFormat = format === 'graphic_novel' || format === 'book' ? 'graphic_novel' : 'comic';
+  const fmt: PrintCostFormat = format === 'graphic_novel' || format === 'trade_paperback' || format === 'hardcover' || format === 'book' ? 'graphic_novel' : 'comic';
   const rows = [...(table[fmt]?.[color === 'bw' ? 'bw' : 'color'] ?? [])].sort((a, b) => a.pages - b.pages);
   if (!rows.length || pages < 1 || quantity < 1) return null;
   const atQty = (row: PrintCostRow): number => {

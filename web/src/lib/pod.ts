@@ -39,7 +39,7 @@ export const PURCHASE_STATUS: Record<string, { label: string; tone: string }> = 
 export const STATEMENT_STATUS: Record<string, { label: string; tone: string }> = {
   DRAFT: { label: 'Draft', tone: 'slate' }, ISSUED: { label: 'Issued', tone: 'amber' }, PAID: { label: 'Paid', tone: 'green' }, VOID: { label: 'Void', tone: 'rose' },
 };
-export const FORMAT_LABELS: Record<string, string> = { comic: 'Comic book', graphic_novel: 'Graphic novel', magazine: 'Magazine', zine: 'Zine', other: 'Other' };
+export const FORMAT_LABELS: Record<string, string> = { comic: 'Comic book', graphic_novel: 'Graphic novel', trade_paperback: 'Trade paperback', hardcover: 'Hardcover', magazine: 'Magazine', zine: 'Zine', other: 'Other' };
 export const FULFILLMENT_LABELS: Record<string, string> = { PRINTED_BY_US: 'Printed & shipped by Comic Bistro', PARTNER_SHIPS: 'Shipped by the publisher', CONSIGNMENT: 'Shipped by Comic Bistro from the publisher\u2019s consigned stock' };
 export const RETURN_STATUS: Record<string, { label: string; tone: string }> = { REQUESTED: { label: 'Requested', tone: 'amber' }, APPROVED: { label: 'Approved', tone: 'teal' }, REJECTED: { label: 'Declined', tone: 'red' }, RECEIVED: { label: 'Received', tone: 'violet' }, CREDITED: { label: 'Credited', tone: 'green' } };
 export const BARCODE_STATUS: Record<string, { label: string; tone: string }> = { AVAILABLE: { label: 'Free', tone: 'green' }, RESERVED: { label: 'Reserved', tone: 'violet' }, ASSIGNED: { label: 'On a title', tone: 'teal' }, RETIRED: { label: 'Retired', tone: 'slate' } };

@@ -92,6 +92,7 @@ model User {
   // Comic shops this account manages, and what it has been paid in commission (Admin > Accounting).
   managedRetailers Retailer[]      @relation("RetailerManager")
   managerPayouts   ManagerPayout[]
+  managerStatements ManagerStatement[] @relation("ManagerStatements")
 
   orders                 Order[]
   mediaUploads           MediaFile[]
@@ -1401,6 +1402,36 @@ model ManagerPayout {
   note        String?
   createdBy   String?
   createdAt   DateTime @default(now())
+  statement   ManagerStatement?
 
   @@index([managerId, paidAt])
+}
+
+/// One manager's distribution charge for one calendar month (agreement 5.4:
+/// paid monthly within 15 days after the month ends). Written when the month
+/// is closed; paying it records a ManagerPayout.
+model ManagerStatement {
+  id            String         @id @default(cuid())
+  manager       User           @relation("ManagerStatements", fields: [managerId], references: [id], onDelete: Cascade)
+  managerId     String
+  /// "2026-11"
+  period        String
+  periodStart   DateTime
+  periodEnd     DateTime
+  earnedCents   Int
+  booksCents    Int            @default(0)
+  orderCount    Int            @default(0)
+  dueAt         DateTime
+  status        String         @default("DUE") // DUE | PAID
+  payout        ManagerPayout? @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+  payoutId      String?        @unique
+  paidAt        DateTime?
+  /// How far the reminders to staff have got: 0 none, 1 due soon, 2 due today, 3+ overdue.
+  reminderStage Int            @default(0)
+  sentToManager DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([managerId, period])
+  @@index([status, dueAt])
 }

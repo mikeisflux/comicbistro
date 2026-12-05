@@ -218,4 +218,18 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   of that moment (`Order.commissionManagerId`), so reassigning a shop, or a manager leaving (`reassignShopsOf`),
   never moves what was already earned. A manager without the `accounting` permission sees only their own figures
   at `/admin/my-commission`.
+- Managers are paid monthly (agreement 5.4; `lib/manager-statements.ts`, `ManagerStatement`): an hourly job started
+  in `index.ts` closes last month the first time it runs in a new month (Central time, `accounting.lastClosedMonth`),
+  writing one statement per manager from `commissionLines` for that month, due the 15th. Managers are emailed their
+  statement; the Distribution notice address and every admin get the list to pay, then reminders three days before,
+  on the day, and every three days while late (`reminderStage`). "Mark paid" (`payStatement`) records the linked
+  `ManagerPayout` and emails the manager; deleting that payout reopens the statement. The site holds no bank details
+  and moves no money. Screens: Accounting → Manager commission, the Overview banner, `/admin/my-commission`.
+- Trades and hardcovers (agreement 6.2; `lib/book-terms.ts`, the `accounting.bookSchedule` setting, Accounting →
+  Trades & hardcovers, admin only to change): once switched on, listings whose format is `graphic_novel`,
+  `trade_paperback` or `hardcover` are charged Critical Blast's share (ledger kind COMMISSION, ref
+  `cbfee:<cycle>:<listing>`) and the managers' distribution charge only if the schedule says so. `chargeRates` is the
+  one place that decides both rates; `applyListingDelta`, the purchase-order lines (which remember their rates) and
+  `commissionLines` all read it. Owners' imprints and exempt publishers are never charged. Off by default.
+- Never name the card processor anywhere a person can see; say "card processor". The default card fee is 2.9% + 30¢.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

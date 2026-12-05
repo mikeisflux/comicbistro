@@ -4,6 +4,7 @@
  * locks at FOC (production orders for the books we print, purchase orders
  * for the books the publisher ships, ledger entries for the money).
  */
+import { chargeRates, getBookSchedule } from '../book-terms.js';
 import { partnerExempt } from '../exemptions.js';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
@@ -25,8 +26,8 @@ export const PARTNER_EDITABLE = new Set<ListingStatusKey>(['DRAFT', 'CHANGES_REQ
 /** States that make a listing eligible for a catalog snapshot. */
 export const CATALOG_ELIGIBLE = new Set<ListingStatusKey>(['APPROVED', 'SCHEDULED', 'LIVE']);
 
-export const FORMATS = ['comic', 'graphic_novel', 'magazine', 'zine', 'other'] as const;
-export const FORMAT_LABELS: Record<string, string> = { comic: 'Comic book', graphic_novel: 'Graphic novel', magazine: 'Magazine', zine: 'Zine', other: 'Other' };
+export const FORMATS = ['comic', 'graphic_novel', 'trade_paperback', 'hardcover', 'magazine', 'zine', 'other'] as const;
+export const FORMAT_LABELS: Record<string, string> = { comic: 'Comic book', graphic_novel: 'Graphic novel', trade_paperback: 'Trade paperback', hardcover: 'Hardcover', magazine: 'Magazine', zine: 'Zine', other: 'Other' };
 
 /** SERIESCODE-last5(UPC); falls back to the title when either is missing. */
 export function deriveCatalogKey(input: { seriesCode?: string | null; upc?: string | null; title?: string | null }): string {
@@ -190,7 +191,7 @@ export function snapshotsAsTitles(items: ListingSnapshot[]): WholesaleTitle[] {
 interface LockSummary { productionOrders: number; purchaseOrders: number; ledgerEntries: number; units: number }
 
 type LockListing = Prisma.ListingGetPayload<{ include: { partner: true } }>;
-type PoLine = { listingId: string; catalogKey: string; title: string; quantity: number; wholesaleCents: number; shipTo: unknown[] };
+type PoLine = { listingId: string; catalogKey: string; title: string; quantity: number; wholesaleCents: number; shipTo: unknown[]; /** What comes off this line, fixed when it was written: the distribution charge and Critical Blast's share on a trade or hardcover. */ commissionBps?: number; criticalBlastBps?: number };
 
 const sum = (rows: { amountCents: number }[]) => rows.reduce((a, r) => a + r.amountCents, 0);
 
@@ -228,7 +229,11 @@ export async function applyListingDelta(args: {
   if (deltaUnits === 0 && deltaSale === 0) return;
 
   const noCommission = await partnerExempt(l.partner.id, 'commission');
-  const bps = noCommission ? 0 : l.partner.commissionBps ?? (l.fulfillment === 'PRINTED_BY_US' ? settings.commissionBpsPrintedByUs : l.fulfillment === 'CONSIGNMENT' ? settings.commissionBpsConsignment : settings.commissionBpsPartnerShips);
+  const standardBps = l.partner.commissionBps ?? (l.fulfillment === 'PRINTED_BY_US' ? settings.commissionBpsPrintedByUs : l.fulfillment === 'CONSIGNMENT' ? settings.commissionBpsConsignment : settings.commissionBpsPartnerShips);
+  // A trade or hardcover follows the Critical Blast schedule once it is switched on (agreement 6.2).
+  const rates = chargeRates(await getBookSchedule(), { format: l.format, standardBps, exempt: noCommission });
+  const bps = rates.commissionBps;
+  const cbBps = rates.criticalBlastBps;
   const tag = deltaUnits >= 0 ? `${args.orderedUnits} × wholesale` : `${-deltaUnits} copies canceled`;
   const changedPos = new Set<string>();
 
@@ -240,6 +245,10 @@ export async function applyListingDelta(args: {
         { partnerId: l.partnerId, kind: 'COMMISSION', amountCents: -commission, description: `${l.catalogKey}: ${(bps / 100).toFixed(bps % 100 ? 2 : 0)}% commission${deltaUnits < 0 ? ' reversed' : ''} (${cycle.name})`, cycleId, listingId: l.id, actorName: actor.name, ref: `commission:${cycleId}:${l.id}` },
       ] });
       summary.ledgerEntries += 2;
+      if (cbBps > 0) {
+        await tx.partnerLedgerEntry.create({ data: { partnerId: l.partnerId, kind: 'COMMISSION', amountCents: -Math.round((deltaSale * cbBps) / 10_000), description: `${l.catalogKey}: ${(cbBps / 100).toFixed(cbBps % 100 ? 2 : 0)}% Critical Blast distribution (${FORMAT_LABELS[l.format] ?? 'book'})${deltaUnits < 0 ? ' reversed' : ''} (${cycle.name})`, cycleId, listingId: l.id, actorName: actor.name, ref: `cbfee:${cycleId}:${l.id}` } });
+        summary.ledgerEntries++;
+      }
     }
 
     if (l.fulfillment === 'CONSIGNMENT') {
@@ -293,20 +302,21 @@ export async function applyListingDelta(args: {
     } else {
       // The publisher ships: the copies go on a purchase order to them.
       const open = await tx.purchaseOrder.findFirst({ where: { cycleId, partnerId: l.partnerId, status: { in: ['DRAFT', 'SENT', 'ACKNOWLEDGED'] } }, orderBy: { createdAt: 'desc' } });
-      const line: PoLine = { listingId: l.id, catalogKey: l.catalogKey, title: l.title, quantity: args.orderedUnits, wholesaleCents: args.orderedWholesaleCents, shipTo: args.shipTo };
-      const poBps = noCommission ? 0 : l.partner.commissionBps ?? settings.commissionBpsPartnerShips;
+      const line: PoLine = { listingId: l.id, catalogKey: l.catalogKey, title: l.title, quantity: args.orderedUnits, wholesaleCents: args.orderedWholesaleCents, shipTo: args.shipTo, commissionBps: bps, criticalBlastBps: cbBps };
+      const poBps = bps + cbBps;
+      const chargeOn = (x: PoLine) => Math.round((x.wholesaleCents * ((x.commissionBps ?? poBps) + (x.commissionBps === undefined ? 0 : x.criticalBlastBps ?? 0))) / 10_000);
       if (open) {
         const lines = ((open.lines as unknown as PoLine[]) ?? []).filter((x) => x.listingId !== l.id);
         if (args.orderedUnits > 0) lines.push(line);
         const unitsTotal = lines.reduce((a, x) => a + x.quantity, 0);
         const wholesaleCents = lines.reduce((a, x) => a + x.wholesaleCents, 0);
-        const commissionCents = Math.round((wholesaleCents * poBps) / 10_000);
+        const commissionCents = lines.reduce((a, x) => a + chargeOn(x), 0);
         await tx.purchaseOrder.update({ where: { id: open.id }, data: { lines: lines as unknown as Prisma.InputJsonValue, unitsTotal, wholesaleCents, commissionCents, netCents: wholesaleCents - commissionCents } });
         await tx.podEvent.create({ data: { subjectType: 'purchase_order', subjectId: open.id, kind: 'updated', message: `${l.catalogKey}: ${deltaUnits > 0 ? `${deltaUnits} copies added` : `${-deltaUnits} copies canceled`} (now ${args.orderedUnits})`, actorId: actor.id, actorName: actor.name } });
         // The publisher already has this purchase order in hand: they get the changed one.
         if (open.status === 'SENT' || open.status === 'ACKNOWLEDGED') changedPos.add(open.id);
       } else if (args.orderedUnits > 0 && deltaUnits > 0) {
-        const commissionCents = Math.round((line.wholesaleCents * poBps) / 10_000);
+        const commissionCents = chargeOn(line);
         const po = await tx.purchaseOrder.create({ data: {
           number: await numbering.purchaseOrder(), cycleId, partnerId: l.partnerId, status: 'DRAFT',
           lines: [line] as unknown as Prisma.InputJsonValue, unitsTotal: line.quantity, wholesaleCents: line.wholesaleCents, commissionCents, netCents: line.wholesaleCents - commissionCents,
@@ -490,11 +500,13 @@ export async function cancelPurchaseOrder(poId: string, actor: Actor): Promise<v
     await tx.purchaseOrder.update({ where: { id: po.id }, data: { status: 'CANCELLED' } });
     for (const line of (po.lines as unknown as PoLine[]) ?? []) {
       if (!line.wholesaleCents) continue;
-      const commission = Math.round((line.wholesaleCents * bps) / 10_000);
+      const commission = Math.round((line.wholesaleCents * (line.commissionBps ?? bps)) / 10_000);
+      const cbFee = Math.round((line.wholesaleCents * (line.criticalBlastBps ?? 0)) / 10_000);
       await tx.partnerLedgerEntry.createMany({ data: [
         { partnerId: po.partnerId, kind: 'SALE', amountCents: -line.wholesaleCents, description: `${line.catalogKey}: ${line.quantity} copies — purchase order ${po.number} canceled (${po.cycle.name})`, cycleId: po.cycleId, listingId: line.listingId, actorName: actor.name, ref: `sale:${po.cycleId}:${line.listingId}` },
         { partnerId: po.partnerId, kind: 'COMMISSION', amountCents: commission, description: `${line.catalogKey}: commission reversed, ${po.number} canceled`, cycleId: po.cycleId, listingId: line.listingId, actorName: actor.name, ref: `commission:${po.cycleId}:${line.listingId}` },
       ] });
+      if (cbFee > 0) await tx.partnerLedgerEntry.create({ data: { partnerId: po.partnerId, kind: 'COMMISSION', amountCents: cbFee, description: `${line.catalogKey}: Critical Blast distribution reversed, ${po.number} canceled`, cycleId: po.cycleId, listingId: line.listingId, actorName: actor.name, ref: `cbfee:${po.cycleId}:${line.listingId}` } });
       await tx.catalogCycleItem.updateMany({ where: { cycleId: po.cycleId, listingId: line.listingId }, data: { raisedUnits: 0 } });
     }
   });
