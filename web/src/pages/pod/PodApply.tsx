@@ -5,11 +5,11 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, Store, CheckCircle2, ArrowRight } from 'lucide-react';
+import { BookOpen, Store, CheckCircle2, ArrowRight, FileText, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useSeo } from '../../lib/seo';
 import { useAuth } from '../../store/auth';
-import { errText, useLoad } from '../../components/pod/ui';
+import { DropZone, errText, useLoad } from '../../components/pod/ui';
 
 /** "40% off to start, then 45% and 50% as the order grows", from the live tiers. */
 function tierSentence(tiers?: { discountBps: number }[]): string {
@@ -66,9 +66,26 @@ function PublisherForm() {
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  // The comic for the jury goes up as soon as it is chosen (in parts when it is large), ahead of the form.
+  const [sample, setSample] = useState<{ id: string; name: string; size: number; pages: number | null } | null>(null);
+  const [upPct, setUpPct] = useState<number | null>(null);
+  const [upErr, setUpErr] = useState<string | null>(null);
+  const uploadSample = async (file: File) => {
+    setUpErr(null);
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { setUpErr('That is not a PDF. Export the comic as a PDF and upload that.'); return; }
+    if (file.size > 400 * 1024 * 1024) { setUpErr(`That file is ${Math.round(file.size / 1024 / 1024)} MB. The most we can take is 400 MB: export a smaller PDF (screen quality is fine for judging) or give us a link instead.`); return; }
+    const form = new FormData(); form.append('file', file);
+    setUpPct(0); setSample(null);
+    try { setSample(await api.postForm<{ id: string; name: string; size: number; pages: number | null }>('/pod/apply/sample', form, setUpPct)); }
+    catch (x) { setUpErr(errText(x)); }
+    finally { setUpPct(null); }
+  };
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setErr(null);
-    try { await api.post('/pod/apply/publisher', { ...f, finishedIssues: Number(f.finishedIssues) }); setDone(true); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    e.preventDefault(); setErr(null);
+    if (upPct !== null) { setErr('Your PDF is still uploading. Give it a moment, then send the application.'); return; }
+    if (!sample && f.sampleUrl.trim().length < 4) { setErr('Upload a PDF of one of your comics, or give us a link where we can read it.'); return; }
+    setBusy(true);
+    try { await api.post('/pod/apply/publisher', { ...f, finishedIssues: Number(f.finishedIssues), sampleFileId: sample?.id ?? null, sampleFileName: sample?.name ?? null, sampleFilePages: sample?.pages ?? null }); setDone(true); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   if (done) return <Done title="Application received" body="Our catalog is juried: the review team reads every application and not every title is accepted. We reply within two business days either way. If you're accepted you get a portal login by email." cta={{ to: '/catalog', label: 'Browse the catalog meanwhile' }} />;
   return (
@@ -83,7 +100,16 @@ function PublisherForm() {
           <div className="field span-2"><label>Website or social</label><input value={f.website} onChange={set('website')} placeholder="https://" /></div>
           <div className="field span-2"><label>Titles you'd list first</label><textarea rows={3} value={f.titles} onChange={set('titles')} placeholder="Series, issue numbers, formats, roughly how many a month" /></div>
           <div className="field"><label>Finished issues of this title</label><input required type="number" min="0" max="999" value={f.finishedIssues} onChange={set('finishedIssues')} placeholder="3" aria-label="Finished issues" /><span className="dim" style={{ fontSize: '.78rem' }}>Complete and ready to print. We look for 2 to 3.</span></div>
-          <div className="field"><label>Link to read the work</label><input required value={f.sampleUrl} onChange={set('sampleUrl')} placeholder="Dropbox, Drive, your site…" aria-label="Link to read the work" /><span className="dim" style={{ fontSize: '.78rem' }}>Full issues if you can. The jury reads them.</span></div>
+          <div className="field"><label>Link to read the work {sample ? <span className="dim">optional</span> : null}</label><input value={f.sampleUrl} onChange={set('sampleUrl')} placeholder="Dropbox, Drive, your site…" aria-label="Link to read the work" /><span className="dim" style={{ fontSize: '.78rem' }}>Full issues if you can. The jury reads them.</span></div>
+          <div className="field span-2" data-testid="sample-upload"><label>A comic for the jury (PDF)</label>
+            {sample
+              ? <div className="notice good" data-testid="sample-done" style={{ alignItems: 'center' }}><FileText size={18} /><div style={{ flex: 1, minWidth: 0 }}><b style={{ wordBreak: 'break-all' }}>{sample.name}</b><div className="dim" style={{ fontSize: '.8rem' }}>{(sample.size / 1024 / 1024).toFixed(1)} MB{sample.pages ? ` · ${sample.pages} pages` : ''} · uploaded</div></div><button type="button" className="pbtn xs" onClick={() => setSample(null)}><X size={12} /> Remove</button></div>
+              : upPct !== null
+                ? <div className="notice info" data-testid="sample-progress"><div style={{ flex: 1 }}><b>Uploading… {upPct}%</b><div style={{ height: 8, borderRadius: 4, background: 'rgba(0,0,0,.12)', marginTop: '.4rem', overflow: 'hidden' }}><div style={{ width: `${upPct}%`, height: '100%', background: 'var(--p-violet)', transition: 'width .3s' }} /></div><div className="dim" style={{ fontSize: '.8rem', marginTop: '.3rem' }}>Keep this page open. A large file is sent in pieces, so a brief drop in your connection will not lose it.</div></div></div>
+                : <DropZone accept="application/pdf,.pdf" title="Upload a PDF of one of the comics you plan to submit" hint="A full issue, cover included. Up to 400 MB; screen quality is fine for judging." onFile={(file) => void uploadSample(file)} />}
+            {upErr && <div className="notice bad" style={{ marginTop: '.5rem' }}>{upErr}</div>}
+            <span className="dim" style={{ fontSize: '.78rem' }}>Only our review team sees it. Upload a PDF, give a link, or both.</span>
+          </div>
           <div className="field span-2"><label>Past sales or crowdfunding <span className="dim">optional</span></label><textarea rows={2} value={f.salesHistory} onChange={set('salesHistory')} placeholder="Campaign links and totals, print runs sold, shops that already carry you" /></div>
           <div className="field span-2"><label>How would you fulfill?</label>
             <div className="seg">

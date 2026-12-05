@@ -248,5 +248,16 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   staff with Accounting can enter them, and only an admin can reveal the full numbers
   (`POST /api/admin/accounting/payout-accounts/:kind/:id/reveal`), which is logged. Never return or log the decrypted
   data anywhere else. The old free-text `Partner.payoutMethod` / `payoutDetails` fields are no longer shown.
+- Large uploads go up in parts (`lib/chunked-upload.ts`, `/api/uploads/chunked`, `web/src/api/chunked.ts`): `api.postForm`
+  cuts any single file over 6 MB into 8 MB parts (three at once, each with its own deadline and retries), then posts
+  the form with `chunkedUploadId` in place of the file. On the server wrap a multer `single('file')` in `withChunks`
+  (`listingFile` for listing uploads) and the route gets an ordinary `req.file` either way; never add a route that
+  needs a big file in one request. Signed out, a file may be 400 MB. Parts wait in `upload-staging/` beside the uploads
+  folder (`CHUNK_STAGING_DIR`), swept after a day.
+- A publisher application can carry a PDF of a comic for the jury (`lib/application-samples.ts`,
+  `POST /api/pod/apply/sample`, `PartnerApplication.sampleFile*`; a PDF or a link is required). It is kept outside the
+  public uploads folder (`application-samples/`, `APPLICATION_SAMPLES_DIR`) and served only by the staff routes
+  `/api/admin/pod/publishers/applications/:id/sample` (the PDF) and `/sample/pages/:n` (a page as an image). Staff read
+  it in the browser with `components/admin/PdfReader.tsx` from the Applications tab.
 - Never name the card processor anywhere a person can see; say "card processor". The default card fee is 2.9% + 30¢.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

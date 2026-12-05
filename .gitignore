@@ -21,6 +21,8 @@ server/src/generated/
 # writes here relative to its working directory (UPLOADS_DIR), so both the
 # repo root and server/ are covered.
 /uploads/
+application-samples/
+upload-staging/
 /server/uploads/
 uploads/
 .deploy-state

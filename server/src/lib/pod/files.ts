@@ -11,6 +11,7 @@ import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
 import { MAX_UPLOAD_BYTES } from '../../config.js';
 import { publishUpload, UPLOADS_DIR } from '../storage.js';
+import { withChunks } from '../chunked-upload.js';
 import { preflightPdf, type PreflightResult } from './preflight.js';
 import { FILE_KINDS, type FileKind } from './present.js';
 import { getPodSettings } from './settings.js';
@@ -40,6 +41,10 @@ export const listingUpload = multer({
   }),
   limits: { fileSize: MAX_UPLOAD_BYTES },
 });
+
+const listingName = (original: string) => { const ext = fileExt(original); return `${Date.now()}-${randomBytes(8).toString('hex')}.${SAFE_EXTS.has(ext) ? ext : 'bin'}`; };
+/** `listingUpload.single('file')`, which also takes a large file sent in parts (lib/chunked-upload.ts). Use this on routes. */
+export const listingFile = withChunks(listingUpload.single('file'), { dir: DIR, filename: listingName, maxBytes: MAX_UPLOAD_BYTES });
 
 /** Order forms and listing sheets: a few megabytes of text, never a 5 GB file read into memory. */
 export const csvUpload = multer({

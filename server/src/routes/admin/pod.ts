@@ -4,6 +4,7 @@
  * production orders, purchase orders, payouts, and the program settings.
  * Everything here may show costs; the preflight router next door may not.
  */
+import pathMod from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
@@ -15,7 +16,7 @@ import {
   adjustRaisedForRun, cancelPurchaseOrder, cancelRetailerOrder, estimatePrintCost, lockCycle, moveListingCycle, publishCycle, reconcileRunPrinting, refreshSnapshot, reopenCycle, setListingStatus, uniqueCatalogKey, type ListingStatusKey,
 } from '../../lib/pod/catalog.js';
 import { listingInclude, loadListing, presentListing } from '../../lib/pod/present.js';
-import { deleteListingFile, isFileKind, listingUpload, rerunPreflight, restoreListingFileVersion, storeListingFile, storePublisherAsset, requireUploadType, UPLOAD_TYPES, csvUpload } from '../../lib/pod/files.js';
+import { deleteListingFile, isFileKind, listingUpload, rerunPreflight, restoreListingFileVersion, storeListingFile, storePublisherAsset, requireUploadType, UPLOAD_TYPES, csvUpload, listingFile } from '../../lib/pod/files.js';
 import { assignBarcode, barcodeSvg, expandBlock, loadBlock, normalizeBarcode, releaseBarcode } from '../../lib/pod/barcodes.js';
 import { RETURN_REASONS, decideReturn } from '../../lib/pod/returns.js';
 import { parseCsv } from '../../lib/pod/csv.js';
@@ -173,7 +174,7 @@ router.delete('/publishers/:id/members/:userId', async (req, res) => {
   res.json({ publisher: await publisherView(String(req.params.id)) });
 });
 
-router.post('/publishers/:id/assets', listingUpload.single('file'), async (req, res) => {
+router.post('/publishers/:id/assets', listingFile, async (req, res) => {
   if (!req.file) throw new HttpError(400, 'No file received');
   const kind = ['logo', 'marketing', 'press', 'other'].includes(String(req.body?.kind)) ? String(req.body.kind) : 'marketing';
   const asset = await storePublisherAsset({ partnerId: String(req.params.id), kind, title: req.body?.title ? String(req.body.title) : null, file: req.file, actor: actorOf(req), uploaderId: req.session?.sub });
@@ -195,6 +196,40 @@ router.delete('/publishers/:id/assets/:assetId', async (req, res) => {
 router.get('/publishers/applications/list', async (_req, res) => {
   const rows = await prisma.partnerApplication.findMany({ where: { platform: 'publisher' }, orderBy: { createdAt: 'desc' }, take: 200, include: { partner: { select: { id: true, name: true } } } });
   res.json({ applications: rows, pending: rows.filter((r) => r.status === 'PENDING').length });
+});
+
+/** The comic uploaded with an application: the PDF, to read in the browser or download. */
+router.get('/publishers/applications/:appId/sample', async (req, res) => {
+  const { samplePath, safeSampleName } = await import('../../lib/application-samples.js');
+  const app = await prisma.partnerApplication.findUnique({ where: { id: String(req.params.appId) }, select: { id: true, name: true, sampleFileName: true } });
+  if (!app?.sampleFileName) throw new HttpError(404, 'This application has no PDF.');
+  const file = samplePath(app.id);
+  if (!(await fsp.stat(file).catch(() => null))) throw new HttpError(404, 'The PDF is no longer on the server.');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${safeSampleName(app.sampleFileName, app.name)}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.sendFile(file);
+});
+
+/** One page of it as an image, for the reader in admin. Rendered on first view and kept. */
+router.get('/publishers/applications/:appId/sample/pages/:n', async (req, res) => {
+  const { samplePath, SAMPLES_DIR } = await import('../../lib/application-samples.js');
+  const { renderPage, pageCount } = await import('../../lib/pdf-preview.js');
+  const app = await prisma.partnerApplication.findUnique({ where: { id: String(req.params.appId) }, select: { id: true, sampleFileName: true, sampleFilePages: true } });
+  if (!app?.sampleFileName) throw new HttpError(404, 'This application has no PDF.');
+  const file = samplePath(app.id);
+  if (!(await fsp.stat(file).catch(() => null))) throw new HttpError(404, 'The PDF is no longer on the server.');
+  let pages = app.sampleFilePages;
+  if (!pages) { pages = await pageCount(file); await prisma.partnerApplication.update({ where: { id: app.id }, data: { sampleFilePages: pages } }); }
+  const n = Number(req.params.n);
+  if (!Number.isInteger(n) || n < 1 || n > pages) throw new HttpError(404, 'No such page.');
+  const dir = pathMod.join(SAMPLES_DIR, 'pages', app.id);
+  await fsp.mkdir(dir, { recursive: true });
+  const png = pathMod.join(dir, `${n}.png`);
+  if (!(await fsp.stat(png).catch(() => null))) await renderPage(file, n, png);
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('X-Sample-Pages', String(pages));
+  res.sendFile(png);
 });
 
 router.post('/publishers/applications/:appId/approve', async (req, res) => {
@@ -377,7 +412,7 @@ router.post('/listing-fees/:id/remind', async (req, res) => {
   res.json({ mail: await sendListingFeeEmail(String(req.params.id)) });
 });
 
-router.post('/listings/:id/files', listingUpload.single('file'), async (req, res) => {
+router.post('/listings/:id/files', listingFile, async (req, res) => {
   const kind = req.body?.kind;
   if (!isFileKind(kind)) throw new HttpError(400, 'Which file is this? cover, interior, cover_image or extra');
   if (!req.file) throw new HttpError(400, 'No file received');
@@ -553,7 +588,7 @@ router.patch('/cycles/:id', async (req, res) => {
   res.json({ cycle: await cycleView(c.id) });
 });
 
-router.post('/cycles/:id/catalog-file', listingUpload.single('file'), async (req, res) => {
+router.post('/cycles/:id/catalog-file', listingFile, async (req, res) => {
   if (!req.file) throw new HttpError(400, 'No file received');
   const c = await prisma.catalogCycle.findUnique({ where: { id: String(req.params.id) } });
   if (!c) { await fsp.unlink(req.file.path).catch(() => undefined); throw new HttpError(404, 'Cycle not found'); }

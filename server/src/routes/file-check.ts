@@ -8,6 +8,7 @@
  * fails or throws. Nothing is published, nothing is recorded in the
  * database, and no MediaFile row is created.
  */
+import { withChunks } from '../lib/chunked-upload.js';
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
@@ -46,7 +47,9 @@ router.get('/formats', (_req, res) => {
   });
 });
 
-router.post('/', limiter, upload.single('file'), async (req, res) => {
+const checkFile = withChunks(upload.single('file'), { dir: CHECK_DIR, filename: () => `${Date.now()}-${randomBytes(8).toString('hex')}.pdf`, maxBytes: MAX_UPLOAD_BYTES });
+
+router.post('/', limiter, checkFile, async (req, res) => {
   const file = req.file;
   if (!file) throw new HttpError(400, 'Choose a PDF to check.');
   try {

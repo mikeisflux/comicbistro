@@ -1,5 +1,6 @@
 // Express 5 forwards async rejections from handlers/middleware to the error
 // handler natively — no express-async-errors patch needed.
+import { chunkedRouter } from './lib/chunked-upload.js';
 import { startManagerStatements } from './lib/manager-statements.js';
 import express from 'express';
 import helmet from 'helmet';
@@ -95,6 +96,7 @@ app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/contact', contactRoutes);
 // The public File Checker: a PDF is read and deleted, never stored (routes/file-check.ts).
+app.use('/api/uploads/chunked', chunkedRouter);
 app.use('/api/file-check', fileCheckRoutes);
 // Stable, never-expiring URLs for stored files (signs R2 links on demand).
 app.use('/api/files', fileRoutes);

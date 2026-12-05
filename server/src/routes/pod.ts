@@ -8,6 +8,11 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
+import multer from 'multer';
+import path from 'node:path';
+import { withChunks } from '../lib/chunked-upload.js';
+import { randomBytes } from 'node:crypto';
+import { SAMPLE_MAX_BYTES, SAMPLES_PENDING, claimSample, ensureSampleDirs, inspectSample, pendingSample, sweepPendingSamples } from '../lib/application-samples.js';
 import { prisma } from '../db.js';
 import { HttpError } from '../middleware/error.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -16,7 +21,7 @@ import type { ListingStatusKey } from '../lib/pod/catalog.js';
 import { getPodSettings, publicPodSettings } from '../lib/pod/settings.js';
 import { CYCLE_STATUS_LABELS, FORMATS, LISTING_STATUS_LABELS, PARTNER_EDITABLE, cancelRetailerOrder, currentPublisherCycle, currentRetailerCycle, cycleItems, cycleOrderingOpen, deriveCatalogKey, moveListingCycle, priceRetailerBasket, reconcileRunPrinting, setListingStatus, uniqueCatalogKey } from '../lib/pod/catalog.js';
 import { listingInclude, loadListing, presentListing, presentPublicListing } from '../lib/pod/present.js';
-import { UPLOAD_TYPES, csvUpload, deleteListingFile, isFileKind, listingUpload, requireUploadType, restoreListingFileVersion, storeListingFile, storePublisherAsset } from '../lib/pod/files.js';
+import { UPLOAD_TYPES, csvUpload, deleteListingFile, isFileKind, listingUpload, requireUploadType, restoreListingFileVersion, storeListingFile, storePublisherAsset, listingFile } from '../lib/pod/files.js';
 import { assignBarcode, barcodeSvg, normalizeBarcode } from '../lib/pod/barcodes.js';
 import { RETURN_REASONS, requestReturn, returnAllowance } from '../lib/pod/returns.js';
 import { estimatePrintCost } from '../lib/pod/catalog.js';
@@ -104,20 +109,65 @@ router.get('/publishers/:slug', async (req, res) => {
   res.json({ publisher: { ...p, logoUrl: p.logo?.url ?? null }, listings: rows.map(presentPublicListing) });
 });
 
+// The comic for the jury is uploaded on its own, before the form is sent: it can be large.
+await ensureSampleDirs().catch(() => undefined);
+const sampleUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, SAMPLES_PENDING),
+    filename: (_req, _file, cb) => cb(null, `${randomBytes(16).toString('hex')}.pdf`),
+  }),
+  limits: { fileSize: SAMPLE_MAX_BYTES, files: 1 },
+});
+const sampleFile = withChunks(sampleUpload.single('file'), { dir: SAMPLES_PENDING, filename: () => `${randomBytes(16).toString('hex')}.pdf`, maxBytes: SAMPLE_MAX_BYTES });
+const sampleLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 12, standardHeaders: true, legacyHeaders: false });
+
+router.post('/apply/sample', sampleLimiter, (req, res, next) => {
+  sampleFile(req, res, (err: unknown) => {
+    if (err instanceof HttpError) return next(err);
+    if (err) return next(new HttpError(400, (err as { code?: string }).code === 'LIMIT_FILE_SIZE' ? `That file is over ${Math.round(SAMPLE_MAX_BYTES / 1024 / 1024)} MB. Export a smaller PDF (screen quality is fine for judging) or give us a link instead.` : 'The upload did not finish. Please try again.'));
+    next();
+  });
+}, async (req, res) => {
+  const file = req.file;
+  // The id is the stored file's own name, however the bytes arrived.
+  const id = file ? path.basename(file.filename, '.pdf') : '';
+  if (!file || !/^[a-f0-9]{32}$/.test(id)) throw new HttpError(400, 'Choose a PDF to upload.');
+  void sweepPendingSamples();
+  try {
+    const info = await inspectSample(file.path);
+    res.status(201).json({ id, name: file.originalname.slice(0, 200), size: file.size, pages: info.pages });
+  } catch (e) {
+    await fs.unlink(file.path).catch(() => undefined);
+    throw new HttpError(400, e instanceof Error ? e.message : 'That file could not be read.');
+  }
+});
+
 router.post('/apply/publisher', applyLimiter, async (req, res) => {
   const body = z.object({ name: str(160), contactName: str(120), contactEmail: z.string().trim().email(), website: opt(200), titles: opt(2000), message: opt(4000), fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS', 'BOTH']).optional(),
     // The jury needs these: how much is finished, and where to read it.
     finishedIssues: z.coerce.number({ message: 'Tell us how many issues are finished' }).int().min(0).max(999),
-    sampleUrl: z.string().trim().min(4, 'Give us a link where we can read the work').max(500),
+    // The work itself: a PDF uploaded on the form, a link, or both. At least one.
+    sampleUrl: opt(500),
+    sampleFileId: z.string().regex(/^[a-f0-9]{32}$/).nullable().optional(),
+    sampleFileName: opt(200),
+    sampleFilePages: z.coerce.number().int().min(1).max(5000).nullable().optional(),
     salesHistory: opt(2000),
   }).parse(req.body);
+  const sample = body.sampleFileId ? await pendingSample(body.sampleFileId) : null;
+  if (body.sampleFileId && !sample) throw new HttpError(400, 'We no longer have the PDF you uploaded. Please upload it again.');
+  if (!sample && !(body.sampleUrl && body.sampleUrl.length >= 4)) throw new HttpError(400, 'Upload a PDF of one of your comics, or give us a link where we can read it.');
   const pending = await prisma.partnerApplication.findFirst({ where: { contactEmail: { equals: body.contactEmail, mode: 'insensitive' }, status: 'PENDING' } });
   if (pending) throw new HttpError(409, 'There is already an application waiting for that email. We will be in touch; reply to our email if you want to add anything.');
   const app = await prisma.partnerApplication.create({ data: {
-    name: body.name, contactName: body.contactName, contactEmail: body.contactEmail, platform: 'publisher', website: body.website ?? null, scopes: ['pod'], finishedIssues: body.finishedIssues, sampleUrl: body.sampleUrl, salesHistory: body.salesHistory ?? null,
+    name: body.name, contactName: body.contactName, contactEmail: body.contactEmail, platform: 'publisher', website: body.website ?? null, scopes: ['pod'], finishedIssues: body.finishedIssues, sampleUrl: body.sampleUrl || null, salesHistory: body.salesHistory ?? null,
+    ...(sample ? { sampleFileName: body.sampleFileName || 'comic.pdf', sampleFileSize: sample.size, sampleFilePages: body.sampleFilePages ?? null } : {}),
     message: [body.message, body.titles ? `Titles: ${body.titles}` : null, body.fulfillment ? `Fulfillment: ${body.fulfillment}` : null].filter(Boolean).join('\n\n') || null,
     ipAddress: req.ip ?? null, userAgent: req.get('user-agent')?.slice(0, 300) ?? null,
   } });
+  if (sample && body.sampleFileId) {
+    // If the move fails the application still stands; it just has no PDF attached.
+    await claimSample(body.sampleFileId, app.id).catch(async () => { await prisma.partnerApplication.update({ where: { id: app.id }, data: { sampleFileName: null, sampleFileSize: null, sampleFilePages: null } }); });
+  }
   void notifyStaffPublisherApplied(app.id);
   void sendPublisherApplicationReceivedEmail(app.id);
   res.status(201).json({ ok: true, id: app.id });
@@ -383,7 +433,7 @@ partner.post('/listings/:id/withdraw', async (req, res) => {
   res.json({ listing: presentListing((await loadListing(l.id))!, 'partner') });
 });
 
-partner.post('/listings/:id/files', listingUpload.single('file'), async (req, res) => {
+partner.post('/listings/:id/files', listingFile, async (req, res) => {
   const discard = () => (req.file ? fs.unlink(req.file.path).catch(() => undefined) : Promise.resolve());
   const l = await ownListing(req).catch(async (e) => { await discard(); throw e; });
   const kind = req.body?.kind;
@@ -422,7 +472,7 @@ partner.patch('/profile', async (req, res) => {
   res.json({ ok: true });
 });
 
-partner.post('/assets', listingUpload.single('file'), async (req, res) => {
+partner.post('/assets', listingFile, async (req, res) => {
   if (!req.file) throw new HttpError(400, 'No file received');
   const kind = ['logo', 'marketing', 'press', 'other'].includes(String(req.body?.kind)) ? String(req.body.kind) : 'marketing';
   const asset = await storePublisherAsset({ partnerId: partnerId(req), kind, title: req.body?.title ? String(req.body.title) : null, file: req.file, actor: actorOf(req), uploaderId: req.session!.sub });
@@ -815,7 +865,7 @@ retailer.post('/follow', async (req, res) => {
   res.json({ followedPartnerIds: next });
 });
 
-retailer.post('/resale-certificate', listingUpload.single('file'), async (req, res) => {
+retailer.post('/resale-certificate', listingFile, async (req, res) => {
   const r = retailerOf(req);
   if (!req.file) throw new HttpError(400, 'No file received');
   await requireUploadType(req.file, UPLOAD_TYPES.pdfOrImage, 'The resale certificate');

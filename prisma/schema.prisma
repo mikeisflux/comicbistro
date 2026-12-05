@@ -273,6 +273,10 @@ model PartnerApplication {
   // Juried review: how much of the title is finished, where staff can read it, and its track record.
   finishedIssues         Int?
   sampleUrl              String?
+  /// The comic uploaded with the application (kept privately; see lib/application-samples.ts).
+  sampleFileName         String?
+  sampleFileSize         Int?
+  sampleFilePages        Int?
   salesHistory           String?
   status                 PartnerApplicationStatus @default(PENDING)
   reviewer               User?                    @relation("ApplicationReviewer", fields: [reviewerId], references: [id])

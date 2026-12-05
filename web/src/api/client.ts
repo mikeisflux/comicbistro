@@ -1,3 +1,4 @@
+import { chunkLargeFile } from './chunked';
 import { viewAsHeaders } from '../lib/view-as';
 import { captchaActionFor, captchaToken } from '../lib/captcha';
 
@@ -32,7 +33,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** A multipart POST (files + fields); the browser sets the content type and boundary. */
-async function requestForm<T>(path: string, form: FormData): Promise<T> {
+async function requestForm<T>(path: string, form: FormData, onProgress?: (percent: number) => void): Promise<T> {
+  // A large file goes up in parts first; the form then carries its id (see api/chunked.ts).
+  try { form = await chunkLargeFile(form, onProgress); }
+  catch (e) { throw new ApiError(0, e instanceof Error ? e.message : 'The upload failed.', null); }
   const res = await fetch(`${BASE}${path}`, { method: 'POST', credentials: 'include', headers: path.startsWith('/pod') ? viewAsHeaders() : {}, body: form });
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }));
@@ -43,7 +47,7 @@ async function requestForm<T>(path: string, form: FormData): Promise<T> {
 
 export const api = {
   get: <T>(p: string) => request<T>(p),
-  postForm: <T>(p: string, form: FormData) => requestForm<T>(p, form),
+  postForm: <T>(p: string, form: FormData, onProgress?: (percent: number) => void) => requestForm<T>(p, form, onProgress),
   post: <T>(p: string, body?: unknown) =>
     request<T>(p, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
   put: <T>(p: string, body?: unknown) =>
