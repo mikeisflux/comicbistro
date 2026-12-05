@@ -19,14 +19,30 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
-import { commissionLines, getCardFeeRate, getDefaultManagerId, getRotation, managerSummary, nextInRotation, overview, paymentsReceived, publisherBalances, reassignShopsOf, receivables, setCardFeeRate, setDefaultManagerId, setRotation, type Range } from '../../lib/accounting.js';
+import { managerIds, readManagerProfile, commissionLines, getCardFeeRate, getDefaultManagerId, getRotation, managerSummary, nextInRotation, overview, paymentsReceived, publisherBalances, reassignShopsOf, receivables, setCardFeeRate, setDefaultManagerId, setRotation, type Range } from '../../lib/accounting.js';
 import { randomBytes } from 'node:crypto';
 import { closeMonth, lastMonth, listStatements, payStatement, reopenStatementOfPayout, statementsDue } from '../../lib/manager-statements.js';
 import { getBookSchedule, setBookSchedule } from '../../lib/book-terms.js';
+import { PayoutInputError, payoutAccessLog, payoutSummaries, payoutSummary, revealPayoutAccount, savePayoutAccount, type PayoutOwner } from '../../lib/payout-accounts.js';
 import { hashPassword } from '../../lib/password.js';
 import { sendActivationEmail } from '../../lib/email-verification.js';
 
 const router = Router();
+
+/**
+ * A manager never sees another manager's money. These routes show every
+ * manager's commission, statements, payouts and payout details, so a manager
+ * who is not an owner (an admin) is kept out of them even if they hold the
+ * Accounting permission; their own figures are on /admin/my-commission.
+ */
+const PEER_FINANCE = /^\/(directory|managers|statements|payouts|payout-accounts\/manager)(\/|$)/;
+router.use(async (req, _res, next) => {
+  if (!PEER_FINANCE.test(req.path) || req.session?.role === 'ADMIN') return next();
+  const me = await prisma.user.findUnique({ where: { id: req.session!.sub }, select: { isManager: true } });
+  if (me?.isManager || (await managerIds()).has(req.session!.sub)) return next(new HttpError(403, 'Managers see their own commission and payouts under My commission. Other managers\' figures are kept private.'));
+  next();
+});
+
 
 function rangeOf(req: Request): Range {
   const d = (v: unknown, end: boolean) => {
@@ -68,7 +84,7 @@ router.get('/managers', async (req, res) => { res.json({ managers: await manager
 export async function managerDetail(id: string, range: Range) {
   const fallback = await getDefaultManagerId();
   const [user, paid, pending, payouts, shops] = await Promise.all([
-    prisma.user.findUnique({ where: { id }, select: { id: true, firstName: true, lastName: true, email: true, role: true } }),
+    prisma.user.findUnique({ where: { id }, select: { id: true, firstName: true, lastName: true, email: true, role: true, active: true, isManager: true, managerProfile: true, passwordSetAt: true, lastLoginAt: true, createdAt: true } }),
     commissionLines({ paid: true, range }),
     commissionLines({ paid: false }),
     prisma.managerPayout.findMany({ where: { managerId: id }, orderBy: { paidAt: 'desc' } }),
@@ -81,7 +97,9 @@ export async function managerDetail(id: string, range: Range) {
     const mine = lines.filter((l) => l.retailerId === s.id);
     return { ...s, viaDefault: s.managerId === null, orders: mine.length, booksCents: mine.reduce((n, l) => n + l.booksCents, 0), commissionCents: mine.reduce((n, l) => n + l.commissionCents, 0), pendingCents: open.filter((l) => l.retailerId === s.id).reduce((n, l) => n + l.commissionCents, 0) };
   });
-  return { user, lines, pending: open, payouts, shops: byShop };
+  const rotation = await getRotation();
+  const { managerProfile, ...who } = user;
+  return { user: who, profile: readManagerProfile(managerProfile), inRotation: rotation.includes(id), rotationPosition: rotation.indexOf(id) + 1, isDefault: fallback === id, lines, pending: open, payouts, shops: byShop };
 }
 
 router.get('/managers/:id', async (req, res) => { res.json(await managerDetail(String(req.params.id), rangeOf(req))); });
@@ -105,6 +123,28 @@ router.get('/people', async (_req, res) => {
 });
 
 const managerId = z.object({ managerId: z.string().min(1).max(40).nullable() });
+/** What a manager needs to do the job: a staff account with Distribution. Never Accounting or Users. */
+export const MANAGER_PERMISSIONS = ['pod'];
+
+/**
+ * Give an account what a manager needs. A plain customer account becomes
+ * staff; an account that belongs to a publisher or a comic shop cannot be a
+ * manager (it would be staff and a customer of ours at once).
+ */
+async function grantManagerAccess(id: string, by: string | null): Promise<string> {
+  const u = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, active: true, permissions: true, partnerId: true, retailerId: true } });
+  if (!u) throw new HttpError(404, 'Account not found');
+  if (!u.active) throw new HttpError(409, 'That account is disabled. Enable it under Users & access first.');
+  if (u.role === 'ADMIN') return u.id;
+  if (u.role === 'CUSTOMER' && (u.partnerId || u.retailerId)) throw new HttpError(409, 'That account belongs to a publisher or a comic shop, so it cannot also be a manager. Use a different email address for their manager account.');
+  const permissions = [...new Set([...(u.permissions ?? []), ...MANAGER_PERMISSIONS])];
+  if (u.role !== 'STAFF' || permissions.length !== (u.permissions ?? []).length) {
+    await prisma.user.update({ where: { id }, data: { role: 'STAFF', permissions } });
+    await prisma.userEvent.create({ data: { userId: id, actorEmail: by, action: 'access_changed', details: { reason: 'made a manager', role: 'STAFF', permissions } } }).catch(() => undefined);
+  }
+  return u.id;
+}
+
 async function assertManager(id: string | null) {
   if (!id) return;
   const u = await prisma.user.findUnique({ where: { id }, select: { role: true, active: true } });
@@ -157,17 +197,70 @@ router.post('/managers', async (req, res) => {
   const body = z.object({ email: z.string().trim().toLowerCase().email(), firstName: z.string().trim().max(100).optional(), lastName: z.string().trim().max(100).optional() }).parse(req.body);
   let user = await prisma.user.findUnique({ where: { email: body.email } });
   let invited = false; let inviteError: string | null = null;
-  if (user && user.role === 'CUSTOMER') throw new HttpError(409, 'That email belongs to a customer, publisher or shop account. A manager needs a staff account: use a different email, or change the account\'s role under Users & access.');
-  if (user && !user.active) throw new HttpError(409, 'That account is disabled. Enable it under Users & access first.');
+  if (user) user = await prisma.user.findUnique({ where: { id: await grantManagerAccess(user.id, req.session?.email ?? null) } });
   if (!user) {
     user = await prisma.user.create({ data: { email: body.email, firstName: body.firstName || null, lastName: body.lastName || null, role: 'STAFF', permissions: ['pod'], passwordHash: await hashPassword(randomBytes(24).toString('base64url')), passwordSetAt: null, createdBy: req.session?.email ?? null } });
     await prisma.userEvent.create({ data: { userId: user.id, actorEmail: req.session?.email ?? null, action: 'created', details: { as: 'manager' } } }).catch(() => undefined);
     const mail = await sendActivationEmail(user);
     invited = mail.sent; inviteError = mail.sent ? null : mail.error ?? 'not sent';
   }
+  if (!user) throw new HttpError(404, 'Account not found');
+  if (!user.isManager) await prisma.user.update({ where: { id: user.id }, data: { isManager: true } });
   const rotation = await getRotation();
   if (!rotation.includes(user.id)) await setRotation([...rotation, user.id]);
   res.status(201).json({ manager: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName }, created: invited || inviteError !== null, invited, inviteError, rotation: await getRotation() });
+});
+
+/** The Managers page: every manager with their money, how they are paid, and where they stand in the rotation. */
+router.get('/directory', async (req, res) => {
+  const [rows, rotation, next, due] = await Promise.all([managerSummary(rangeOf(req)), getRotation(), nextInRotation(), prisma.managerStatement.findMany({ where: { status: 'DUE' }, select: { managerId: true, earnedCents: true, dueAt: true } })]);
+  const users = await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.id).filter((x): x is string => !!x) } }, select: { id: true, role: true, active: true, isManager: true, managerProfile: true, passwordSetAt: true, lastLoginAt: true } });
+  const now = new Date();
+  const accounts = await payoutSummaries('user', users.map((u) => u.id));
+  res.json({
+    next, rotation, defaultManagerId: await getDefaultManagerId(),
+    managers: rows.map((r) => {
+      const u = users.find((x) => x.id === r.id);
+      const mine = due.filter((d) => d.managerId === r.id);
+      const profile = readManagerProfile(u?.managerProfile);
+      return { ...r, role: u?.role ?? null, active: u?.active ?? false, isManager: u?.isManager ?? false, activated: !!u?.passwordSetAt, lastLoginAt: u?.lastLoginAt ?? null,
+        inRotation: !!r.id && rotation.includes(r.id), rotationPosition: r.id ? rotation.indexOf(r.id) + 1 : 0, isNext: !!r.id && next === r.id,
+        payoutDisplay: (r.id && accounts.get(r.id)?.display) || '', payoutReady: !!(r.id && accounts.get(r.id)?.ready), taxFormOnFile: profile.taxFormOnFile,
+        statementDueCents: mine.reduce((n, d) => n + d.earnedCents, 0), statementLateCents: mine.filter((d) => d.dueAt < now).reduce((n, d) => n + d.earnedCents, 0) };
+    }),
+  });
+});
+
+/** How a manager is paid, and what we keep on file about them. */
+router.put('/managers/:id/profile', async (req, res) => {
+  const body = z.object({ taxFormOnFile: z.boolean().default(false), startedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).default(''), phone: z.string().trim().max(40).default(''), notes: z.string().trim().max(2000).default('') }).parse(req.body);
+  const id = String(req.params.id);
+  await assertManager(id);
+  await prisma.user.update({ where: { id }, data: { managerProfile: body } });
+  await prisma.userEvent.create({ data: { userId: id, actorEmail: req.session?.email ?? null, action: 'manager_profile_changed', details: {} } }).catch(() => undefined);
+  res.json({ profile: readManagerProfile(body) });
+});
+
+/** Make an existing staff or admin account a manager, or take the title away. Admins only. */
+router.put('/managers/:id/status', async (req, res) => {
+  if (req.session?.role !== 'ADMIN') throw new HttpError(403, 'Only an admin can make someone a manager or take that away.');
+  const body = z.object({ isManager: z.boolean(), inRotation: z.boolean().optional() }).parse(req.body);
+  const id = String(req.params.id);
+  const rotation = await getRotation();
+  if (body.isManager) {
+    await grantManagerAccess(id, req.session?.email ?? null);
+    await prisma.user.update({ where: { id }, data: { isManager: true } });
+    if (body.inRotation === true && !rotation.includes(id)) await setRotation([...rotation, id]);
+    if (body.inRotation === false && rotation.includes(id)) await setRotation(rotation.filter((x) => x !== id));
+  } else {
+    const shops = await prisma.retailer.count({ where: { managerId: id, status: { not: 'ARCHIVED' } } });
+    if (shops > 0) throw new HttpError(409, `They still have ${shops} comic shop${shops === 1 ? '' : 's'}. Hand off their shops first, then remove them as a manager.`);
+    if ((await getDefaultManagerId()) === id) throw new HttpError(409, 'They are the default manager. Choose a different default manager first.');
+    if (rotation.includes(id)) await setRotation(rotation.filter((x) => x !== id));
+    await prisma.user.update({ where: { id }, data: { isManager: false } });
+  }
+  await prisma.userEvent.create({ data: { userId: id, actorEmail: req.session?.email ?? null, action: body.isManager ? 'made_manager' : 'manager_removed', details: {} } }).catch(() => undefined);
+  res.json({ ok: true, isManager: body.isManager, rotation: await getRotation() });
 });
 
 /** A manager is leaving: take them out of the rotation and deal their shops to the others in turn. */
@@ -222,6 +315,30 @@ router.put('/book-schedule', async (req, res) => {
   if (req.session?.role !== 'ADMIN') throw new HttpError(403, 'Only an admin can change the trade and hardcover terms.');
   const body = z.object({ active: z.boolean(), criticalBlastPercent: z.coerce.number().min(0).max(99), distributionCharge: z.boolean(), note: z.string().trim().max(500).default('') }).parse(req.body);
   res.json({ schedule: await setBookSchedule({ active: body.active, criticalBlastBps: Math.round(body.criticalBlastPercent * 100), distributionCharge: body.distributionCharge, note: body.note }, req.session?.email ?? null) });
+});
+
+// ---- Payout details: how a publisher or a manager is paid ------------------
+
+const ownerOf = (req: Request): PayoutOwner => {
+  const kind = String(req.params.kind); const id = String(req.params.id);
+  if (kind === 'publisher') return { partnerId: id };
+  if (kind === 'manager') return { userId: id };
+  throw new HttpError(404, 'Not found');
+};
+const actorOfReq = (req: Request) => ({ email: req.session?.email ?? null, ip: req.ip ?? null });
+const payoutFail = (e: unknown): never => { throw e instanceof PayoutInputError ? new HttpError(400, e.message) : e instanceof Error ? new HttpError(400, e.message) : e; };
+
+router.get('/payout-accounts/:kind/:id', async (req, res) => {
+  const owner = ownerOf(req);
+  res.json({ account: await payoutSummary(owner).catch(payoutFail), log: await payoutAccessLog(owner), canReveal: req.session?.role === 'ADMIN' });
+});
+router.put('/payout-accounts/:kind/:id', async (req, res) => {
+  res.json({ account: await savePayoutAccount(ownerOf(req), req.body ?? {}, actorOfReq(req)).catch(payoutFail) });
+});
+/** Full account numbers, to send a payment. Admins only, and every look is logged. */
+router.post('/payout-accounts/:kind/:id/reveal', async (req, res) => {
+  if (req.session?.role !== 'ADMIN') throw new HttpError(403, 'Only an admin can see full payout details.');
+  res.json({ details: await revealPayoutAccount(ownerOf(req), actorOfReq(req)).catch(payoutFail) });
 });
 
 export default router;

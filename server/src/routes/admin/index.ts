@@ -37,12 +37,25 @@ router.get('/my-commission', async (req, res) => {
   const { getRotation, getDefaultManagerId } = await import('../../lib/accounting.js');
   const { prisma } = await import('../../db.js');
   const me = req.session!.sub;
-  const isManager = (await getRotation()).includes(me) || (await getDefaultManagerId()) === me || (await prisma.retailer.count({ where: { managerId: me } })) > 0;
+  const { managerIds } = await import('../../lib/accounting.js');
+  const isManager = (await managerIds()).has(me);
   if (!isManager) return res.json({ isManager: false });
   const d = (v: unknown, end: boolean) => { const s = String(v ?? ''); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T${end ? '23:59:59.999' : '00:00:00.000'}Z`) : null; };
   const [period, all] = await Promise.all([managerDetail(me, { from: d(req.query.from, false), to: d(req.query.to, true) }), managerDetail(me, { from: null, to: null })]);
   const { listStatements } = await import('../../lib/manager-statements.js');
   res.json({ isManager: true, ...period, earnedAllCents: all.lines.reduce((n, l) => n + l.commissionCents, 0), statements: await listStatements(me) });
+});
+/** A manager's own payout details. Masked once saved; only they and the admins can change them. */
+router.get('/my-payout-account', async (req, res) => {
+  const { payoutSummary } = await import('../../lib/payout-accounts.js');
+  res.json({ account: await payoutSummary({ userId: req.session!.sub }) });
+});
+router.put('/my-payout-account', async (req, res) => {
+  const { savePayoutAccount, PayoutInputError } = await import('../../lib/payout-accounts.js');
+  const { managerIds } = await import('../../lib/accounting.js');
+  if (!(await managerIds()).has(req.session!.sub)) return res.status(403).json({ error: 'Only managers keep payout details here.' });
+  try { res.json({ account: await savePayoutAccount({ userId: req.session!.sub }, req.body ?? {}, { email: req.session!.email ?? null, ip: req.ip ?? null }) }); }
+  catch (e) { if (e instanceof PayoutInputError) return res.status(400).json({ error: e.message }); throw e; }
 });
 router.use('/accounting', requirePermission('accounting'), accounting);
 // Labels serve both the shop and Distribution; the router checks the permission per order.

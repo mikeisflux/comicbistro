@@ -126,7 +126,7 @@ export async function closeMonth(period: string, opts: { notify?: boolean } = {}
          <p>These managers are owed their distribution charge for ${esc(mo.label)}. It is due on or before <strong>${esc(dayLabel(mo.dueAt))}</strong>.</p>
          <table style="border-collapse:collapse;margin:.5rem 0 1rem">${rows}<tr><td style="padding:.5rem .8rem 0 0;border-top:1px solid #ddd">Total</td><td style="padding:.5rem 0 0;border-top:1px solid #ddd;text-align:right"><strong>${esc(money(total))}</strong></td></tr></table>
          <p>Send each payment the way you normally do, then mark the statement paid so the manager is told and the books stay right.</p>
-         ${btn(`${base}/admin/accounting?tab=managers`, 'Open the statements')}`, 'manager-statement-staff');
+         ${btn(`${base}/admin/managers?tab=statements`, 'Open the statements')}`, 'manager-statement-staff');
     }
   }
   return { period, label: mo.label, created, updated, totalCents: all.reduce((n, s) => n + s.earnedCents, 0), statements: all.map((s) => ({ id: s.id, manager: personName(s.manager), earnedCents: s.earnedCents, status: s.status })) };
@@ -159,7 +159,7 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
        <p>The agreement has each manager paid within 15 days after the month ends. Still to pay:</p>
        <table style="border-collapse:collapse;margin:.5rem 0 1rem">${rows}</table>
        <p>Send each payment, then mark the statement paid. These reminders stop once nothing is waiting.</p>
-       ${btn(`${base}/admin/accounting?tab=managers`, 'Open the statements')}`, 'manager-statement-reminder')) sent++;
+       ${btn(`${base}/admin/managers?tab=statements`, 'Open the statements')}`, 'manager-statement-reminder')) sent++;
   }
   // Only count the reminder as given if somebody received it.
   if (sent) for (const s of moved) await prisma.managerStatement.update({ where: { id: s.id }, data: { reminderStage: stageOf(s.dueAt, now) } });

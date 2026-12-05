@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { api, formatMoney } from '../../api/client';
 import { StatementStatus, type Statement } from './AccountingExtras';
+import { PayoutAccountCard } from '../../components/PayoutAccountCard';
 
 interface Mine {
   isManager: boolean;
@@ -56,7 +57,8 @@ export function MyCommission() {
         <div className="stat"><div className="label">Owed to you now</div><div className="value" style={{ color: owed > 0 ? '#15803d' : 'inherit' }}>{formatMoney(owed)}</div></div>
         <div className="stat"><div className="label">Still to come</div><div className="value">{formatMoney(pending.reduce((n, l) => n + l.commissionCents, 0))}</div><div className="muted" style={{ fontSize: '.78rem' }}>on invoices your shops have not paid</div></div>
       </div>
-      <div className="admin-card" style={{ marginTop: '1rem' }} data-testid="my-statements">
+      <div style={{ margin: '1rem 0' }}><PayoutAccountCard path="/admin/my-payout-account" who="you" /></div>
+      <div className="admin-card" data-testid="my-statements">
         <h3 style={{ marginTop: 0 }}>Your monthly statements</h3>
         <p className="muted" style={{ fontSize: '.85rem', maxWidth: 760 }}>Each month is closed when it ends and paid on or before the 15th of the next month. You are emailed the statement, and again when the payment is sent.</p>
         {(data.statements ?? []).length === 0 ? <p className="muted">No statements yet. Your first one arrives after the first month with paid orders.</p> : (

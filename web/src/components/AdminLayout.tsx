@@ -130,6 +130,7 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
 
         {(show('accounting') || waiting.manager) && <div className="nav-group">Money</div>}
         {show('accounting') && <Item to="/admin/accounting">Accounting</Item>}
+        {show('accounting') && !(waiting.manager && user?.role !== 'ADMIN') && <Item to="/admin/managers">Managers</Item>}
         {waiting.manager && <Item to="/admin/my-commission">My commission</Item>}
 
         {(show('email') || show('marketing') || show('products')) && <div className="nav-group">Communication</div>}

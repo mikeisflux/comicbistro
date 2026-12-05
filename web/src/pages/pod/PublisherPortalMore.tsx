@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Upload, Trash2, RotateCcw, Barcode as BarcodeIcon, Printer, FileText, Download, ExternalLink, Image as ImageIcon, Search } from 'lucide-react';
 import { api } from '../../api/client';
+import { PayoutAccountCard } from '../../components/PayoutAccountCard';
 import { money, dateShort, dateTime, fileSize, ASSET_KINDS, BARCODE_STATUS, PRODUCTION_STATUS, type PublicSettings, type PreflightResult } from '../../lib/pod';
 import { Barcode, DropZone, Empty, Kpi, Pill, PreflightReport, Thumb, TonePill, errText, useFlash, useLoad } from '../../components/pod/ui';
 
@@ -122,10 +123,7 @@ export function PublisherProfile() {
             <div className="field" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.6rem' }}><div className="field"><label>State</label><input value={form.region} onChange={set('region')} /></div><div className="field"><label>ZIP</label><input value={form.postalCode} onChange={set('postalCode')} /></div></div>
             <div className="field span-2"><label>Outside printer <span className="dim">if you ship titles yourself</span></label><input value={form.printerInfo} onChange={set('printerInfo')} placeholder="Who prints your publisher-shipped titles, and a contact" /></div>
           </div></div>
-          <div className="panel"><h3>Payouts</h3><div className="form-grid" style={{ marginTop: '.5rem' }}>
-            <div className="field"><label>How you'd like to be paid</label><select value={form.payoutMethod} onChange={set('payoutMethod')}><option value="">—</option><option value="bank">Bank transfer (ACH)</option><option value="paypal">PayPal</option><option value="check">Check</option><option value="zelle">Zelle</option><option value="other">Other</option></select></div>
-            <div className="field"><label>Details <span className="dim">PayPal email, payee name, last four of the account</span></label><input value={form.payoutDetails} onChange={set('payoutDetails')} /><span className="hint">Never put a full account number here; we confirm bank details by phone.</span></div>
-          </div></div>
+          <PayoutAccountCard path="/pod/publisher/payout-account" who="you" />
         </div>
         <aside className="stack">
           <div className="panel accent"><h3>Logo</h3>

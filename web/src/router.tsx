@@ -17,6 +17,7 @@ import { FileCheck } from './pages/FileCheck';
 import { CrashScreen } from './components/CrashScreen';
 import { AdminSentinel } from './pages/admin/Sentinel';
 import { AdminAccounting } from './pages/admin/Accounting';
+import { AdminManagers } from './pages/admin/Managers';
 import { MyCommission } from './pages/admin/MyCommission';
 import { Copyright, Privacy, Returns, Terms } from './pages/Legal';
 import { Specs } from './pages/Specs';
@@ -202,6 +203,7 @@ export const router = createBrowserRouter([
       { path: 'coupons', element: <AdminCoupons /> },
       { path: 'shop', element: <AdminShop /> },
       { path: 'accounting', element: <AdminAccounting /> },
+      { path: 'managers', element: <AdminManagers /> },
       { path: 'my-commission', element: <MyCommission /> },
       { path: 'settings', element: <AdminSettings /> },
       { path: 'security', element: <AdminSecurity /> },

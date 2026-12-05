@@ -6,13 +6,13 @@
  * actually paid out to a manager.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { api, formatMoney } from '../../api/client';
 import { errorMessage, useConfirm, useToast } from '../../components/admin/ui';
-import { BooksTab, MonthlyStatements, type StatementsDue } from './AccountingExtras';
+import { BooksTab, type StatementsDue } from './AccountingExtras';
 
-type Tab = 'overview' | 'payments' | 'receivables' | 'publishers' | 'managers' | 'shops' | 'books';
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['payments', 'Payments in'], ['receivables', 'Unpaid invoices'], ['publishers', 'Publisher payouts'], ['managers', 'Manager commission'], ['shops', 'Shops & managers'], ['books', 'Trades & hardcovers']];
+type Tab = 'overview' | 'payments' | 'receivables' | 'publishers' | 'books';
+const TABS: [Tab, string][] = [['overview', 'Overview'], ['payments', 'Payments in'], ['receivables', 'Unpaid invoices'], ['publishers', 'Publisher payouts'], ['books', 'Trades & hardcovers']];
 
 interface Overview {
   receivedCents: number; receivedBySource: { source: string; label: string; cents: number }[]; paymentCount: number;
@@ -39,6 +39,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const nameOf = (p: { firstName: string | null; lastName: string | null; email: string }) => [p.firstName, p.lastName].filter(Boolean).join(' ') || p.email;
 
 /** Date presets: this month, this quarter (a catalog cycle), this year, everything. */
+export const accountingPresets = (): { key: string; label: string; from: string; to: string }[] => presets();
 function presets(): { key: string; label: string; from: string; to: string }[] {
   const now = new Date();
   const y = now.getUTCFullYear(); const m = now.getUTCMonth(); const q = Math.floor(m / 3) * 3;
@@ -63,7 +64,10 @@ export function AdminAccounting() {
   const [to, setTo] = useState(() => presets()[2]!.to);
   const qs = `${from ? `from=${from}` : ''}${from && to ? '&' : ''}${to ? `to=${to}` : ''}`;
   const go = (t: Tab, extra: Record<string, string> = {}) => setParams(t === 'overview' ? extra : { tab: t, ...extra });
-  const usesDates = tab === 'overview' || tab === 'payments' || tab === 'managers' || tab === 'books';
+  const usesDates = tab === 'overview' || tab === 'payments' || tab === 'books';
+  // The manager screens moved to their own section.
+  const old = params.get('tab');
+  if (old === 'managers' || old === 'shops') return <Navigate to={`/admin/managers${old === 'shops' ? '?tab=shops' : params.get('manager') ? `?manager=${params.get('manager')}` : '?tab=statements'}`} replace />;
 
   return (
     <div data-testid="accounting">
@@ -71,6 +75,7 @@ export function AdminAccounting() {
       <div className="admin-card" style={{ padding: 0, marginBottom: '1rem' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', padding: '0 .5rem' }}>
           {TABS.map(([k, label]) => <button key={k} onClick={() => go(k)} style={{ padding: '.85rem 1rem', background: 'transparent', border: 'none', borderBottom: tab === k ? '3px solid var(--brand)' : '3px solid transparent', color: tab === k ? 'var(--brand)' : 'var(--ink)', fontWeight: 600, cursor: 'pointer' }}>{label}</button>)}
+          <Link to="/admin/managers" style={{ padding: '.85rem 1rem', fontWeight: 600, textDecoration: 'none', color: 'var(--ink)' }}>Managers →</Link>
         </div>
       </div>
       {usesDates && (
@@ -86,8 +91,6 @@ export function AdminAccounting() {
       {tab === 'payments' && <PaymentsTab qs={qs} />}
       {tab === 'receivables' && <ReceivablesTab />}
       {tab === 'publishers' && <PublishersTab />}
-      {tab === 'managers' && <ManagersTab qs={qs} openId={params.get('manager')} open={(id) => go('managers', id ? { manager: id } : {})} />}
-      {tab === 'shops' && <ShopsTab />}
       {tab === 'books' && <BooksTab qs={qs} />}
     </div>
   );
@@ -112,7 +115,7 @@ function OverviewTab({ qs, go }: { qs: string; go: (t: Tab) => void }) {
       {st && st.dueCount > 0 && (
         <div data-testid="statements-due-banner" style={{ margin: '0 0 1rem', padding: '.7rem .9rem', borderRadius: 8, background: st.lateCount ? '#fef2f2' : '#fffbeb', color: st.lateCount ? '#991b1b' : '#92400e', display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <span><strong>{formatMoney(st.dueCents)}</strong> of manager commission is waiting to be paid on {st.dueCount} monthly statement{st.dueCount === 1 ? '' : 's'}.{st.lateCount > 0 ? <> <strong>{formatMoney(st.lateCents)} is past the 15th and late.</strong></> : st.nextDueAt ? <> Due {new Date(st.nextDueAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Chicago' })}.</> : null}</span>
-          <button className="btn" onClick={() => go('managers')}>Pay the statements</button>
+          <Link className="btn" to="/admin/managers?tab=statements">Pay the statements</Link>
         </div>
       )}
       <h3>Money in</h3>
@@ -138,7 +141,7 @@ function OverviewTab({ qs, go }: { qs: string; go: (t: Tab) => void }) {
         <Stat label="Earned and not yet paid out" value={formatMoney(o.commissionOwedCents)} tone={o.commissionOwedCents > 0 ? 'warn' : undefined} />
         <Stat label="Still to come" value={formatMoney(o.commissionPendingCents)} sub="on invoices shops have not paid" />
       </div>
-      <div className="row" style={{ gap: '.5rem', margin: '.5rem 0' }}><button className="btn secondary" onClick={() => go('managers')}>See each manager</button><button className="btn secondary" onClick={() => go('shops')}>Assign shops to managers</button></div>
+      <div className="row" style={{ gap: '.5rem', margin: '.5rem 0' }}><Link className="btn secondary" to="/admin/managers">See each manager</Link><Link className="btn secondary" to="/admin/managers?tab=shops">Assign shops to managers</Link></div>
     </>
   );
 }
@@ -228,28 +231,7 @@ function PublishersTab() {
   );
 }
 
-function ManagersTab({ qs, openId, open }: { qs: string; openId: string | null; open: (id: string | null) => void }) {
-  const { data, error, reload } = useGet<{ managers: Manager[] }>(`/admin/accounting/managers?${qs}`);
-  const rows = data?.managers ?? [];
-  if (openId) return <ManagerPage id={openId} qs={qs} back={() => open(null)} changed={reload} />;
-  return (
-    <>
-    <MonthlyStatements onChange={reload} />
-    <div className="admin-card">
-      <h3 style={{ marginTop: 0 }}>What each manager has earned</h3>
-      <p className="muted" style={{ fontSize: '.85rem', maxWidth: 820 }}>A manager earns the distribution charge on wholesale orders from the comic shops assigned to them, once the shop has paid. It is figured on what the shop paid for books, after any discount and before shipping and tax. Books from publishers that are exempt from commission earn nothing.</p>
-      {error && <div className="error">{error}</div>}
-      {!data ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">No managers yet. Assign shops under “Shops &amp; managers”.</p> : (
-        <table className="admin-table"><thead><tr><th>Manager</th><th>Shops</th><th style={{ textAlign: 'right' }}>Books paid for, this period</th><th style={{ textAlign: 'right' }}>Earned, this period</th><th style={{ textAlign: 'right' }}>Earned, all time</th><th style={{ textAlign: 'right' }}>Paid out</th><th style={{ textAlign: 'right' }}>Owed to them</th><th style={{ textAlign: 'right' }}>Still to come</th><th></th></tr></thead><tbody>
-          {rows.map((m) => <tr key={m.id ?? 'none'} data-testid="manager-row"><td><strong>{m.name}</strong>{m.isDefault && <span className="badge" style={{ marginLeft: '.4rem' }}>default</span>}{m.email && <div className="muted" style={{ fontSize: '.76rem' }}>{m.email}</div>}{!m.id && <div style={{ fontSize: '.78rem', color: '#b45309' }}>These shops have no manager. Assign them, or set a default manager.</div>}</td><td>{m.shops}</td><td style={{ textAlign: 'right' }}>{formatMoney(m.periodBooksCents)}<div className="muted" style={{ fontSize: '.75rem' }}>{m.periodOrders} order{m.periodOrders === 1 ? '' : 's'}</div></td><td style={{ textAlign: 'right' }}>{formatMoney(m.periodCommissionCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(m.earnedCents)}</td><td style={{ textAlign: 'right' }}>{formatMoney(m.paidCents)}</td><td style={{ textAlign: 'right' }}><strong style={{ color: m.balanceCents > 0 ? '#b45309' : 'inherit' }}>{formatMoney(m.balanceCents)}</strong></td><td style={{ textAlign: 'right' }}>{formatMoney(m.pendingCents)}</td><td>{m.id && <button className="btn secondary" onClick={() => open(m.id)}>Open</button>}</td></tr>)}
-        </tbody></table>
-      )}
-    </div>
-    </>
-  );
-}
-
-function ManagerPage({ id, qs, back, changed }: { id: string; qs: string; back: () => void; changed: () => Promise<void> }) {
+export function ManagerPage({ id, qs, back, changed }: { id: string; qs: string; back: () => void; changed: () => Promise<void> }) {
   const { data, error, reload } = useGet<ManagerDetail>(`/admin/accounting/managers/${id}?${qs}`);
   const all = useGet<ManagerDetail>(`/admin/accounting/managers/${id}`);
   const toast = useToast(); const confirm = useConfirm();
@@ -319,7 +301,7 @@ function ManagerPage({ id, qs, back, changed }: { id: string; qs: string; back: 
   );
 }
 
-function ShopsTab() {
+export function ShopsTab() {
   const { data, error, reload } = useGet<{ shops: Shop[]; defaultManagerId: string | null; rotation: string[]; next: string | null }>('/admin/accounting/shops');
   const people = useGet<{ people: Person[] }>('/admin/accounting/people');
   const toast = useToast();
@@ -332,17 +314,6 @@ function ShopsTab() {
   const move = (i: number, by: number) => { const next = [...rotation]; const j = i + by; if (j < 0 || j >= next.length) return; [next[i], next[j]] = [next[j]!, next[i]!]; void saveRotation(next); };
   const who = (id: string) => { const p = list.find((x) => x.id === id); return p ? nameOf(p) : 'Unknown account'; };
   const confirm = useConfirm();
-  const [nm, setNm] = useState({ firstName: '', lastName: '', email: '' });
-  const [adding, setAdding] = useState(false);
-  const addManager = async () => {
-    setAdding(true);
-    try {
-      const r = await api.post<{ manager: { email: string }; created: boolean; invited: boolean; inviteError: string | null }>('/admin/accounting/managers', nm);
-      toast.success(r.created ? (r.invited ? `${r.manager.email} is now a manager. An email to set their password is on its way.` : `${r.manager.email} is now a manager, but the invitation email failed (${r.inviteError}). Use "Resend activation link" on their account.`) : `${r.manager.email} added to the rotation.`);
-      setNm({ firstName: '', lastName: '', email: '' });
-      await Promise.all([reload(), people.reload()]);
-    } catch (e) { toast.error(errorMessage(e)); } finally { setAdding(false); }
-  };
   const handOff = async (id: string) => {
     const others = rotation.filter((x) => x !== id);
     if (others.length === 0) { toast.error('There is no other manager to give the shops to. Add one first.'); return; }
@@ -354,8 +325,8 @@ function ShopsTab() {
   return (
     <>
       <div className="admin-card" data-testid="rotation-card">
-        <h3 style={{ marginTop: 0 }}>Managers</h3>
-        <p className="muted" style={{ fontSize: '.85rem', maxWidth: 800 }}>A comic shop that signs up on its own is given to the managers in turn, in the order below, when you approve it: the first shop to the first manager, the next shop to the next, and round again. A shop a manager brings in themselves is assigned to that manager by hand in the table further down. Managers are staff or admin accounts; create one under <Link to="/admin/users">Users &amp; access</Link>.</p>
+        <h3 style={{ marginTop: 0 }}>The rotation</h3>
+        <p className="muted" style={{ fontSize: '.85rem', maxWidth: 800 }}>A comic shop that signs up on its own is given to the managers in turn, in the order below, when you approve it: the first shop to the first manager, the next shop to the next, and round again. A shop a manager brings in themselves is assigned to that manager by hand in the table further down. Add or remove managers on the Managers tab.</p>
         {rotation.length === 0 ? <p style={{ color: '#b45309' }}>No managers in the rotation yet. Until you add some, shops that sign up on their own go to the default manager.</p> : (
           <ol style={{ margin: '.5rem 0 1rem', paddingLeft: '1.25rem', display: 'grid', gap: '.4rem' }}>
             {rotation.map((id, i) => (
@@ -377,14 +348,6 @@ function ShopsTab() {
           {list.filter((p) => !rotation.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{nameOf(p)} ({p.email})</option>)}
         </select>
         <p className="muted" style={{ fontSize: '.8rem', margin: '.5rem 0 1rem' }}>“Remove” stops new shops going to them; the shops they already have stay theirs. “Leaving” also gives their shops to the others.</p>
-        <h4 style={{ margin: '0 0 .4rem' }}>Add a new manager</h4>
-        <p className="muted" style={{ fontSize: '.85rem', margin: '0 0 .5rem' }}>Creates their staff account, emails them a link to set a password, and puts them at the end of the rotation. They can see Distribution and their own commission, nothing else, until you give them more under Users &amp; access.</p>
-        <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <label>First name<input className="inp" style={{ width: 150 }} value={nm.firstName} onChange={(e) => setNm({ ...nm, firstName: e.target.value })} /></label>
-          <label>Last name<input className="inp" style={{ width: 150 }} value={nm.lastName} onChange={(e) => setNm({ ...nm, lastName: e.target.value })} /></label>
-          <label>Email<input className="inp" type="email" style={{ width: 240 }} value={nm.email} onChange={(e) => setNm({ ...nm, email: e.target.value })} aria-label="New manager email" /></label>
-          <button className="btn" disabled={adding || !/.+@.+\..+/.test(nm.email)} onClick={() => void addManager()} data-testid="add-manager">{adding ? 'Adding…' : 'Add manager'}</button>
-        </div>
       </div>
       <div className="admin-card">
         <h3 style={{ marginTop: 0 }}>Default manager</h3>

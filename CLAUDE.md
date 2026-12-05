@@ -223,13 +223,30 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   writing one statement per manager from `commissionLines` for that month, due the 15th. Managers are emailed their
   statement; the Distribution notice address and every admin get the list to pay, then reminders three days before,
   on the day, and every three days while late (`reminderStage`). "Mark paid" (`payStatement`) records the linked
-  `ManagerPayout` and emails the manager; deleting that payout reopens the statement. The site holds no bank details
-  and moves no money. Screens: Accounting → Manager commission, the Overview banner, `/admin/my-commission`.
+  `ManagerPayout` and emails the manager; deleting that payout reopens the statement. The site moves no
+  money. Screens: Managers → Monthly statements, the Accounting overview banner, `/admin/my-commission`.
 - Trades and hardcovers (agreement 6.2; `lib/book-terms.ts`, the `accounting.bookSchedule` setting, Accounting →
   Trades & hardcovers, admin only to change): once switched on, listings whose format is `graphic_novel`,
   `trade_paperback` or `hardcover` are charged Critical Blast's share (ledger kind COMMISSION, ref
   `cbfee:<cycle>:<listing>`) and the managers' distribution charge only if the schedule says so. `chargeRates` is the
   one place that decides both rates; `applyListingDelta`, the purchase-order lines (which remember their rates) and
   `commissionLines` all read it. Owners' imprints and exempt publishers are never charged. Off by default.
+- Managers have their own section, `/admin/managers` (`web/src/pages/admin/Managers.tsx`; the API stays under
+  `/api/admin/accounting`): the directory (`GET /directory`), one manager's page (status, money, statements, payout
+  details, what is on file in `User.managerProfile`), monthly statements, and Shops & rotation. `User.isManager` marks
+  a manager (`managerIds()` also marks anyone in the rotation, the default manager or holding shops). Making someone a
+  manager (`PUT /managers/:id/status`, the Add form, or the button on a user's page) goes through
+  `grantManagerAccess`: staff role plus `MANAGER_PERMISSIONS` (`pod`), never Accounting; a publisher's or shop's login
+  is refused. A manager never sees another manager's money: the guard at the top of `routes/admin/accounting.ts`
+  refuses `/directory`, `/managers`, `/statements`, `/payouts` and manager payout accounts to any manager who is not
+  an admin, even one holding Accounting. Old `/admin/accounting?tab=managers|shops` links redirect.
+- Payout details (`lib/payout-accounts.ts`, `PayoutAccount`, `PayoutAccountAccess`, `components/PayoutAccountCard.tsx`)
+  are how a publisher or a manager is paid: bank (routing checksum verified), PayPal, Zelle, check or other, plus
+  mailing address and tax ID. Everything is one AES-256-GCM blob (`encryptSecret`, keyed from `JWT_SECRET`, so
+  changing that secret makes them unreadable); responses carry only a masked summary. Owners enter their own
+  (publisher portal profile `/pod/publisher/payout-account`, a manager's My commission `/admin/my-payout-account`),
+  staff with Accounting can enter them, and only an admin can reveal the full numbers
+  (`POST /api/admin/accounting/payout-accounts/:kind/:id/reveal`), which is logged. Never return or log the decrypted
+  data anywhere else. The old free-text `Partner.payoutMethod` / `payoutDetails` fields are no longer shown.
 - Never name the card processor anywhere a person can see; say "card processor". The default card fee is 2.9% + 30¢.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

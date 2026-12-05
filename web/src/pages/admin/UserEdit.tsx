@@ -19,7 +19,7 @@ interface Address {
 }
 interface UserEvent { id: string; actorEmail?: string | null; action: string; details?: any; ip?: string | null; createdAt: string }
 interface UserDetail extends UserRow {
-  exemptions?: string[]; exemptionNote?: string | null;
+  exemptions?: string[]; exemptionNote?: string | null; isManager?: boolean;
   notes?: string | null; createdBy?: string | null; lastLoginIp?: string | null; updatedAt: string; outstandingResets: number;
   orders: { id: string; number: string; status: string; paymentStatus: string; totalCents: number; createdAt: string }[];
   partner?: { id: string; slug: string; name: string; status: string; color?: string | null } | null;
@@ -52,6 +52,10 @@ export function AdminUserEdit() {
   const { id } = useParams();
   const { user: me, load: reloadMe } = useAuth();
   const canManage = can(me, 'users');
+  const makeManager = async () => {
+    try { await api.put(`/admin/accounting/managers/${id}/status`, { isManager: true, inRotation: true }); toast.success('They are now a manager, with access to Distribution, and in the rotation for new comic shops.'); await load(); }
+    catch (e) { toast.error(errorMessage(e)); }
+  };
   const [user, setUser] = useState<UserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sendingActivation, setSendingActivation] = useState(false);
@@ -127,6 +131,13 @@ export function AdminUserEdit() {
             {user.partner && <> · <Link to={`/admin/pod/publishers/${user.partner.id}`}>Publisher: {user.partner.name}</Link></>}
             {' · '}{activated ? <span style={{ color: '#15803d' }}>✓ activated</span> : <span style={{ color: '#b45309' }}>{user.hasPassword ? 'email not confirmed' : 'not activated yet'}</span>}
           </div>
+          {me?.role === 'ADMIN' && user.active && !user.partner && (
+            <div style={{ marginTop: '.6rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }} data-testid="manager-row">
+              {user.isManager
+                ? <><span className="badge">Manager</span><Link className="btn secondary" to={`/admin/managers?manager=${user.id}`} data-testid="open-manager-page">Open their manager page</Link></>
+                : <><button className="btn secondary" onClick={() => void makeManager()} data-testid="make-manager">Make this user a manager</button><span className="muted" style={{ fontSize: '.82rem' }}>Gives them a staff account with Distribution, puts them in the rotation for new comic shops, and starts their commission.</span></>}
+            </div>
+          )}
           {user.active && (
             <div style={{ marginTop: '.6rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
               {!activated && <button className="btn" disabled={sendingActivation || sendingReset} onClick={() => void resendActivation()} data-testid="resend-activation">{sendingActivation ? 'Sending…' : 'Resend activation link'}</button>}

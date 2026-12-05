@@ -93,6 +93,11 @@ model User {
   managedRetailers Retailer[]      @relation("RetailerManager")
   managerPayouts   ManagerPayout[]
   managerStatements ManagerStatement[] @relation("ManagerStatements")
+  /// A manager under the joint venture agreement (set under Admin > Managers).
+  payoutAccount    PayoutAccount?  @relation("UserPayoutAccount")
+  isManager        Boolean         @default(false)
+  /// How this manager is paid and anything else kept about them: { payeeName, payoutMethod, payoutDetails, taxFormOnFile, startedOn, phone, notes }.
+  managerProfile   Json?
 
   orders                 Order[]
   mediaUploads           MediaFile[]
@@ -205,6 +210,7 @@ model Order {
 // A publisher: the Partner model keeps its name from the shared origin of
 // this code, but every row here is a publisher listing books with us.
 model Partner {
+  payoutAccount PayoutAccount?
   id           String        @id @default(cuid())
   slug         String        @unique
   name         String
@@ -1434,4 +1440,33 @@ model ManagerStatement {
 
   @@unique([managerId, period])
   @@index([status, dueAt])
+}
+
+/// How a publisher or a manager is paid. Everything sensitive (account and
+/// routing numbers, tax ID, addresses) is AES-256 encrypted in `dataEncrypted`.
+model PayoutAccount {
+  id            String   @id @default(cuid())
+  partner       Partner? @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId     String?  @unique
+  user          User?    @relation("UserPayoutAccount", fields: [userId], references: [id], onDelete: Cascade)
+  userId        String?  @unique
+  method        String
+  dataEncrypted String   @db.Text
+  updatedBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  access        PayoutAccountAccess[]
+}
+
+/// Every time payout details were saved or their full numbers were shown.
+model PayoutAccountAccess {
+  id         String        @id @default(cuid())
+  account    PayoutAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId  String
+  actorEmail String?
+  action     String // created | updated | viewed
+  ip         String?
+  createdAt  DateTime      @default(now())
+
+  @@index([accountId, createdAt])
 }

@@ -397,6 +397,17 @@ partner.post('/listings/:id/files', listingUpload.single('file'), async (req, re
   res.status(201).json({ file: { id: row.id, version: row.version }, preflight, listing: presentListing((await loadListing(l.id))!, 'partner') });
 });
 
+/** The publisher's payout details: masked once saved, typed again to change. */
+partner.get('/payout-account', async (req, res) => {
+  const { payoutSummary } = await import('../lib/payout-accounts.js');
+  res.json({ account: await payoutSummary({ partnerId: partnerId(req) }) });
+});
+partner.put('/payout-account', async (req, res) => {
+  const { savePayoutAccount, PayoutInputError } = await import('../lib/payout-accounts.js');
+  try { res.json({ account: await savePayoutAccount({ partnerId: partnerId(req) }, req.body ?? {}, { email: req.session?.email ?? null, ip: req.ip ?? null }) }); }
+  catch (e) { if (e instanceof PayoutInputError) return res.status(400).json({ error: e.message }); throw e; }
+});
+
 partner.get('/profile', async (req, res) => {
   const p = await prisma.partner.findUnique({ where: { id: partnerId(req) }, select: { id: true, name: true, slug: true, contactName: true, contactEmail: true, website: true, phone: true, address: true, bio: true, printerInfo: true, payoutMethod: true, payoutDetails: true, logo: { select: { id: true, url: true } } } });
   const assets = await prisma.publisherAsset.findMany({ where: { partnerId: partnerId(req) }, orderBy: { createdAt: 'desc' }, include: { media: { select: { id: true, url: true, originalName: true, size: true, mimeType: true } } } });

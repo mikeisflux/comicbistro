@@ -204,20 +204,49 @@ export interface ManagerRow {
   pendingCents: number;
 }
 
+export interface ManagerProfile { taxFormOnFile: boolean; startedOn: string; phone: string; notes: string }
+export function readManagerProfile(raw: unknown): ManagerProfile {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const s = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+  return { taxFormOnFile: r.taxFormOnFile === true, startedOn: /^\d{4}-\d{2}-\d{2}$/.test(String(r.startedOn ?? '')) ? String(r.startedOn) : '', phone: s(r.phone, 40), notes: s(r.notes, 2000) };
+}
+
+/**
+ * Everyone who is a manager: marked as one, in the rotation, the default
+ * manager, or holding shops. Accounts that qualified before the mark existed
+ * are marked here, so the Managers page is the one list.
+ */
+export async function managerIds(): Promise<Set<string>> {
+  const [rotation, fallback, holders, marked] = await Promise.all([
+    getRotation(), getDefaultManagerId(),
+    prisma.retailer.findMany({ where: { managerId: { not: null }, status: { not: 'ARCHIVED' } }, select: { managerId: true }, distinct: ['managerId'] }),
+    prisma.user.findMany({ where: { isManager: true }, select: { id: true } }),
+  ]);
+  const have = new Set(marked.map((u) => u.id));
+  const implied = [...rotation, ...(fallback ? [fallback] : []), ...holders.map((h) => h.managerId!)].filter((id) => !have.has(id));
+  if (implied.length) {
+    await prisma.user.updateMany({ where: { id: { in: implied }, role: { not: 'CUSTOMER' } }, data: { isManager: true } });
+    for (const id of implied) have.add(id);
+  }
+  return have;
+}
+
 /** One row per manager, plus an "Unassigned" row when shops have no manager and no default is set. */
 export async function managerSummary(range: Range): Promise<ManagerRow[]> {
-  const [all, pending, payouts, shops, fallback] = await Promise.all([
+  const [all, pending, payouts, shops, fallback, marked] = await Promise.all([
     commissionLines({ paid: true }),
     commissionLines({ paid: false }),
     prisma.managerPayout.groupBy({ by: ['managerId'], _sum: { amountCents: true } }),
     prisma.retailer.findMany({ where: { status: { not: 'ARCHIVED' } }, select: { managerId: true } }),
     getDefaultManagerId(),
+    managerIds(),
   ]);
   const ids = new Set<string | null>();
   for (const l of [...all, ...pending]) ids.add(l.managerId);
   for (const s of shops) ids.add(s.managerId ?? fallback);
   for (const p of payouts) ids.add(p.managerId);
   if (fallback) ids.add(fallback);
+  for (const id of marked) ids.add(id);
   const users = await prisma.user.findMany({ where: { id: { in: [...ids].filter((x): x is string => !!x) } }, select: { id: true, firstName: true, lastName: true, email: true } });
   const rows: ManagerRow[] = [...ids].map((id) => {
     const u = id ? users.find((x) => x.id === id) : null;
