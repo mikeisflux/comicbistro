@@ -1,0 +1,758 @@
+
+// ===========================================================================
+// Distribution — publisher listings, catalog cycles, retailer wholesale,
+// production runs, purchase orders and partner payouts. Costs and margins
+// never leave /admin; the public and partner views see MSRP, wholesale and
+// commission only. Spec: docs/philbo-portal-integration.md.
+// ===========================================================================
+
+enum ListingStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  SCHEDULED
+  LIVE
+  REJECTED
+  ARCHIVED
+}
+
+enum ListingFulfillment {
+  PRINTED_BY_US   // we print and ship; printing is charged against the payout
+  PARTNER_SHIPS   // the publisher ships from a purchase order we send them
+  CONSIGNMENT     // the publisher stocks us; we ship from that inventory at the consignment rate
+}
+
+enum CatalogCycleStatus {
+  DRAFT        // being set up; publishers may be let in
+  OPEN         // publishers can attach listings
+  PUBLISHED    // public + retailer ordering open until FOC
+  FOC_LOCKED   // final order cutoff passed; production + purchase orders raised
+  CLOSED       // shipped and settled
+}
+
+enum RetailerStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ProductionOrderStatus {
+  PLANNED
+  FILES_NEEDED
+  PREFLIGHT
+  APPROVED
+  IN_PRODUCTION
+  DONE
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  ACKNOWLEDGED
+  FULFILLED
+  CANCELLED
+}
+
+enum PayoutStatementStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+enum LedgerKind {
+  SALE           // wholesale revenue owed to the publisher
+  COMMISSION     // our cut (negative)
+  PRINTING       // what we charged to print (negative)
+  RETURN_CREDIT  // a retailer return credited back (negative)
+  PAYOUT         // a payment we made (negative)
+  ADJUSTMENT     // anything staff typed, either sign
+}
+
+/// One catalog = one set of dates: catalog (solicitation) date, final order
+/// cutoff, in-store date. Publishers pick a cycle; they never type the dates.
+model CatalogCycle {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id              String             @id @default(cuid())
+  slug            String             @unique
+  name            String
+  catalogDate     DateTime
+  focDate         DateTime
+  inStoreDate     DateTime
+  status          CatalogCycleStatus @default(DRAFT)
+  publisherOpen   Boolean            @default(true)
+  retailerOpen    Boolean            @default(false)
+  /// Staff reopened ordering after the FOC date passed.
+  focOverrideOpen Boolean            @default(false)
+  publishedAt     DateTime?
+  lockedAt        DateTime?
+  closedAt        DateTime?
+  /// Bumped on every publish; snapshots carry the version they were taken at.
+  version         Int                @default(0)
+  notes           String?
+  /// The designed catalog, for shops to download (uploaded or linked).
+  catalogPdfUrl   String?
+  catalogCoverUrl String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  listings         Listing[]
+  items            CatalogCycleItem[]
+  orders           Order[]
+  productionOrders ProductionOrder[]
+  purchaseOrders   PurchaseOrder[]
+  ledgerEntries    PartnerLedgerEntry[]
+  payoutStatements PayoutStatement[]
+
+  @@index([status])
+  @@index([catalogDate])
+  @@index([demo])
+}
+
+/// A sellable book (one row per cover / SKU) a publisher partner lists with
+/// us. Approved listings become storefront Products; the cycle snapshot is
+/// what retailers order from.
+model Listing {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id                String             @id @default(cuid())
+  partner           Partner            @relation(fields: [partnerId], references: [id])
+  partnerId         String
+  cycle             CatalogCycle?      @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId           String?
+
+  /// Our catalog id: SERIESCODE-last5(UPC), unique across every publisher.
+  catalogKey        String             @unique
+  title             String
+  seriesName        String?
+  seriesCode        String?
+  issueNumber       String?
+  coverDescription  String?            // "Main Cover", "Cover B — Virgin"
+  variantNumber     String?
+  upc               String?
+  format            String             @default("comic")   // comic | graphic_novel | magazine | other
+  seriesType        String?            // ongoing | limited | one_shot
+  frequency         String?
+  language          String             @default("English")
+  ageRating         String?
+  pageCount         Int?
+  trimWidthIn       Float?
+  trimHeightIn      Float?
+  interiorColor     String?            // color | bw
+  weightOz          Float?
+  msrpCents         Int                @default(0)
+  description       String?
+  synopsis          String?
+  writer            String?
+  artist            String?
+  coverArtist       String?
+  genres            String[]           @default([])
+  bisac             String[]           @default([])
+  /// "1:10" — a retailer incentive cover earned per N copies of the qualifier.
+  incentiveRatio    String?
+  incentiveQualifierKey String?
+  reorderable       Boolean            @default(true)
+  /// Consignment stock we hold for the publisher (copies on the shelf, damaged).
+  inventoryUnits    Int                @default(0)
+  inventoryDamaged  Int                @default(0)
+  inventoryLocation String?
+  inventoryIncoming Int                @default(0)
+  inventoryReorderLevel Int            @default(0)
+  fulfillment       ListingFulfillment @default(PRINTED_BY_US)
+  status            ListingStatus      @default(DRAFT)
+  /// What staff asked the publisher to change (shown on the listing).
+  reviewNote        String?
+  submittedAt       DateTime?
+  approvedAt        DateTime?
+  publishedAt       DateTime?
+  rejectedAt        DateTime?
+  archivedAt        DateTime?
+  coverImage        MediaFile?         @relation("ListingCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  coverImageId      String?
+  createdBy         User?              @relation("ListingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  files            ListingFile[]
+  cycleItems       CatalogCycleItem[]
+  orderItems       OrderItem[]
+  productionOrders ProductionOrder[]
+  ledgerEntries    PartnerLedgerEntry[]
+  barcode          Barcode?
+  returnItems      RetailerReturn[]
+
+  @@index([cycleId])
+  @@index([status])
+  @@index([demo])
+}
+
+/// A versioned file on a listing: the cover PDF, interior PDF, the web cover
+/// image, or extras. Only the newest version per kind is in play; older rows
+/// stay for the record.
+model ListingFile {
+  id           String    @id @default(cuid())
+  listing      Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId    String
+  kind         String    // cover | interior | cover_image | extra
+  media        MediaFile @relation(fields: [mediaFileId], references: [id])
+  mediaFileId  String
+  version      Int       @default(1)
+  reviewStatus String    @default("uploaded")   // uploaded | approved | rejected
+  /// The automatic checks run on upload (page count, trim, bleed, spreads).
+  preflight    Json?
+  note         String?
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+
+  @@index([listingId, kind])
+  @@index([mediaFileId])
+}
+
+/// What a published cycle sold: an immutable copy of each live listing at
+/// publish time. Retailer orders and the CSV read this, not the live row.
+model CatalogCycleItem {
+  id        String       @id @default(cuid())
+  cycle     CatalogCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  cycleId   String
+  listing   Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+  version   Int
+  snapshot  Json
+  /// Units already raised for this listing at FOC lock (runs, purchase
+  /// orders, consignment pulls); a re-lock or a cancel posts the difference.
+  raisedUnits Int        @default(0)
+  /// Consignment copies actually taken off the publisher's shelf for this
+  /// listing (a short pull takes fewer than raised); a cancel returns at most this.
+  pulledUnits Int        @default(0)
+  createdAt DateTime     @default(now())
+
+  @@unique([cycleId, listingId, version])
+  @@index([cycleId])
+}
+
+/// A comic shop in the wholesale programme. Its people log in with ordinary
+/// User accounts that carry `retailerId`.
+model Retailer {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id                 String         @id @default(cuid())
+  slug               String         @unique
+  name               String
+  contactName        String?
+  contactEmail       String
+  phone              String?
+  website            String?
+  address            Json?
+  status             RetailerStatus @default(PENDING)
+  /// Force a tier (1-based index into the tier table) regardless of order size.
+  tierOverride       Int?
+  resaleCertNumber   String?
+  resaleCertState    String?
+  resaleCertExpires  DateTime?
+  resaleCert         MediaFile?     @relation("RetailerCert", fields: [resaleCertMediaId], references: [id], onDelete: SetNull)
+  resaleCertMediaId  String?
+  resaleCertStatus   String         @default("not_submitted")  // not_submitted | submitted | approved | rejected
+  taxExempt          Boolean        @default(false)
+  applicationMessage String?
+  // The applicant confirmed a physical, open-to-the-public store at the address above.
+  storefront         Boolean        @default(false)
+  storeHours         String?
+  storefrontUrl      String?
+  /// Store credit from approved returns, applied to the next order (cents).
+  creditCents        Int            @default(0)
+  taxId              String?
+  /// Publishers this shop follows (Partner ids): a catalog filter and a highlight.
+  followedPartnerIds String[]       @default([])
+  notes              String?
+  /// POS integration. The integration key (`pcr_…`) is the shop's bearer
+  /// credential for /api/v1/retail and its feed URLs; only its sha256 and a
+  /// display prefix are kept. Webhooks POST order/invoice/shipment events to
+  /// the shop's URL, HMAC-signed with the secret when one is set.
+  posSystem               String?
+  /// What the shop typed when its system is not one we list (asked on the application).
+  posSystemOther          String?
+  integrationKeyHash      String?
+  integrationKeyPrefix    String?
+  integrationKeyCreatedAt DateTime?
+  webhookUrl              String?
+  webhookSecret           String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  members User[]  @relation("RetailerMembers")
+  // The manager who signed this shop up: the distribution charge on its paid orders is theirs
+  // (lib/accounting.ts). Null = the default manager set under Admin > Accounting.
+  manager   User?   @relation("RetailerManager", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId String?
+  // "rotation" when the shop signed up on its own and was dealt to the next manager in turn; "manual" when staff chose.
+  managerSource String?
+  orders  Order[]
+  returns RetailerReturn[]
+  webhookDeliveries RetailerWebhookDelivery[]
+  posConnection     RetailerPosConnection?
+
+  @@index([status])
+  @@index([contactEmail])
+  @@index([integrationKeyHash])
+  @@index([demo])
+}
+
+/// A live link to the shop's point of sale (Shopify, Lightspeed): what we
+/// push shipped copies and new titles into, with the credentials encrypted.
+model RetailerPosConnection {
+  id          String   @id @default(cuid())
+  retailer    Retailer @relation(fields: [retailerId], references: [id], onDelete: Cascade)
+  retailerId  String   @unique
+  /// shopify | lightspeed_x | lightspeed_r
+  kind        String
+  /// oauth | client_credentials | token
+  mode        String
+  /// The store: myshopify domain, X-Series domain prefix, or R-Series account id.
+  shop        String
+  /// AES-GCM encrypted JSON of tokens and secrets (lib/crypto.ts).
+  secrets     String
+  /// Where stock lands: a Shopify location gid, an X-Series outlet id, an R-Series shop id.
+  locationId  String?
+  locationName String?
+  /// Push shipped copies as inventory when a box ships.
+  syncShipments Boolean @default(true)
+  /// Create the titles (zero stock) as soon as the shop orders them, so pre-orders can be taken.
+  syncOrders    Boolean @default(true)
+  status      String   @default("connected") // connected | error
+  lastError   String?
+  lastSyncAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  syncs       RetailerPosSync[]
+}
+
+/// One push into the shop's POS: which order or shipment, what happened.
+model RetailerPosSync {
+  id           String   @id @default(cuid())
+  connection   RetailerPosConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  connectionId String
+  retailerId   String
+  kind         String   // shipment | order | catalog | test
+  orderId      String?
+  shipmentId   String?
+  succeeded    Boolean  @default(false)
+  summary      String
+  detail       Json?
+  createdAt    DateTime @default(now())
+
+  @@index([retailerId, createdAt])
+  @@index([shipmentId])
+}
+
+/// One attempt to tell a shop's POS about an event (order placed, invoice ready, shipment…).
+model RetailerWebhookDelivery {
+  id           String    @id @default(cuid())
+  retailer     Retailer  @relation(fields: [retailerId], references: [id], onDelete: Cascade)
+  retailerId   String
+  event        String
+  orderId      String?
+  url          String
+  payload      Json
+  statusCode   Int?
+  responseBody String?
+  error        String?
+  succeeded    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  @@index([retailerId, createdAt])
+}
+
+/// A print run we owe for a PRINTED_BY_US listing after FOC: retailer copies
+/// plus whatever the publisher added on. Preflight sees this without prices.
+model ProductionOrder {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id              String                @id @default(cuid())
+  number          String                @unique
+  cycle           CatalogCycle?         @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId         String?
+  listing         Listing               @relation(fields: [listingId], references: [id])
+  listingId       String
+  /// The internal order that carries this run through production and fulfillment.
+  order           Order?                @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderId         String?               @unique
+  retailerQty     Int                   @default(0)
+  partnerAddOnQty Int                   @default(0)
+  totalQty        Int                   @default(0)
+  /// What we charge the publisher per copy, and the whole run, in cents.
+  printUnitCents  Int?
+  printTotalCents Int?
+  status          ProductionOrderStatus @default(PLANNED)
+  deadline        DateTime?
+  notes           String?
+  internalNotes   String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([cycleId])
+  @@index([listingId])
+  @@index([status])
+  @@index([demo])
+}
+
+/// What a PARTNER_SHIPS publisher owes retailers after FOC. Lines carry
+/// quantities per listing and ship-to addresses; retailer identities are
+/// left off the publisher-facing copy.
+model PurchaseOrder {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id              String              @id @default(cuid())
+  number          String              @unique
+  cycle           CatalogCycle        @relation(fields: [cycleId], references: [id])
+  cycleId         String
+  partner         Partner             @relation(fields: [partnerId], references: [id])
+  partnerId       String
+  status          PurchaseOrderStatus @default(DRAFT)
+  lines           Json
+  unitsTotal      Int                 @default(0)
+  wholesaleCents  Int                 @default(0)
+  commissionCents Int                 @default(0)
+  netCents        Int                 @default(0)
+  sentAt          DateTime?
+  acknowledgedAt  DateTime?
+  fulfilledAt     DateTime?
+  notes           String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([cycleId])
+  @@index([demo])
+}
+
+/// Money owed to or by a publisher, one row per event. A statement sweeps the
+/// unassigned rows for a partner into an immutable snapshot.
+model PartnerLedgerEntry {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id          String           @id @default(cuid())
+  partner     Partner          @relation(fields: [partnerId], references: [id])
+  partnerId   String
+  kind        LedgerKind
+  /// Positive = owed to the partner; negative = deducted.
+  amountCents Int
+  description String
+  cycle       CatalogCycle?    @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId     String?
+  listing     Listing?         @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  listingId   String?
+  orderId     String?
+  statement   PayoutStatement? @relation(fields: [statementId], references: [id], onDelete: SetNull)
+  statementId String?
+  actorName   String?
+  /// What this entry is the running total of, so later locks and cancels can
+  /// post deltas against it: "sale:<cycle>:<listing>", "commission:…",
+  /// "printing:<run>:retailer", "printing:<run>:addon".
+  ref         String?
+  createdAt   DateTime         @default(now())
+
+  @@index([partnerId, statementId])
+  @@index([cycleId])
+  @@index([ref])
+  @@index([demo])
+}
+
+model PayoutStatement {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id              String                @id @default(cuid())
+  number          String                @unique
+  partner         Partner               @relation(fields: [partnerId], references: [id])
+  partnerId       String
+  cycle           CatalogCycle?         @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  cycleId         String?
+  periodStart     DateTime
+  periodEnd       DateTime
+  status          PayoutStatementStatus @default(DRAFT)
+  lines           Json
+  grossCents      Int                   @default(0)
+  commissionCents Int                   @default(0)
+  printingCents   Int                   @default(0)
+  creditsCents    Int                   @default(0)
+  adjustmentCents Int                   @default(0)
+  netCents        Int                   @default(0)
+  issuedAt        DateTime?
+  paidAt          DateTime?
+  paymentMethod   String?
+  paymentRef      String?
+  notes           String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  entries PartnerLedgerEntry[]
+
+  @@index([status])
+  @@index([demo])
+}
+
+/// What happened in Distribution: listing reviews, cycle
+/// publishes and locks, retailer approvals, production and purchase order
+/// status changes. One table, keyed by subject.
+model PodEvent {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id          String   @id @default(cuid())
+  subjectType String   // listing | cycle | retailer | production | purchase_order | statement
+  subjectId   String
+  kind        String
+  message     String?
+  actorId     String?
+  actorName   String?
+  createdAt   DateTime @default(now())
+
+  @@index([subjectType, subjectId, createdAt])
+  @@index([demo])
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  CREDITED
+}
+
+enum BarcodeStatus {
+  AVAILABLE
+  RESERVED   // held for one publisher
+  ASSIGNED   // on a listing
+  RETIRED
+}
+
+/// A shop's return or damage claim on a wholesale order. Approval credits the
+/// shop (store credit on the next order) and charges the publisher's ledger.
+model RetailerReturn {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id          String       @id @default(cuid())
+  number      String       @unique
+  retailer    Retailer     @relation(fields: [retailerId], references: [id])
+  retailerId  String
+  order       Order        @relation(fields: [orderId], references: [id])
+  orderId     String
+  listing     Listing?     @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  listingId   String?
+  kind        String       @default("return")   // return | damage
+  quantity    Int
+  unitCreditCents Int      @default(0)
+  creditCents Int          @default(0)
+  reason      String
+  status      ReturnStatus @default(REQUESTED)
+  reviewNote  String?
+  decidedAt   DateTime?
+  receivedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([retailerId])
+  @@index([orderId])
+  @@index([status])
+  @@index([demo])
+}
+
+/// A publisher's logo, marketing images, press kit and other non-print files.
+model PublisherAsset {
+  id          String    @id @default(cuid())
+  partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId   String
+  kind        String    @default("marketing")   // logo | marketing | press | other
+  title       String?
+  media       MediaFile @relation(fields: [mediaFileId], references: [id])
+  mediaFileId String
+  createdAt   DateTime  @default(now())
+
+  @@index([partnerId, kind])
+}
+
+/// One barcode from a block we bought. Loaded in blocks, reserved for a
+/// publisher, assigned to one listing (which takes it as its UPC).
+model Barcode {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id          String        @id @default(cuid())
+  code        String        @unique   // 12 digits (UPC-A) or 13 (EAN-13), with check digit
+  symbology   String        @default("UPC-A")
+  block       String?       // the batch it came in with, e.g. "GS1 block 2026-A"
+  status      BarcodeStatus @default(AVAILABLE)
+  partner     Partner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  partnerId   String?
+  listing     Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  listingId   String?       @unique
+  notes       String?
+  assignedAt  DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([status])
+  @@index([partnerId, status])
+  @@index([block])
+  @@index([demo])
+}
+
+/// The one-time fee a publisher pays to list a series. Raised when staff approve
+/// the first listing of a series; its listings wait for a catalog until it is
+/// PAID or WAIVED. One row per publisher and series.
+model ListingFee {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id          String    @id @default(cuid())
+  partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId   String
+  seriesKey   String
+  seriesLabel String
+  amountCents Int
+  status      String    @default("DUE")   // DUE | PAID | WAIVED
+  order       Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderId     String?   @unique
+  note        String?
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([partnerId, seriesKey])
+  @@index([status])
+  @@index([demo])
+}
+
+/// Sentinel: one row per distinct bug, counted each time it happens. Server
+/// crashes (500s, unhandled rejections) and browser errors (page crashes,
+/// uncaught exceptions, failed API calls) all land here for /admin/sentinel.
+model ErrorReport {
+  id          String    @id @default(cuid())
+  fingerprint String    @unique
+  source      String                       // server | browser
+  kind        String    @default("error")  // error | crash | rejection | api
+  message     String
+  stack       String?
+  url         String?                      // page or API path where it last happened
+  method      String?
+  status      Int?
+  userEmail   String?
+  userAgent   String?
+  release     String?
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  resolvedAt  DateTime?
+  resolvedBy  String?
+  note        String?
+
+  @@index([resolvedAt, lastSeenAt])
+}
+
+/// Bot blocker (same tables as IndieCrowdfund's, so the same firewall sync
+/// script reads them). An IP here is refused by the API until `expiresAt`,
+/// and dropped at the firewall when the botblock watcher is installed.
+model BlockedIP {
+  id             String   @id @default(cuid())
+  ipAddress      String   @unique
+  reason         String
+  violationCount Int      @default(1)
+  blockedAt      DateTime @default(now())
+  expiresAt      DateTime
+  lastUserAgent  String?
+  lastPath       String?
+  lastActionId   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
+/// What the bot blocker saw before (or instead of) blocking: the audit trail.
+model SuspiciousActivity {
+  id        String   @id @default(cuid())
+  ipAddress String
+  reason    String
+  actionId  String?
+  path      String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
+}
+
+/// Commission actually paid out to a manager (Admin > Accounting). What a manager has
+/// earned is worked out from paid shop orders; these rows are what has left the bank.
+model ManagerPayout {
+  id          String   @id @default(cuid())
+  manager     User     @relation(fields: [managerId], references: [id], onDelete: Cascade)
+  managerId   String
+  amountCents Int
+  paidAt      DateTime @default(now())
+  method      String?
+  reference   String?
+  note        String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  statement   ManagerStatement?
+
+  @@index([managerId, paidAt])
+}
+
+/// One manager's distribution charge for one calendar month (agreement 5.4:
+/// paid monthly within 15 days after the month ends). Written when the month
+/// is closed; paying it records a ManagerPayout.
+model ManagerStatement {
+  id            String         @id @default(cuid())
+  manager       User           @relation("ManagerStatements", fields: [managerId], references: [id], onDelete: Cascade)
+  managerId     String
+  /// "2026-11"
+  period        String
+  periodStart   DateTime
+  periodEnd     DateTime
+  earnedCents   Int
+  booksCents    Int            @default(0)
+  orderCount    Int            @default(0)
+  dueAt         DateTime
+  status        String         @default("DUE") // DUE | PAID
+  payout        ManagerPayout? @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+  payoutId      String?        @unique
+  paidAt        DateTime?
+  /// How far the reminders to staff have got: 0 none, 1 due soon, 2 due today, 3+ overdue.
+  reminderStage Int            @default(0)
+  sentToManager DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([managerId, period])
+  @@index([status, dueAt])
+}
+
+/// How a publisher or a manager is paid. Everything sensitive (account and
+/// routing numbers, tax ID, addresses) is AES-256 encrypted in `dataEncrypted`.
+model PayoutAccount {
+  id            String   @id @default(cuid())
+  partner       Partner? @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId     String?  @unique
+  user          User?    @relation("UserPayoutAccount", fields: [userId], references: [id], onDelete: Cascade)
+  userId        String?  @unique
+  method        String
+  dataEncrypted String   @db.Text
+  updatedBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  access        PayoutAccountAccess[]
+}
+
+/// Every time payout details were saved or their full numbers were shown.
+model PayoutAccountAccess {
+  id         String        @id @default(cuid())
+  account    PayoutAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId  String
+  actorEmail String?
+  action     String // created | updated | viewed
+  ip         String?
+  createdAt  DateTime      @default(now())
+
+  @@index([accountId, createdAt])
+}

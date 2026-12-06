@@ -9,6 +9,10 @@ machinery around it.
 
 Express API + React 19/Vite SPA + Prisma + PostgreSQL, as an npm-workspaces monorepo.
 
+## Hard rule: file size
+
+No code file over 1,500 lines. Over the limit, split it into smaller linked files. Details in `.claude/rules/file-size.md`.
+
 ## Repo layout
 
 Run `npm` commands from the repo root unless noted.
@@ -29,7 +33,7 @@ Run `npm` commands from the repo root unless noted.
   `src/pages/admin/pod/*` the admin section, `src/components/pod/ui.tsx` the shared pieces,
   `src/styles/pod.css` the design tokens (honey gold, coffee, cream), `src/styles/global.css`
   the shell (`BistroLayout.tsx`) and admin styles.
-- `prisma/` — `schema.prisma`, `seed.ts` (owner admin + brand settings), `seed-pod.ts`
+- `prisma/` — `schema/*.prisma` (one file per area: base, shop, site-tools, distribution, crm; the generator and datasource live in `base.prisma`), `seed.ts` (owner admin + brand settings), `seed-pod.ts`
   (Distribution admin + program defaults; run by every deploy)
 - `deploy/nginx.conf`, `ecosystem.config.cjs` (pm2), `scripts/deploy.sh`,
   `scripts/generate-brand-images.mjs` (share card + favicon via Playwright)

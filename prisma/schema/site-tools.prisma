@@ -1,0 +1,257 @@
+
+// ============================================================
+// Media Library (ported patterns from indiecrowdfund_2.0 /admin/media)
+// ============================================================
+
+model MediaFile {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id           String   @id @default(cuid())
+  filename     String   @unique // storage key on disk (randomized)
+  originalName String
+  mimeType     String
+  size         Int
+  url          String   // public URL (starts with /uploads/)
+  thumbnailUrl String?
+  width        Int?
+  height       Int?
+  duration     Int?     // seconds, for video/audio
+  folder       String   @default("/") // flat virtual hierarchy — use "/subfolder" strings
+  tags         String[]
+  altText      String?
+  uploaderId   String?
+  uploader     User?    @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  partnerId    String?
+  partner      Partner? @relation(fields: [partnerId], references: [id])
+  // SHA-256 of the file contents. Lets us detect identical re-uploads and
+  // gives partners something stable to log.
+  contentHash  String?
+  // sha256(filename + JWT_SECRET) — used to gate /uploads/* downloads behind
+  // a token so a leaked filename alone can't be enumerated.
+  accessToken  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  listingFiles   ListingFile[]
+  listingCovers  Listing[]       @relation("ListingCover")
+  retailerCerts  Retailer[]      @relation("RetailerCert")
+  partnerLogos   Partner[]       @relation("PartnerLogo")
+  publisherAssets PublisherAsset[]
+
+  @@index([folder])
+  @@index([mimeType])
+  @@index([createdAt])
+  @@index([contentHash])
+  @@index([demo])
+}
+
+// ============================================================
+// Bot blocker (ported from indiecrowdfund_2.0)
+// ============================================================
+
+// ============================================================
+// SEO (Claude-powered)
+// ============================================================
+
+// ============================================================
+// Email (SendGrid + CRUD)
+// ============================================================
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum EmailSendStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  BOUNCED
+  FAILED
+  UNSUBSCRIBED
+}
+
+model EmailTemplate {
+  id           String   @id @default(cuid())
+  name         String
+  subject      String
+  html         String
+  text         String?
+  // Free-form placeholder docs, e.g. {{first_name}}
+  variables    Json?
+  archived     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  campaigns    EmailCampaign[]
+}
+
+model EmailSubscriber {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  firstName   String?
+  lastName    String?
+  optedIn     Boolean  @default(true)
+  unsubscribedAt DateTime?
+  tags        String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lists       EmailListMember[]
+  sends       EmailSend[]
+}
+
+model EmailList {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members     EmailListMember[]
+  campaigns   EmailCampaign[]
+}
+
+model EmailListMember {
+  list         EmailList       @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listId       String
+  subscriber   EmailSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  subscriberId String
+  addedAt      DateTime        @default(now())
+
+  @@id([listId, subscriberId])
+  @@index([subscriberId])
+}
+
+model EmailCampaign {
+  id              String          @id @default(cuid())
+  name            String
+  subject         String
+  fromName        String?
+  fromEmail       String?
+  replyTo         String?
+  html            String
+  text            String?
+  template        EmailTemplate?  @relation(fields: [templateId], references: [id])
+  templateId      String?
+  list            EmailList?      @relation(fields: [listId], references: [id])
+  listId          String?
+  // Optional: list of subscriber ids beyond the list (e.g. manual picks).
+  extraRecipients String[]
+  scheduledAt     DateTime?
+  sentAt          DateTime?
+  status          CampaignStatus  @default(DRAFT)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  attachments     EmailAttachment[]
+  sends           EmailSend[]
+}
+
+model EmailAttachment {
+  id          String        @id @default(cuid())
+  campaign    EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId  String
+  filename    String
+  contentType String
+  sizeBytes   Int
+  storageKey  String        // path relative to UPLOADS_DIR
+  createdAt   DateTime      @default(now())
+
+  @@index([campaignId])
+}
+
+model EmailSend {
+  id            String          @id @default(cuid())
+  campaign      EmailCampaign?  @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaignId    String?
+  subscriber    EmailSubscriber? @relation(fields: [subscriberId], references: [id], onDelete: SetNull)
+  subscriberId  String?
+  toEmail       String
+  subject       String
+  status        EmailSendStatus @default(QUEUED)
+  providerRef   String?         // the Message-ID we stamped on the message (lib/sendgrid.ts)
+  openedAt      DateTime?
+  clickedAt     DateTime?
+  errorMessage  String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([campaignId])
+  @@index([subscriberId])
+  @@index([status])
+  @@index([providerRef])
+}
+
+// One conversation with one outside address: every message they sent us and
+// every reply we sent them, in order. The inbox lists threads, not messages,
+// so a reply never makes the conversation vanish. Threads are matched by the
+// mail headers (In-Reply-To / References against our stored message ids) and,
+// failing that, by the same address and subject.
+model EmailThread {
+  id            String   @id @default(cuid())
+  subject       String
+  contactEmail  String
+  contactName   String?
+  // "open" (needs us) | "closed" (dealt with) — a new message from the
+  // contact reopens a closed thread.
+  status        String   @default("open")
+  // Messages from the contact not yet read by staff.
+  unreadCount   Int      @default(0)
+  lastMessageAt DateTime @default(now())
+  // "in" when the contact spoke last, "out" when we did.
+  lastDirection String   @default("in")
+  lastSnippet   String?
+  // Staff-only notes about the conversation (not emailed).
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  messages      InboundEmail[]
+
+  @@index([status, lastMessageAt])
+  @@index([contactEmail])
+}
+
+// A message in a thread: delivered by SendGrid Inbound Parse → /api/webhooks/sendgrid/inbound
+// (direction "in"), or a reply staff sent from the inbox (direction "out",
+// messageId = the Message-ID we stamped on it, so the contact's next reply threads back).
+model InboundEmail {
+  id             String   @id @default(cuid())
+  thread         EmailThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  threadId       String?
+  direction      String   @default("in")   // "in" | "out"
+  sentBy         String?                   // staff email, for "out"
+  providerRef    String?                   // Message-ID of an outbound message
+  messageId      String?  @unique
+  inReplyTo      String?
+  references     String?
+  fromEmail      String
+  fromName       String?
+  toEmail        String
+  subject        String
+  textBody       String?
+  strippedText   String?  // "just the new reply" text, when the provider strips quotes (SendGrid does not)
+  htmlBody       String?
+  rawHeaders     Json?
+  attachments    Json?    // [{ filename, url, size, contentType }]
+  kind           String   @default("inbound")  // "inbound" | "bounce" | "complaint" | "reply"
+  bounceType     String?  // "hard" | "soft" | null
+  linkedSendId   String?
+  handled        Boolean  @default(false)
+  readAt         DateTime?
+  receivedAt     DateTime @default(now())
+
+  @@index([receivedAt])
+  @@index([kind])
+  @@index([fromEmail])
+  @@index([inReplyTo])
+  @@index([threadId, receivedAt])
+}

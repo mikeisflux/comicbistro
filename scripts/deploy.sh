@@ -17,7 +17,7 @@
 #   ----------------------  ---------------------------------  ---------------
 #   npm install             package.json / lockfile changed    FORCE_INSTALL=1
 #   prisma migrate deploy   prisma/migrations changed          FORCE_MIGRATE=1
-#   prisma db push          prisma/schema.prisma changed       FORCE_PUSH=1
+#   prisma db push          prisma/schema/*.prisma changed      FORCE_PUSH=1
 #   npm run build           always
 #   db:seed:pod             always (idempotent: Distribution admin account + default Distribution settings)
 #   pm2 reload              always
@@ -104,7 +104,7 @@ FIRST_RUN=0
 [ -f "$STATE_FILE" ] || FIRST_RUN=1
 
 INSTALL_HASH="$(hash_of package.json package-lock.json server/package.json web/package.json)"
-SCHEMA_HASH="$(hash_of prisma/schema.prisma)"
+SCHEMA_HASH="$(hash_of prisma/schema/*.prisma)"
 
 CHANGED="$(git diff --name-only "$BEFORE" "$AFTER" 2>/dev/null || true)"
 

@@ -1,0 +1,348 @@
+// Comic Bistro schema: Distribution plus the shared account, email and settings machinery.
+generator client {
+  provider             = "prisma-client"
+  output               = "../../server/src/generated/prisma"
+  runtime              = "nodejs"
+  moduleFormat         = "esm"
+  importFileExtension  = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  IN_PRODUCTION
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum PartnerStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum PartnerApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String?
+  lastName     String?
+  phone        String?
+  role         Role      @default(CUSTOMER)
+  // Null for accounts created automatically at checkout (the customer has
+  // never chosen a password and signs in through emailed links until they
+  // do). Existing accounts get their creation time on push.
+  passwordSetAt DateTime? @default(now())
+  // When the owner proved the address is theirs: by the confirmation link, or by
+  // signing in or resetting a password from any link we emailed. Null = not yet.
+  emailVerifiedAt DateTime?
+  // Charges staff have excused this account from (see server/src/lib/exemptions.ts),
+  // and why. Set only from the admin.
+  exemptions     String[] @default([])
+  exemptionNote  String?
+  // A disabled account cannot sign in, and its open sessions stop working.
+  active       Boolean   @default(true)
+  // Which admin areas a STAFF account may use (see server/src/lib/permissions.ts).
+  // Admins have every area; customers none.
+  permissions  String[]  @default([])
+  // Bumped to sign the account out everywhere: a session whose version is
+  // older than this is refused.
+  sessionVersion Int     @default(0)
+  lastLoginAt  DateTime?
+  lastLoginIp  String?
+  // Staff-only notes about the account (never shown to the customer).
+  notes        String?
+  // The staff member who created this account from the admin, if any.
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // A publisher's member: signs into the publisher portal. Independent of the Role enum.
+  partner   Partner? @relation("PartnerMembers", fields: [partnerId], references: [id])
+  partnerId String?
+  // A comic shop's member: signs into the retailer portal.
+  retailer   Retailer? @relation("RetailerMembers", fields: [retailerId], references: [id])
+  retailerId String?
+  // Comic shops this account manages, and what it has been paid in commission (Admin > Accounting).
+  managedRetailers Retailer[]      @relation("RetailerManager")
+  managerPayouts   ManagerPayout[]
+  managerStatements ManagerStatement[] @relation("ManagerStatements")
+  /// A manager under the joint venture agreement (set under Admin > Managers).
+  payoutAccount    PayoutAccount?  @relation("UserPayoutAccount")
+  isManager        Boolean         @default(false)
+  /// How this manager is paid and anything else kept about them: { payeeName, payoutMethod, payoutDetails, taxFormOnFile, startedOn, phone, notes }.
+  managerProfile   Json?
+
+  orders                 Order[]
+  mediaUploads           MediaFile[]
+  passwordResets         PasswordReset[]
+  partnersCreated        Partner[]            @relation("PartnerCreator")
+  applicationsReviewed   PartnerApplication[] @relation("ApplicationReviewer")
+  events                 UserEvent[]
+  listingsCreated        Listing[]            @relation("ListingCreator")
+
+  @@index([retailerId])
+  @@index([role, active])
+}
+
+// What happened to an account and who did it: created, signed in, role or
+// permissions changed, password set, reset link sent, disabled, deleted…
+model UserEvent {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  // The staff member who acted (null for the user's own actions, e.g. signing in).
+  actorEmail String?
+  action     String
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Single-use password reset tokens. tokenHash is sha256(rawToken) so
+// even DB access doesn't leak a working reset link.
+model PasswordReset {
+  id         String    @id @default(cuid())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Configurable option on a product. Options are grouped into "sections"
+// (Your Cover, Your Pages, Finalize Setup) and can be made conditionally
+// visible by another option's selected value.
+// A specific variant SKU (e.g. page count 48, soft cover).
+model Order {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  id              String        @id @default(cuid())
+  number          String        @unique
+  user            User?         @relation(fields: [userId], references: [id])
+  userId          String?
+  email           String
+  status          OrderStatus   @default(PENDING)
+  paymentStatus   PaymentStatus @default(PENDING)
+
+  subtotalCents   Int
+  shippingCents   Int           @default(0)
+  taxCents        Int           @default(0)
+  discountCents   Int           @default(0)
+  // The discount code behind discountCents; counted as a redemption once the order is paid.
+  couponCode      String?
+  totalCents      Int
+
+  shippingAddress Json
+  billingAddress  Json
+  // Latest shipment's carrier+service, for the customer-facing summary and
+  // shipping-notification email. See the Shipment table for the full list —
+  // an order can have multiple shipments when split across boxes.
+  shippingMethod  String?
+  // What checkout quoted for the method the customer paid for: each box with
+  // its carrier rate, the box costs and any adjustment — so staff can match
+  // the labels they buy against what was charged.
+  shippingQuote   Json?
+  trackingNumber  String?
+  notes           String?
+
+
+  items           OrderItem[]
+  payments        Payment[]
+  events          OrderStatusEvent[]
+  shipments       Shipment[]
+
+  source          String?       // "retailer" | "production" | "admin" | "shop" (a merch shop order) | "listing_fee"
+
+  // A shop's wholesale order in a catalog cycle, or the
+  // internal print run a production order raised. `source` is "retailer" or
+  // "production" for these.
+  retailer        Retailer?     @relation(fields: [retailerId], references: [id])
+  retailerId      String?
+  cycle           CatalogCycle? @relation(fields: [cycleId], references: [id])
+  cycleId         String?
+  productionOrder ProductionOrder?
+  listingFee      ListingFee?
+  // The manager the shop belonged to when this order was paid: its distribution charge is theirs for good,
+  // even if the shop later moves to another manager (agreement 5.12).
+  commissionManagerId String?
+  wholesale       Json?
+  retailerReturns RetailerReturn[]
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([retailerId])
+  @@index([cycleId])
+  @@index([demo])
+}
+
+// A publisher: the Partner model keeps its name from the shared origin of
+// this code, but every row here is a publisher listing books with us.
+model Partner {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
+  payoutAccount PayoutAccount?
+  id           String        @id @default(cuid())
+  slug         String        @unique
+  name         String
+  // Always "publisher" here; kept so rows and queries stay the same shape.
+  platform     String?
+  contactEmail String?
+  contactName  String?
+  website      String?
+  status       PartnerStatus @default(ACTIVE)
+  notes        String?
+  // CSS color tag used to color-code the partner in lists/badges. e.g. "#1e74fc".
+  color        String?
+
+  // Our commission on wholesale sales, in basis points; null = the default in Settings.
+  commissionBps Int?
+  // An owners' imprint (agreement 4.5): no distribution charge on its titles, and the card
+  // processing fees on its sales come out of its own payout at cost.
+  ownerImprint  Boolean @default(false)
+  // Publisher profile: shown on the catalog and in the portal.
+  phone         String?
+  address       Json?
+  bio           String?
+  printerInfo   String?
+  payoutMethod  String?
+  payoutDetails String?
+  logo          MediaFile? @relation("PartnerLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  logoId        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy   User?   @relation("PartnerCreator", fields: [createdById], references: [id])
+  createdById String?
+
+  members           User[]                   @relation("PartnerMembers")
+  applications      PartnerApplication[]
+  uploads           MediaFile[]
+  listings          Listing[]
+  purchaseOrders    PurchaseOrder[]
+  ledgerEntries     PartnerLedgerEntry[]
+  payoutStatements  PayoutStatement[]
+  assets            PublisherAsset[]
+  barcodes          Barcode[]
+  listingFees       ListingFee[]
+
+  @@index([status])
+  @@index([platform])
+  @@index([demo])
+}
+
+// A publisher application from the public site; approval creates the Partner and invites the contact.
+model PartnerApplication {
+  id                     String                   @id @default(cuid())
+  name                   String                   // partner / project / campaign name
+  contactName            String
+  contactEmail           String
+  platform               String?
+  website                String?
+  scopes                 String[]                 @default([])
+  estimatedMonthlyOrders Int?
+  message                String?
+  // Juried review: how much of the title is finished, where staff can read it, and its track record.
+  finishedIssues         Int?
+  sampleUrl              String?
+  /// The comic uploaded with the application (kept privately; see lib/application-samples.ts).
+  sampleFileName         String?
+  sampleFileSize         Int?
+  sampleFilePages        Int?
+  salesHistory           String?
+  status                 PartnerApplicationStatus @default(PENDING)
+  reviewer               User?                    @relation("ApplicationReviewer", fields: [reviewerId], references: [id])
+  reviewerId             String?
+  reviewNotes            String?
+  partner                Partner?                 @relation(fields: [partnerId], references: [id])
+  partnerId              String?
+  ipAddress              String?
+  userAgent              String?
+  createdAt              DateTime                 @default(now())
+  reviewedAt             DateTime?
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([contactEmail])
+}
+
+// Append-only log of order status / payment / tracking changes. Lets the
+// admin and the customer both see when each transition happened and
+// optionally who made the change (null actor = automated).
+model OrderStatusEvent {
+  id         String   @id @default(cuid())
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  fromStatus String?
+  toStatus   String?
+  kind       String   // "status" | "payment" | "tracking" | "note" | "email" | "fulfillment"
+  message    String?
+  actorId    String?
+  actorName  String?
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
+}
+
+// Available shipping containers the fulfillment team can use. Drives the
+// ShipStation rate-quote API (which needs dimensions + weight to price)
+// and the per-order packing slip.
+model OrderItem {
+  id         String          @id @default(cuid())
+  order      Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  name       String
+  options    Json?
+  quantity   Int
+  unitPriceCents Int
+  totalCents Int
+
+  shipmentItems ShipmentItem[]
+  // The catalog listing this line sells, and the wholesale
+  // snapshot (msrp, tier, discount) it was priced from.
+  listing       Listing?        @relation(fields: [listingId], references: [id])
+  listingId     String?
+  wholesale     Json?
+  // The merch shop variant this line sells (orders with source "shop").
+  shopVariant   ShopVariant?    @relation(fields: [shopVariantId], references: [id], onDelete: SetNull)
+  shopVariantId String?
+
+  @@index([orderId])
+  @@index([listingId])
+  @@index([shopVariantId])
+}
+
