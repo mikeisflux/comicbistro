@@ -19,14 +19,14 @@ export function StatusPill({ status }: { status: ListingStatus | string }) {
   return <Pill tone={s?.tone ?? 'slate'} live={status === 'LIVE'} title={s?.hint}>{s?.label ?? status}</Pill>;
 }
 
-export function TonePill({ map, status }: { map: Record<string, { label: string; tone: string }>; status: string }) {
+export function TonePill({ map, status, tips }: { map: Record<string, { label: string; tone: string }>; status: string; tips?: Record<string, string> }) {
   const s = map[status];
-  return <Pill tone={s?.tone ?? 'slate'}>{s?.label ?? status}</Pill>;
+  return <Pill tone={s?.tone ?? 'slate'} title={tips?.[status]}>{s?.label ?? status}</Pill>;
 }
 
 // --- KPI tiles --------------------------------------------------------------
 
-export function Kpi({ label, value, sub, to, tone, dark, icon }: { label: ReactNode; value: ReactNode; sub?: ReactNode; to?: string; tone?: 'hot'; dark?: boolean; icon?: ReactNode }) {
+export function Kpi({ label, value, sub, to, tone, dark, icon, tip }: { label: ReactNode; value: ReactNode; sub?: ReactNode; to?: string; tone?: 'hot'; dark?: boolean; icon?: ReactNode; tip?: string }) {
   const body = (
     <>
       <div className="kpi-label"><span>{label}</span>{icon}</div>
@@ -35,7 +35,7 @@ export function Kpi({ label, value, sub, to, tone, dark, icon }: { label: ReactN
     </>
   );
   const cls = `kpi${tone ? ` ${tone}` : ''}${dark ? ' dark' : ''}${to ? ' link' : ''}`;
-  return to ? <Link to={to} className={cls} style={{ textDecoration: 'none' }}>{body}</Link> : <div className={cls}>{body}</div>;
+  return to ? <Link to={to} className={cls} style={{ textDecoration: 'none' }} data-tip={tip}>{body}</Link> : <div className={cls} data-tip={tip}>{body}</div>;
 }
 
 // --- Cycle timeline + countdown -----------------------------------------------
@@ -49,15 +49,15 @@ export function CycleTimeline({ catalogDate, focDate, inStoreDate, compact }: { 
   else if (now >= t[0]!) progress = (50 * (now - t[0]!)) / Math.max(1, t[1]! - t[0]!);
   const stage = (i: number) => (now >= t[i]! ? (i === 2 || now < t[i + 1]! ? 'now' : 'done') : '');
   const steps = [
-    { label: 'Catalog', date: catalogDate, hint: 'Solicitations open' },
-    { label: 'Final order cutoff', date: focDate, hint: 'Shops lock their orders' },
-    { label: 'In store', date: inStoreDate, hint: 'Books ship & land' },
+    { label: 'Catalog', date: catalogDate, hint: 'Solicitations open', tip: 'The catalog date: listings are due, and shops start ordering once the catalog is published.' },
+    { label: 'Final order cutoff', date: focDate, hint: 'Shops lock their orders', tip: 'Final order cutoff (FOC): the last day shops can change orders. Print counts and purchase orders are set from it.' },
+    { label: 'In store', date: inStoreDate, hint: 'Books ship & land', tip: 'The date the books are due to be in shops.' },
   ];
   return (
     <div className="timeline" aria-label="Catalog cycle timeline">
       <div className="progress" style={{ width: `${Math.min(84, (progress / 100) * 84)}%` }} />
       {steps.map((s, i) => (
-        <div key={s.label} className={`tl-step ${stage(i)}`}>
+        <div key={s.label} className={`tl-step ${stage(i)}`} data-tip={s.tip}>
           <div className="tl-dot" />
           <div className="tl-label">{s.label}</div>
           <div className="tl-date">{dateShort(s.date)}</div>
@@ -77,7 +77,7 @@ export function Countdown({ to, label }: { to: string; label?: string }) {
   return (
     <div>
       {label && <div className="eyebrow" style={{ marginBottom: '.5rem' }}>{label}</div>}
-      <div className="countdown mono" role="timer">
+      <div className="countdown mono" role="timer" data-tip="Counts down to the end of that day in your local time.">
         {[[d, 'days'], [h, 'hrs'], [m, 'min'], [s, 'sec']].map(([v, l]) => <div className="cd" key={l as string}><b>{String(v).padStart(2, '0')}</b><span>{l}</span></div>)}
       </div>
     </div>
@@ -88,7 +88,7 @@ export function DaysLeft({ to }: { to: string | null | undefined }) {
   const d = daysUntil(to);
   if (d === null) return null;
   const tone = d < 0 ? 'slate' : d <= 3 ? 'rose' : d <= 10 ? 'amber' : 'teal';
-  return <Pill tone={tone}>{d < 0 ? `${-d}d ago` : d === 0 ? 'today' : `${d}d left`}</Pill>;
+  return <Pill tone={tone} title={d < 0 ? 'This date has passed.' : 'Days left until this date. Turns amber at 10 days and red at 3.'}>{d < 0 ? `${-d}d ago` : d === 0 ? 'today' : `${d}d left`}</Pill>;
 }
 
 // --- Tier ladder --------------------------------------------------------------
@@ -154,6 +154,7 @@ export function DropZone({ accept, title, hint, busy, onFile, compact }: { accep
   return (
     <div
       className={`drop${over ? ' over' : ''}${busy ? ' busy' : ''}`}
+      data-tip="Drag a file onto this box, or click it to choose one from your computer."
       style={compact ? { padding: '.7rem' } : undefined}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
@@ -172,16 +173,17 @@ export function DropZone({ accept, title, hint, busy, onFile, compact }: { accep
 export function PreflightReport({ result, compact }: { result: PreflightResult | null | undefined; compact?: boolean }) {
   if (!result) return null;
   const ic = { pass: '✓', fail: '✕', warning: '!', manual: '…' } as const;
+  const icTip = { pass: 'Passed this check.', fail: 'Failed this check. Fix it and upload a corrected file.', warning: 'Could not be fully checked or is worth a second look. It does not fail the file by itself.', manual: 'Not checked automatically. A person reviews this after you submit.' } as const;
   return (
     <div className={`preflight ${result.status}`}>
       <div className="pf-head">
         <span className="row" style={{ gap: '.5rem' }}>
           {result.status === 'ready' ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}{result.headline}
         </span>
-        <span className="dim" style={{ fontSize: '.78rem', fontWeight: 500 }}>{result.pageCount != null ? `${result.pageCount} pages` : ''}</span>
+        <span className="dim" style={{ fontSize: '.78rem', fontWeight: 500 }} data-tip={result.pageCount != null ? 'Pages counted in the uploaded PDF.' : undefined}>{result.pageCount != null ? `${result.pageCount} pages` : ''}</span>
       </div>
       {(compact ? result.checks.filter((c) => c.status !== 'pass') : result.checks).map((c) => (
-        <div key={c.id} className={`pf-row ${c.status}`}><i>{ic[c.status]}</i><div><b>{c.label}</b><span>{c.detail}</span></div></div>
+        <div key={c.id} className={`pf-row ${c.status}`}><i data-tip={icTip[c.status]}>{ic[c.status]}</i><div><b>{c.label}</b><span>{c.detail}</span></div></div>
       ))}
     </div>
   );
@@ -198,17 +200,18 @@ export function FileSlot({ label, file, accept, onUpload, busy, hint, actions, r
 }) {
   const tone = !file ? 'rose' : file.reviewStatus === 'approved' ? 'green' : file.reviewStatus === 'rejected' ? 'red' : 'amber';
   const stat = !file ? 'Missing' : file.reviewStatus === 'approved' ? 'Approved' : file.reviewStatus === 'rejected' ? 'Needs a new file' : 'Uploaded';
+  const statTip = !file ? 'Nothing has been uploaded for this slot yet.' : file.reviewStatus === 'approved' ? 'Staff have approved this file.' : file.reviewStatus === 'rejected' ? 'This file failed its checks or was sent back. Upload a corrected one.' : 'Received. Staff have not approved it yet.';
   return (
     <div className="panel tight">
       <div className="between" style={{ marginBottom: '.6rem' }}>
         <b>{label}</b>
-        <Pill tone={tone}>{stat}</Pill>
+        <Pill tone={tone} title={statTip}>{stat}</Pill>
       </div>
       {file && (
         <div className="stack" style={{ gap: '.5rem', marginBottom: '.6rem' }}>
           <div className="between" style={{ fontSize: '.88rem' }}>
             <a href={file.media.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{file.media.name}</a>
-            <span className="dim">{fileSize(file.media.size)} · v{file.version}{file.olderVersions ? ` (+${file.olderVersions} older)` : ''}</span>
+            <span className="dim" data-tip="File size and version number. Every replacement becomes a new version; older ones are kept.">{fileSize(file.media.size)} · v{file.version}{file.olderVersions ? ` (+${file.olderVersions} older)` : ''}</span>
           </div>
           {file.note && <div className="notice warn" style={{ padding: '.6rem .8rem' }}><Info size={16} /> <span>{file.note}</span></div>}
           <PreflightReport result={file.preflight} compact />
@@ -218,14 +221,14 @@ export function FileSlot({ label, file, accept, onUpload, busy, hint, actions, r
       {actions && <div className="row" style={{ marginTop: '.6rem' }}>{actions}</div>}
       {versions && versions.length > 0 && (
         <details style={{ marginTop: '.6rem' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '.8rem', fontWeight: 600, color: 'var(--p-text-dim)' }}>{versions.length} older version{versions.length === 1 ? '' : 's'}</summary>
+          <summary style={{ cursor: 'pointer', fontSize: '.8rem', fontWeight: 600, color: 'var(--p-text-dim)' }} data-tip="Show the earlier uploads that this file replaced.">{versions.length} older version{versions.length === 1 ? '' : 's'}</summary>
           <ul style={{ listStyle: 'none', margin: '.4rem 0 0', padding: 0, display: 'grid', gap: '.3rem' }}>
             {versions.map((v) => (
               <li key={v.id} className="between" style={{ fontSize: '.78rem', gap: '.5rem' }}>
                 <span><b>v{v.version}</b> · <a href={v.media.url} target="_blank" rel="noreferrer">{v.media.name}</a> · {fileSize(v.media.size)} · {v.reviewStatus} · {new Date(v.createdAt).toLocaleDateString()}</span>
                 <span className="row" style={{ gap: '.3rem' }}>
-                  {onRestore && <button className="pbtn ghost xs" onClick={() => onRestore(v.id)}>Make current</button>}
-                  {onDelete && <button className="pbtn ghost xs" onClick={() => { if (confirm(`Delete v${v.version} for good?`)) onDelete(v.id); }} aria-label="Delete version">✕</button>}
+                  {onRestore && <button className="pbtn ghost xs" data-tip="Use this older version again. It becomes the newest version; nothing is deleted." onClick={() => onRestore(v.id)}>Make current</button>}
+                  {onDelete && <button className="pbtn ghost xs" onClick={() => { if (confirm(`Delete v${v.version} for good?`)) onDelete(v.id); }} aria-label="Delete version" data-tip="Delete this older version for good. This cannot be undone.">✕</button>}
                 </span>
               </li>
             ))}
@@ -267,7 +270,7 @@ export function Drawer({ open, onClose, title, children, width }: { open: boolea
     <>
       <div className="drawer-back" onClick={onClose} />
       <aside className="drawer" style={width ? { width: `min(${width}px, 100vw)` } : undefined} role="dialog" aria-modal="true">
-        <div className="drawer-head"><h3 className="display-md" style={{ margin: 0 }}>{title}</h3><button className="pbtn ghost xs" onClick={onClose} aria-label="Close"><X size={16} /></button></div>
+        <div className="drawer-head"><h3 className="display-md" style={{ margin: 0 }}>{title}</h3><button className="pbtn ghost xs" onClick={onClose} aria-label="Close" data-tip="Close this panel. The Esc key does the same."><X size={16} /></button></div>
         {children}
       </aside>
     </>
