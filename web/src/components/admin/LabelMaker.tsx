@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { api, ApiError, formatMoney } from '../../api/client';
+import { Help } from '../Tips';
 
 interface Box { id: string; name: string; lengthIn: number; widthIn: number; heightIn: number; weightOz: number }
 interface Config { mode: 'off' | 'test' | 'live'; boxes: Box[]; defaultParcel: { lengthIn: number; widthIn: number; heightIn: number; tareOz: number } }
@@ -108,9 +109,9 @@ export function LabelMaker({ orderId, onShipped }: { orderId: string; onShipped?
             <div key={l.id} className="lm-label" data-testid="label-row">
               <div><strong>{l.carrier} {l.service}</strong> · {l.costCents != null ? formatMoney(l.costCents) : ''}<div className="lm-dim">{l.trackingCode} · {l.status.toLowerCase().replace('_', ' ')}</div></div>
               <div className="lm-actions">
-                {l.labelUrl && <a className="lm-btn" href={l.labelUrl} target="_blank" rel="noreferrer">Print label</a>}
-                {l.trackerUrl && <a className="lm-btn ghost" href={l.trackerUrl} target="_blank" rel="noreferrer">Track</a>}
-                {l.status === 'PURCHASED' && <button className="lm-btn ghost" disabled={busy !== null} onClick={() => void voidLabel(l)}>Void</button>}
+                {l.labelUrl && <a className="lm-btn" href={l.labelUrl} target="_blank" rel="noreferrer" data-tip="Opens the label in a new tab to print.">Print label</a>}
+                {l.trackerUrl && <a className="lm-btn ghost" href={l.trackerUrl} target="_blank" rel="noreferrer" data-tip="Opens the carrier tracking page for this package.">Track</a>}
+                {l.status === 'PURCHASED' && <button className="lm-btn ghost" disabled={busy !== null} onClick={() => void voidLabel(l)} data-tip="Cancels an unused label and asks for the postage back. A refund can take a few weeks.">Void</button>}
               </div>
             </div>
           ))}
@@ -120,7 +121,7 @@ export function LabelMaker({ orderId, onShipped }: { orderId: string; onShipped?
       <div className="lm-form">
         <div className="lm-head">{live.length ? 'Another box for this order' : 'Buy a label'}{info.nothingLeft && live.length === 0 ? ' (every line has already shipped)' : ''}</div>
         <div className="lm-grid">
-          <label>Box
+          <label>Box <Help tip="Picking a box fills in its size and adds its empty weight. Choose a custom size to type your own." />
             <select value={boxId} onChange={(e) => pickBox(e.target.value)} aria-label="Box">
               {cfg.boxes.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.lengthIn}×{b.widthIn}×{b.heightIn} in)</option>)}
               <option value="custom">{cfg.boxes.length ? 'Custom size' : 'Enter size'}</option>
@@ -129,11 +130,11 @@ export function LabelMaker({ orderId, onShipped }: { orderId: string; onShipped?
           <label>Length (in)<input type="number" min="0" step="0.1" value={dims.lengthIn} onChange={(e) => { setDims({ ...dims, lengthIn: e.target.value }); setBoxId('custom'); setQuote(null); }} aria-label="Length" /></label>
           <label>Width (in)<input type="number" min="0" step="0.1" value={dims.widthIn} onChange={(e) => { setDims({ ...dims, widthIn: e.target.value }); setBoxId('custom'); setQuote(null); }} aria-label="Width" /></label>
           <label>Height (in)<input type="number" min="0" step="0.1" value={dims.heightIn} onChange={(e) => { setDims({ ...dims, heightIn: e.target.value }); setBoxId('custom'); setQuote(null); }} aria-label="Height" /></label>
-          <label>Weight (lb)<input type="number" min="0" step="1" value={weight.lb} onChange={(e) => { setWeight({ ...weight, lb: e.target.value }); setQuote(null); }} aria-label="Pounds" /></label>
+          <label>Weight (lb) <Help tip="The packed weight: contents plus the box. Pounds here, the remaining ounces in the next field." /><input type="number" min="0" step="1" value={weight.lb} onChange={(e) => { setWeight({ ...weight, lb: e.target.value }); setQuote(null); }} aria-label="Pounds" /></label>
           <label>and (oz)<input type="number" min="0" step="0.1" value={weight.oz} onChange={(e) => { setWeight({ ...weight, oz: e.target.value }); setQuote(null); }} aria-label="Ounces" /></label>
         </div>
         <p className="lm-dim" style={{ margin: '.4rem 0' }}>The weight is our estimate for the packed box ({Math.round(info.contentsOz * 10) / 10} oz of contents plus the box). Weigh it if you can: carriers bill the difference.{cfg.boxes.length === 0 ? ' Add your box sizes under Settings → Shipping to pick them here.' : ''}</p>
-        <button className="lm-btn" disabled={busy !== null || !ready()} onClick={() => void getRates()} data-testid="get-rates">{busy === 'rates' ? 'Getting rates…' : quote ? 'Refresh rates' : 'Get rates'}</button>
+        <button className="lm-btn" disabled={busy !== null || !ready()} onClick={() => void getRates()} data-testid="get-rates" data-tip={!ready() ? 'Disabled: enter the box size and a weight first.' : 'Asks the carriers for live prices for this box and weight. Nothing is bought yet.'}>{busy === 'rates' ? 'Getting rates…' : quote ? 'Refresh rates' : 'Get rates'}</button>
 
         {error && <div className="lm-error" role="alert">{error}</div>}
 
@@ -146,10 +147,10 @@ export function LabelMaker({ orderId, onShipped }: { orderId: string; onShipped?
                 <span className="lm-rate-price">{formatMoney(r.cents)}</span>
               </label>
             ))}
-            {quote.messages.length > 0 && <div className="lm-dim" style={{ fontSize: '.78rem' }}>Not quoted: {quote.messages.join(' · ')}</div>}
-            <label className="lm-check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Email the tracking number to the customer</label>
+            {quote.messages.length > 0 && <div className="lm-dim" style={{ fontSize: '.78rem' }} data-tip="Carriers that could not price this package, and why.">Not quoted: {quote.messages.join(' · ')}</div>}
+            <label className="lm-check" data-tip="Untick to buy the label without sending the customer a tracking email."><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Email the tracking number to the customer</label>
             {info.order.source === 'retailer' && <div className="lm-dim" style={{ fontSize: '.82rem' }}>{info.order.paymentStatus === 'CAPTURED' ? 'This order is already paid: the label cost will not be added to the invoice.' : 'The label cost is added to this shop’s invoice as shipping, at cost.'}</div>}
-            <button className="lm-btn primary" disabled={busy !== null || !rateId} onClick={() => void buy()} data-testid="buy-label">{busy === 'buy' ? 'Buying…' : `Buy label${rateId ? ` · ${formatMoney(quote.rates.find((r) => r.id === rateId)?.cents ?? 0)}` : ''}`}</button>
+            <button className="lm-btn primary" disabled={busy !== null || !rateId} onClick={() => void buy()} data-testid="buy-label" data-tip="Buys the selected postage at the price shown. A label bought by mistake can be voided while unused.">{busy === 'buy' ? 'Buying…' : `Buy label${rateId ? ` · ${formatMoney(quote.rates.find((r) => r.id === rateId)?.cents ?? 0)}` : ''}`}</button>
           </div>
         )}
       </div>

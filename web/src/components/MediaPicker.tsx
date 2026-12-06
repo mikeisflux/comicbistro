@@ -79,8 +79,8 @@ export function MediaPicker({ open, onClose, onPick, multiple = false, kind = 'i
         <div className="spread" style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)' }}>
           <h3 style={{ margin: 0 }}>Select media</h3>
           <div className="row">
-            <input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void load()} style={{ width: 220 }} />
-            <button className="btn" onClick={() => inputRef.current?.click()} disabled={uploading}>
+            <input data-tip="Type part of a name and press Enter." placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void load()} style={{ width: 220 }} />
+            <button className="btn" onClick={() => inputRef.current?.click()} disabled={uploading} data-tip="Add files from your computer to the library, then pick them here.">
               {uploading ? 'Uploading…' : 'Upload new'}
             </button>
             <input ref={inputRef} type="file" multiple style={{ display: 'none' }} onChange={(e) => upload(e.target.files)} accept={kind === 'image' ? 'image/*' : kind === 'video' ? 'video/*' : undefined} />
@@ -124,7 +124,7 @@ export function MediaPicker({ open, onClose, onPick, multiple = false, kind = 'i
           <span className="muted">{selected.size} selected</span>
           <div className="row">
             <button className="btn secondary" onClick={onClose}>Cancel</button>
-            <button className="btn" onClick={confirm} disabled={selected.size === 0}>Insert</button>
+            <button className="btn" onClick={confirm} disabled={selected.size === 0} data-tip={selected.size === 0 ? 'Disabled: click a file to select it first.' : 'Use the selected files.'}>Insert</button>
           </div>
         </div>
       </div>

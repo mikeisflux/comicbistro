@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { PageHeader, TableState, errorMessage, rowClick, useConfirm, useDebounced, useToast } from '../../components/admin/ui';
 import { useAuth } from '../../store/auth';
+import { Help } from '../../components/Tips';
 import { PERMISSIONS, STAFF_GRANTABLE, can, type PermissionKey } from '../../lib/permissions';
 
 /**
@@ -39,8 +40,8 @@ export function RoleBadge({ role, active }: { role: string; active?: boolean }) 
   const bg = role === 'ADMIN' ? '#ffedd5' : role === 'STAFF' ? '#dbeafe' : 'var(--bg-alt)';
   return (
     <span className="row" style={{ gap: '.3rem', display: 'inline-flex' }}>
-      <span className="badge" style={{ background: bg, color }}>{ROLE_LABEL[role] ?? role}</span>
-      {active === false && <span className="badge" style={{ background: '#fee2e2', color: '#991b1b' }}>Disabled</span>}
+      <span className="badge" style={{ background: bg, color }} data-tip={role === 'ADMIN' ? 'Admin: can open and change everything.' : role === 'STAFF' ? 'Staff: can open only the admin areas granted to the account.' : 'Customer: no admin access.'}>{ROLE_LABEL[role] ?? role}</span>
+      {active === false && <span className="badge" style={{ background: '#fee2e2', color: '#991b1b' }} data-tip="Disabled: this account cannot sign in until it is enabled again.">Disabled</span>}
     </span>
   );
 }
@@ -110,13 +111,13 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
       <PageHeader
         title={mode === 'customers' ? 'Customers' : 'Users & access'}
         subtitle={!loading && !error ? `${total.toLocaleString()} account${total === 1 ? '' : 's'}${meta?.counts.disabled ? ` · ${meta.counts.disabled} disabled` : ''}${meta?.counts.noPassword ? ` · ${meta.counts.noPassword} never set a password` : ''}` : undefined}
-        actions={canManage ? <button type="button" className="btn" onClick={() => setCreating((v) => !v)} data-testid="user-new">{creating ? 'Cancel' : '+ New account'}</button> : undefined}
+        actions={canManage ? <button type="button" className="btn" onClick={() => setCreating((v) => !v)} data-testid="user-new" data-tip="Create an account by hand, with a password or an emailed invitation.">{creating ? 'Cancel' : '+ New account'}</button> : undefined}
       />
 
       {!!junk?.count && (
         <div className="admin-card" style={{ borderColor: '#fecaca', display: 'flex', gap: '1rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }} data-testid="junk-banner">
           <div><b>{junk.count} account{junk.count === 1 ? ' looks' : 's look'} like robot sign-ups.</b><div className="muted" style={{ fontSize: '.85rem' }}>Random letters for a name, email never confirmed, no orders.</div></div>
-          <button type="button" className="btn secondary danger" onClick={() => void clearJunk()} data-testid="junk-remove">Remove them</button>
+          <button type="button" className="btn secondary danger" onClick={() => void clearJunk()} data-testid="junk-remove" data-tip="Deletes these accounts for good after you confirm. It cannot be undone.">Remove them</button>
         </div>
       )}
 
@@ -134,7 +135,7 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
       <div className="admin-card">
         <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
           {tabs.map((t) => (
-            <button key={t.key} type="button" className={roleTab === t.key ? 'btn sm' : 'btn secondary sm'} onClick={() => setRoleTab(t.key)}>
+            <button key={t.key} type="button" className={roleTab === t.key ? 'btn sm' : 'btn secondary sm'} onClick={() => setRoleTab(t.key)} data-tip={t.key === 'team' ? 'Staff and admins together.' : t.key === 'STAFF' ? 'Accounts limited to the admin areas they were granted.' : t.key === 'ADMIN' ? 'Accounts that can open and change everything.' : t.key === 'CUSTOMER' ? 'Accounts with no admin access, including publisher and shop logins.' : 'Every account on the site.'}>
               {t.label}{t.count !== undefined ? ` (${t.count})` : ''}
             </button>
           ))}
@@ -145,7 +146,7 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
             <input id="users-q" type="search" placeholder="Name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           </div>
           <div>
-            <label htmlFor="users-status">Status</label>
+            <label htmlFor="users-status">Status <Help tip="Disabled accounts cannot sign in. Never set a password means the account still signs in by emailed link." /></label>
             <select id="users-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
               <option value="all">Any</option>
               <option value="active">Active</option>
@@ -154,7 +155,7 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
             </select>
           </div>
           <div>
-            <label htmlFor="users-partner">Partner</label>
+            <label htmlFor="users-partner">Partner <Help tip="Filter by the publisher an account belongs to." /></label>
             <select id="users-partner" value={partner} onChange={(e) => setPartner(e.target.value)}>
               <option value="all">Any</option>
               <option value="none">Direct customers</option>
@@ -174,14 +175,14 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
             </select>
           </div>
           {(q || status !== 'all' || partner !== 'all' || sort !== 'newest') && (
-            <button type="button" className="btn secondary sm" onClick={() => { setQ(''); setStatus('all'); setPartner('all'); setSort('newest'); }}>Clear</button>
+            <button type="button" className="btn secondary sm" onClick={() => { setQ(''); setStatus('all'); setPartner('all'); setSort('newest'); }} data-tip="Reset the search, filters and sort.">Clear</button>
           )}
         </div>
       </div>
 
       <div className="admin-card" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="admin-table" data-testid="users-table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th><th>Orders</th><th>Last sign-in</th><th>Joined</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th data-tip="The admin areas this account may open. Customers have none.">Access</th><th data-tip="How many orders this account has placed.">Orders</th><th>Last sign-in</th><th>Joined</th></tr></thead>
           <tbody>
             <TableState loading={loading} error={error} count={users.length} colSpan={7} empty={query || status !== 'all' || partner !== 'all' ? 'No accounts match.' : 'No accounts yet.'} />
             {!loading && !error && users.map((u) => (
@@ -195,11 +196,11 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
                     </div>
                   )}
                 </td>
-                <td style={{ overflowWrap: 'anywhere' }}>{u.email}{!u.hasPassword && <div className="muted" style={{ fontSize: '.75rem' }}>no password yet</div>}{u.hasPassword && !u.emailVerifiedAt && <div className="muted" style={{ fontSize: '.75rem' }}>email not confirmed</div>}</td>
+                <td style={{ overflowWrap: 'anywhere' }}>{u.email}{!u.hasPassword && <div className="muted" style={{ fontSize: '.75rem' }} data-tip="This account has never chosen a password. It signs in through emailed links.">no password yet</div>}{u.hasPassword && !u.emailVerifiedAt && <div className="muted" style={{ fontSize: '.75rem' }} data-tip="They have not clicked the confirmation link emailed to them. They can still sign in.">email not confirmed</div>}</td>
                 <td><RoleBadge role={u.role} active={u.active} /></td>
                 <td style={{ fontSize: '.8rem', maxWidth: 260 }}>
                   {u.role === 'ADMIN' ? <span className="muted">Everything</span>
-                    : u.role === 'STAFF' ? (u.permissions.length === 0 ? <span style={{ color: '#b45309' }}>Nothing yet</span> : u.permissions.length === STAFF_GRANTABLE.length ? 'All areas' : u.permissions.map((k) => PERMISSIONS.find((p) => p.key === (k as PermissionKey))?.label ?? k).join(', '))
+                    : u.role === 'STAFF' ? (u.permissions.length === 0 ? <span style={{ color: '#b45309' }} data-tip="Staff with no areas granted: they can sign in but every admin section is closed to them.">Nothing yet</span> : u.permissions.length === STAFF_GRANTABLE.length ? 'All areas' : u.permissions.map((k) => PERMISSIONS.find((p) => p.key === (k as PermissionKey))?.label ?? k).join(', '))
                     : <span className="muted">—</span>}
                 </td>
                 <td>{u.orderCount}</td>
@@ -259,7 +260,7 @@ function CreateUserCard({ partners, onCreated }: { partners: { id: string; name:
       </div>
       <div className="grid-2">
         <div>
-          <label htmlFor="nu-role">Role</label>
+          <label htmlFor="nu-role">Role <Help tip="Customer has no admin access. Staff opens only the areas you tick. Admin opens everything." /></label>
           <select id="nu-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as typeof form.role })}>
             <option value="CUSTOMER">Customer — shops and sees their own orders</option>
             <option value="STAFF">Staff — the admin areas ticked below</option>
@@ -267,7 +268,7 @@ function CreateUserCard({ partners, onCreated }: { partners: { id: string; name:
           </select>
         </div>
         <div>
-          <label htmlFor="nu-partner">Partner contact (optional)</label>
+          <label htmlFor="nu-partner">Partner contact (optional) <Help tip="Attach this account to a publisher so it can use that publisher portal." /></label>
           <select id="nu-partner" value={form.partnerId} onChange={(e) => setForm({ ...form, partnerId: e.target.value })}>
             <option value="">— none —</option>
             {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -275,7 +276,7 @@ function CreateUserCard({ partners, onCreated }: { partners: { id: string; name:
         </div>
       </div>
       {form.role === 'STAFF' && <PermissionPicker value={permissions} onChange={setPermissions} />}
-      <label style={{ marginTop: '.75rem' }}>How do they get in?</label>
+      <label style={{ marginTop: '.75rem' }}>How do they get in? <Help tip="An invitation emails a link to choose a password. Or type a password now and pass it on yourself." /></label>
       <div className="row" style={{ gap: '1rem', flexWrap: 'wrap' }}>
         <label style={{ fontWeight: 500, margin: 0, display: 'flex', alignItems: 'center', gap: '.4rem' }}><input type="radio" name="nu-how" checked={how === 'invite'} onChange={() => setHow('invite')} /> Email them an invitation to choose a password</label>
         <label style={{ fontWeight: 500, margin: 0, display: 'flex', alignItems: 'center', gap: '.4rem' }}><input type="radio" name="nu-how" checked={how === 'password'} onChange={() => setHow('password')} /> Set a password now</label>
@@ -289,7 +290,7 @@ function CreateUserCard({ partners, onCreated }: { partners: { id: string; name:
       <label htmlFor="nu-notes">Notes (staff only)</label>
       <textarea id="nu-notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       <div className="row" style={{ marginTop: '.75rem' }}>
-        <button type="button" className="btn" disabled={!canCreate} onClick={() => void create()} data-testid="user-create-submit">{busy ? 'Creating…' : 'Create account'}</button>
+        <button type="button" className="btn" disabled={!canCreate} onClick={() => void create()} data-testid="user-create-submit" data-tip={!emailOk ? 'Disabled: enter a valid email address.' : how === 'password' && password.length < 8 ? 'Disabled: the password needs at least 8 characters.' : undefined}>{busy ? 'Creating…' : 'Create account'}</button>
       </div>
     </div>
   );
@@ -302,10 +303,10 @@ export function PermissionPicker({ value, onChange, disabled }: { value: string[
   return (
     <div className="perm-picker" data-testid="permission-picker">
       <div className="spread" style={{ marginBottom: '.4rem' }}>
-        <label style={{ margin: 0 }}>Admin areas</label>
+        <label style={{ margin: 0 }}>Admin areas <Help tip="Tick each part of the admin this staff account may open. Unticked areas are hidden from them." /></label>
         <span className="row" style={{ gap: '.4rem' }}>
           <button type="button" className="btn secondary sm" disabled={disabled} title="Distribution + Preflight only: the account lives in /admin/pod and sees nothing else of the admin" onClick={() => onChange(['pod', 'preflight'])} data-testid="preset-pod-admin">Distribution admin</button>
-          <button type="button" className="btn secondary sm" disabled={disabled} onClick={() => onChange(all ? [] : [...STAFF_GRANTABLE])}>{all ? 'Clear all' : 'Select all'}</button>
+          <button type="button" className="btn secondary sm" disabled={disabled} onClick={() => onChange(all ? [] : [...STAFF_GRANTABLE])} data-tip={all ? 'Untick every area.' : 'Tick every area a staff account can be given.'}>{all ? 'Clear all' : 'Select all'}</button>
         </span>
       </div>
       {value.length > 0 && value.every((k) => k === 'pod' || k === 'preflight') && (

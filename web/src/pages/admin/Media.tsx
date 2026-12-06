@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { api } from '../../api/client';
 import { PdfPreview, FilePreviewModal } from '../../components/PdfPreview';
 import { downloadHref } from '../../lib/files';
+import { Help } from '../../components/Tips';
 import { useToast, useConfirm, usePrompt, errorMessage } from '../../components/admin/ui';
 
 interface MediaFile {
@@ -129,9 +130,9 @@ export function AdminMedia() {
       <div className="spread" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Media Library</h1>
         <div className="row">
-          <button className="btn secondary" onClick={scan}>Scan disk</button>
-          <button className="btn secondary" onClick={newFolder}>New folder</button>
-          <button className="btn" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+          <button className="btn secondary" onClick={scan} data-tip="Looks in the media folder on the server for files the library does not list yet and adds them.">Scan disk</button>
+          <button className="btn secondary" onClick={newFolder} data-tip="Name a folder. It appears once a file is uploaded or moved into it.">New folder</button>
+          <button className="btn" onClick={() => fileInputRef.current?.click()} disabled={uploading} data-tip="Add files from your computer. They go into the folder selected on the left.">
             {uploading ? 'Uploading…' : 'Upload'}
           </button>
           <input
@@ -147,7 +148,7 @@ export function AdminMedia() {
       {stats && (
         <div className="stat-grid">
           <div className="stat"><div className="label">Total</div><div className="value">{stats.totalFiles}</div></div>
-          <div className="stat"><div className="label">Size</div><div className="value">{humanSize(stats.totalSize)}</div></div>
+          <div className="stat" data-tip="The combined size of every file in the library."><div className="label">Size</div><div className="value">{humanSize(stats.totalSize)}</div></div>
           <div className="stat"><div className="label">Images</div><div className="value">{stats.images}</div></div>
           <div className="stat"><div className="label">Videos</div><div className="value">{stats.videos}</div></div>
           <div className="stat"><div className="label">Documents</div><div className="value">{stats.documents}</div></div>
@@ -161,6 +162,7 @@ export function AdminMedia() {
             className="btn secondary"
             style={{ width: '100%', justifyContent: 'flex-start', background: folder === '' ? 'var(--brand)' : 'transparent', color: folder === '' ? '#fff' : undefined, marginBottom: '.25rem' }}
             onClick={() => setFolder('')}
+            data-tip="Show files from every folder."
           >
             All files {stats ? `(${stats.totalFiles})` : ''}
           </button>
@@ -182,6 +184,7 @@ export function AdminMedia() {
               className="btn secondary"
               style={{ width: '100%', justifyContent: 'flex-start', background: kind === k ? 'var(--brand)' : 'transparent', color: kind === k ? '#fff' : undefined, marginBottom: '.25rem', textTransform: 'capitalize' }}
               onClick={() => setKind(k)}
+              data-tip={k ? `Show only ${k} files.` : 'Show every type of file.'}
             >
               {k || 'All types'}
             </button>
@@ -195,10 +198,10 @@ export function AdminMedia() {
               <button className="btn">Search</button>
               {selected.size > 0 && (
                 <>
-                  <button type="button" className="btn secondary" onClick={moveSelected}>
+                  <button type="button" className="btn secondary" onClick={moveSelected} data-tip="Move the selected files to another folder.">
                     Move ({selected.size})
                   </button>
-                  <button type="button" className="btn secondary" style={{ color: '#b91c1c', borderColor: '#b91c1c' }} onClick={deleteSelected}>
+                  <button type="button" className="btn secondary" style={{ color: '#b91c1c', borderColor: '#b91c1c' }} onClick={deleteSelected} data-tip="Deletes the selected files for good after you confirm. Pages that use them will show a missing picture.">
                     Delete ({selected.size})
                   </button>
                 </>
@@ -226,6 +229,7 @@ export function AdminMedia() {
                   <div
                     style={{ aspectRatio: '1', background: 'var(--bg-alt) center/cover no-repeat' }}
                     onClick={() => toggleSelect(f.id)}
+                    data-tip="Click to select or unselect this file for Move or Delete."
                   >
                     {f.mimeType.startsWith('image/') ? (
                       <img src={f.url} alt={f.altText ?? f.originalName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -266,6 +270,7 @@ export function AdminMedia() {
                         className="btn secondary"
                         style={{ fontSize: '.72rem', padding: '.2rem .45rem' }}
                         onClick={() => setEditing(f)}
+                        data-tip="Rename it, add alt text and tags, move it, copy its link or delete it."
                       >
                         Edit
                       </button>
@@ -340,19 +345,19 @@ function EditDialog({ file, onClose, onSaved }: { file: MediaFile; onClose: () =
           <a className="btn" href={file.url} target="_blank" rel="noreferrer">Open in new tab</a>
           <a className="btn secondary" href={downloadHref(file.url)} download={file.originalName}>Download</a>
         </div>
-        <label>Display name</label>
+        <label>Display name <Help tip="The name shown in the library." /></label>
         <input value={form.originalName} onChange={(e) => setForm({ ...form, originalName: e.target.value })} />
-        <label>Alt text</label>
+        <label>Alt text <Help tip="A short description of the picture for screen readers and for when it cannot load." /></label>
         <textarea rows={2} value={form.altText} onChange={(e) => setForm({ ...form, altText: e.target.value })} />
-        <label>Folder</label>
+        <label>Folder <Help tip="A path such as /products. Typing a new one creates the folder." /></label>
         <input value={form.folder} onChange={(e) => setForm({ ...form, folder: e.target.value })} />
-        <label>Tags (comma-separated)</label>
+        <label>Tags (comma-separated) <Help tip="Labels that the library search also matches." /></label>
         <input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
-        <label>Public URL</label>
+        <label>Public URL <Help tip="The link to this file. Click the box to select it, then copy." /></label>
         <input value={file.url} readOnly onFocus={(e) => e.currentTarget.select()} />
         <div className="row" style={{ marginTop: '1.5rem' }}>
           <button className="btn" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-          <button className="btn secondary" style={{ color: '#b91c1c', borderColor: '#b91c1c' }} onClick={remove}>Delete</button>
+          <button className="btn secondary" style={{ color: '#b91c1c', borderColor: '#b91c1c' }} onClick={remove} data-tip="Deletes this file for good after you confirm.">Delete</button>
           <button className="btn secondary" onClick={onClose}>Close</button>
         </div>
       </div>

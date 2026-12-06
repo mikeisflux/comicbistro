@@ -52,15 +52,15 @@ export function PdfReader({ base, title, pages: known, onClose }: { base: string
     <div role="dialog" aria-modal="true" aria-label={`Reading ${title}`} data-testid="pdf-reader" style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0d0a07', display: 'flex', flexDirection: 'column' }}>
       <div style={bar}>
         <b style={{ flex: '1 1 12rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</b>
-        <button type="button" style={btn} onClick={prev} disabled={left <= 1} aria-label="Previous page"><ChevronLeft size={15} /></button>
+        <button type="button" style={btn} onClick={prev} disabled={left <= 1} aria-label="Previous page" data-tip="Previous page. The left arrow key does the same."><ChevronLeft size={15} /></button>
         <span data-testid="pdf-reader-page" style={{ fontSize: '.85rem', fontVariantNumeric: 'tabular-nums' }}>
-          Page <input aria-label="Go to page" value={left} onChange={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1) go(n); }} style={{ width: '3.2rem', textAlign: 'center', background: 'rgba(255,255,255,.12)', color: 'inherit', border: 0, borderRadius: 4, padding: '.2rem' }} />{right ? `–${right}` : ''} of {pages ?? '…'}
+          Page <input data-tip="Type a page number to jump to it." aria-label="Go to page" value={left} onChange={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1) go(n); }} style={{ width: '3.2rem', textAlign: 'center', background: 'rgba(255,255,255,.12)', color: 'inherit', border: 0, borderRadius: 4, padding: '.2rem' }} />{right ? `–${right}` : ''} of {pages ?? '…'}
         </span>
-        <button type="button" style={btn} onClick={next} disabled={atEnd} aria-label="Next page"><ChevronRight size={15} /></button>
+        <button type="button" style={btn} onClick={next} disabled={atEnd} aria-label="Next page" data-tip="Next page. The right arrow key or the space bar does the same."><ChevronRight size={15} /></button>
         <button type="button" style={btn} onClick={() => setSpread((s) => !s)} title="Show one page or two side by side">{spread ? <><FileIcon size={14} /> One page</> : <><BookOpen size={14} /> Two pages</>}</button>
         <button type="button" style={btn} onClick={() => setZoom((z) => !z)} title="Fit the whole page, or fill the width to read lettering">{zoom ? <><ZoomOut size={14} /> Fit page</> : <><ZoomIn size={14} /> Fit width</>}</button>
-        <a style={btn} href={`${base}?download=1`}><Download size={14} /> Download</a>
-        <button type="button" style={btn} onClick={onClose} aria-label="Close reader"><X size={15} /> Close</button>
+        <a style={btn} href={`${base}?download=1`} data-tip="Save the original PDF to your computer."><Download size={14} /> Download</a>
+        <button type="button" style={btn} onClick={onClose} aria-label="Close reader" data-tip="Close the reader. The Escape key does the same."><X size={15} /> Close</button>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: zoom ? 'flex-start' : 'center', padding: '.6rem', position: 'relative' }}>
         {failed

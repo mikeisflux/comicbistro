@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { RichTextEditor } from '../../components/RichTextEditor';
 import { useToast, useConfirm, errorMessage } from '../../components/admin/ui';
+import { Help } from '../../components/Tips';
 
 export function AdminEmailTemplateEdit() {
   const toast = useToast(); const confirm = useConfirm();
@@ -54,18 +55,18 @@ export function AdminEmailTemplateEdit() {
       <div className="spread" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>{isNew ? 'New template' : form.name || 'Edit template'}</h1>
         <div className="row">
-          {!isNew && <button className="btn secondary" onClick={remove}>Archive</button>}
+          {!isNew && <button className="btn secondary" onClick={remove} data-tip="Hides this template from the lists after you confirm. Campaigns already made from it are not changed.">Archive</button>}
           <button className="btn" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
         </div>
       </div>
       <div className="admin-card">
-        <label>Name</label>
+        <label>Name <Help tip="Only staff see this name, in the template lists." /></label>
         <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <label>Subject</label>
+        <label>Subject <Help tip="The subject line a campaign starts with when it loads this template." /></label>
         <input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
         <label>HTML body</label>
         <RichTextEditor value={form.html} onChange={(html) => setForm({ ...form, html })} />
-        <label style={{ marginTop: '1rem' }}>Plain text fallback (optional)</label>
+        <label style={{ marginTop: '1rem' }}>Plain text fallback (optional) <Help tip="Shown by mail apps that cannot display formatted email. Inbox replies insert this text when it is filled in." /></label>
         <textarea rows={4} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
         <p className="muted" style={{ fontSize: '.85rem', marginTop: '.5rem' }}>
           Use <code>{'{{first_name}}'}</code>, <code>{'{{email}}'}</code>, etc. — substitution happens at campaign render time.

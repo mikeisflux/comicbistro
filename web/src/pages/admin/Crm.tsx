@@ -16,6 +16,7 @@ import {
 import { api } from '../../api/client';
 import { Avatar, Drawer, Empty, errText, useFlash, useLoad } from '../../components/pod/ui';
 import { useConfirm } from '../../components/admin/ui';
+import { Help } from '../../components/Tips';
 import '../../styles/crm.css';
 
 type Stage = 'lead' | 'contacted' | 'interested' | 'invited' | 'applied' | 'confirmed' | 'lost';
@@ -130,69 +131,69 @@ export function AdminCrm() {
             <div className="deck-sub">Every comic shop and publisher you are courting, from the first note to a confirmed applicant.</div>
           </div>
           <div className="crm-deck-actions">
-            <button className="pbtn ghost sm" onClick={() => setImporting(true)} data-testid="crm-import"><Upload size={14} /> Import</button>
-            <a className="pbtn ghost sm" href={exportHref} data-testid="crm-export"><Download size={14} /> Export</a>
-            <button className="pbtn glow" onClick={() => setAdding({})} data-testid="crm-new"><Plus size={16} /> New contact</button>
+            <button className="pbtn ghost sm" onClick={() => setImporting(true)} data-testid="crm-import" data-tip="Add many leads at once from a CSV file. Rows already on file are skipped."><Upload size={14} /> Import</button>
+            <a className="pbtn ghost sm" href={exportHref} data-testid="crm-export" data-tip="Download the contacts that match the current filters as a CSV file."><Download size={14} /> Export</a>
+            <button className="pbtn glow" onClick={() => setAdding({})} data-testid="crm-new" data-tip="Add one shop or publisher. It is yours unless you set the owner to Unclaimed."><Plus size={16} /> New contact</button>
           </div>
         </div>
         <Funnel byStage={byStage} lost={byStage.get('lost')?.length ?? 0} />
         <div className="crm-figures">
-          <Figure n={s?.due ?? 0} label="follow-ups due" hot={!!s?.due} onClick={() => { setOwner('me'); setView('agenda'); }} />
-          <Figure n={s?.unclaimed ?? 0} label="unclaimed leads" onClick={() => { setOwner('none'); setView('list'); }} />
-          <Figure n={s?.open ?? 0} label="in conversation" />
-          <Figure n={s?.applied ?? 0} label="waiting for review" />
-          <Figure n={s?.confirmed ?? 0} label="confirmed" sub={s?.confirmedRecently ? `${s.confirmedRecently} in the last 30 days` : undefined} />
+          <Figure tip="Your open contacts whose follow-up date is today or past. Click to see them in the Follow-ups view." n={s?.due ?? 0} label="follow-ups due" hot={!!s?.due} onClick={() => { setOwner('me'); setView('agenda'); }} />
+          <Figure tip="Open contacts with no owner. The first manager to work one takes it. Click to list them." n={s?.unclaimed ?? 0} label="unclaimed leads" onClick={() => { setOwner('none'); setView('list'); }} />
+          <Figure tip="Contacts in the Contacted, Interested or Invited stage." n={s?.open ?? 0} label="in conversation" />
+          <Figure tip="Contacts who have applied and are waiting for staff to approve or decline." n={s?.applied ?? 0} label="waiting for review" />
+          <Figure tip="Contacts whose application was approved and whose account is open." n={s?.confirmed ?? 0} label="confirmed" sub={s?.confirmedRecently ? `${s.confirmedRecently} in the last 30 days` : undefined} />
         </div>
       </header>
 
       <div className="crm-bar">
-        <label className="crm-search"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shops, publishers, people, towns" aria-label="Search contacts" data-testid="crm-search" />{q && <button onClick={() => setQ('')} aria-label="Clear search"><X size={14} /></button>}</label>
+        <label className="crm-search"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shops, publishers, people, towns" aria-label="Search contacts" data-testid="crm-search" />{q && <button onClick={() => setQ('')} aria-label="Clear search" data-tip="Clear the search."><X size={14} /></button>}</label>
         <div className="seg">
-          <button className={kind === '' ? 'on' : ''} onClick={() => setKind('')}>All</button>
-          <button className={kind === 'shop' ? 'on' : ''} onClick={() => setKind('shop')}><Store size={14} /> Comic shops</button>
-          <button className={kind === 'publisher' ? 'on' : ''} onClick={() => setKind('publisher')}><BookOpen size={14} /> Publishers</button>
+          <button className={kind === '' ? 'on' : ''} onClick={() => setKind('')} data-tip="Show both comic shops and publishers.">All</button>
+          <button className={kind === 'shop' ? 'on' : ''} onClick={() => setKind('shop')} data-tip="Show only comic shops. This also narrows the export."><Store size={14} /> Comic shops</button>
+          <button className={kind === 'publisher' ? 'on' : ''} onClick={() => setKind('publisher')} data-tip="Show only publishers. This also narrows the export."><BookOpen size={14} /> Publishers</button>
         </div>
-        <select className="inp crm-select" value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Whose contacts" data-testid="crm-owner">
+        <select className="inp crm-select" value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Whose contacts" data-testid="crm-owner" data-tip="Whose leads to show. Everyone can see every contact, but only its owner or an admin can change it.">
           <option value="all">Everyone's contacts</option>
           <option value="me">My contacts</option>
           <option value="none">Unclaimed</option>
           {data?.people.filter((p) => p.id !== data.me).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         {!!data?.tags.length && (
-          <select className="inp crm-select" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag">
+          <select className="inp crm-select" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag" data-tip="Show only contacts carrying this tag.">
             <option value="">Any tag</option>
             {data.tags.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         )}
         {(data?.states.length ?? 0) > 1 && (
           <>
-            <select className="inp crm-select" value={area} onChange={(e) => { setArea(e.target.value); setStateF(''); }} aria-label="Region" data-testid="crm-region">
+            <select className="inp crm-select" value={area} onChange={(e) => { setArea(e.target.value); setStateF(''); }} aria-label="Region" data-testid="crm-region" data-tip="Filter by part of the country. The region is worked out from the contact's state.">
               <option value="">Any region</option>
               {data!.regions.map((r) => <option key={r.key} value={r.key}>{r.key === 'other' ? 'Outside these' : r.key}</option>)}
             </select>
-            <select className="inp crm-select" value={stateF} onChange={(e) => setStateF(e.target.value)} aria-label="State" data-testid="crm-state">
+            <select className="inp crm-select" value={stateF} onChange={(e) => setStateF(e.target.value)} aria-label="State" data-testid="crm-state" data-tip="Filter by state. Pick a region first to shorten this list.">
               <option value="">Any state</option>
               {data!.states.filter((t) => { const r = data!.regions.find((x) => x.key === area); return !r || (r.states.length ? r.states.includes(t) : !data!.regions.some((x) => x.states.includes(t))); }).map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </>
         )}
-        <select className="inp crm-select" value={letter} onChange={(e) => setLetter(e.target.value)} aria-label="Name starts with" data-testid="crm-letter">
+        <select className="inp crm-select" value={letter} onChange={(e) => setLetter(e.target.value)} aria-label="Name starts with" data-testid="crm-letter" data-tip="Show only contacts whose name starts with this letter or a digit.">
           <option value="">Any name</option>
           {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => <option key={l} value={l}>Name: {l}</option>)}
           <option value="0">Name: 0–9</option>
         </select>
-        <select className="inp crm-select" value={has} onChange={(e) => setHas(e.target.value)} aria-label="Contact details" data-testid="crm-has">
+        <select className="inp crm-select" value={has} onChange={(e) => setHas(e.target.value)} aria-label="Contact details" data-testid="crm-has" data-tip="Filter by whether an email or phone number is on file, for example to find leads you can email.">
           <option value="">Any contact details</option>
           <option value="email">Has an email</option>
           <option value="phone">Has a phone number</option>
           <option value="noemail">No email</option>
           <option value="none">No email or phone</option>
         </select>
-        {(kind || owner !== 'all' || tag || stateF || area || letter || has || q) && <button className="crm-linkish" onClick={() => { setKind(''); setOwner('all'); setTag(''); setStateF(''); setArea(''); setLetter(''); setHas(''); setQ(''); }} data-testid="crm-clear">Clear filters</button>}
+        {(kind || owner !== 'all' || tag || stateF || area || letter || has || q) && <button className="crm-linkish" onClick={() => { setKind(''); setOwner('all'); setTag(''); setStateF(''); setArea(''); setLetter(''); setHas(''); setQ(''); }} data-testid="crm-clear" data-tip="Reset the search and every filter.">Clear filters</button>}
         <div className="seg crm-views">
-          <button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')} data-testid="view-board"><LayoutGrid size={14} /> Board</button>
-          <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} data-testid="view-list"><ListIcon size={14} /> List</button>
-          <button className={view === 'agenda' ? 'on' : ''} onClick={() => setView('agenda')} data-testid="view-agenda"><AlarmClock size={14} /> Follow-ups{s?.due ? <span className="n">{s.due}</span> : null}</button>
+          <button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')} data-testid="view-board" data-tip="One stage at a time as cards. Drag a card onto a stage tab to move it."><LayoutGrid size={14} /> Board</button>
+          <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} data-testid="view-list" data-tip="A table for working a long lead sheet: tick rows and change them together, 50 a page."><ListIcon size={14} /> List</button>
+          <button className={view === 'agenda' ? 'on' : ''} onClick={() => setView('agenda')} data-testid="view-agenda" data-tip="Contacts grouped by when their follow-up is due, plus your task list. The number counts your follow-ups due."><AlarmClock size={14} /> Follow-ups{s?.due ? <span className="n">{s.due}</span> : null}</button>
         </div>
       </div>
 
@@ -231,14 +232,14 @@ function Funnel({ byStage, lost }: { byStage: Map<Stage, Contact[]>; lost: numbe
           <div className="crm-funnel-l">{s.label}{AUTO.has(s.key) && <Lock size={10} />}</div>
         </div>
       ))}
-      {lost > 0 && <div className="crm-funnel-lost"><span className="mono">{lost}</span> lost</div>}
+      {lost > 0 && <div className="crm-funnel-lost" data-tip="Contacts set aside as lost. They can be reopened."><span className="mono">{lost}</span> lost</div>}
     </div>
   );
 }
 
-function Figure({ n, label, sub, hot, onClick }: { n: number; label: string; sub?: string; hot?: boolean; onClick?: () => void }) {
+function Figure({ n, label, sub, hot, onClick, tip }: { n: number; label: string; sub?: string; hot?: boolean; onClick?: () => void; tip?: string }) {
   const body = <><b className="mono">{n.toLocaleString()}</b><span>{label}{sub && <em>{sub}</em>}</span></>;
-  return onClick ? <button className={`crm-figure${hot ? ' hot' : ''}`} onClick={onClick}>{body}</button> : <div className="crm-figure">{body}</div>;
+  return onClick ? <button className={`crm-figure${hot ? ' hot' : ''}`} onClick={onClick} data-tip={tip}>{body}</button> : <div className="crm-figure" data-tip={tip}>{body}</div>;
 }
 
 function Welcome({ onAdd, onImport }: { onAdd: () => void; onImport: () => void }) {
@@ -247,7 +248,7 @@ function Welcome({ onAdd, onImport }: { onAdd: () => void; onImport: () => void 
       <Sparkles size={28} />
       <h2>Start your pipeline</h2>
       <p>Add the first shop or publisher you want to bring in. Log each call, set a follow-up, and send the invitation when they are ready. Once they apply, their card moves to Applied and then Confirmed on its own.</p>
-      <div><button className="pbtn primary" onClick={onAdd}><Plus size={16} /> Add a contact</button><button className="pbtn ghost" onClick={onImport}><Upload size={15} /> Import a spreadsheet</button></div>
+      <div><button className="pbtn primary" onClick={onAdd} data-tip="Add one shop or publisher by hand."><Plus size={16} /> Add a contact</button><button className="pbtn ghost" onClick={onImport} data-tip="Add many leads at once from a CSV file."><Upload size={15} /> Import a spreadsheet</button></div>
     </div>
   );
 }
@@ -268,11 +269,11 @@ function Card({ c, onOpen, draggable }: { c: Contact; onOpen: (id: string) => vo
       {(c.contactName || place(c)) && <div className="crm-card-sub">{[c.contactName, place(c)].filter(Boolean).join(' · ')}</div>}
       {!!c.tags.length && <div className="crm-tags">{c.tags.slice(0, 3).map((t) => <span key={t}>{t}</span>)}</div>}
       <div className="crm-card-foot">
-        {c.stage === 'confirmed' ? <span className="crm-chip good"><CheckCircle2 size={12} /> Account open</span>
-          : c.stage === 'applied' ? <span className="crm-chip wait"><CalendarClock size={12} /> In review</span>
+        {c.stage === 'confirmed' ? <span className="crm-chip good"> data-tip="Their application was approved and the account is open."<CheckCircle2 size={12} /> Account open</span>
+          : c.stage === 'applied' ? <span className="crm-chip wait"> data-tip="They have applied. Staff review the application under Distribution; the card moves on its own."<CalendarClock size={12} /> In review</span>
           : f ? <span className={`crm-chip ${f.tone}`}><CalendarClock size={12} /> {f.text}</span>
           : c.stage === 'lost' ? <span className="crm-chip later">{c.lostReason || 'Lost'}</span>
-          : <span className="crm-chip none">No follow-up set</span>}
+          : <span className="crm-chip none"> data-tip="No follow-up date. Open the contact to set one so it shows in Follow-ups."No follow-up set</span>}
         <span className={`crm-card-owner${!c.canEdit ? ' theirs' : ''}`} title={c.ownerName ? (c.canEdit ? `Owner: ${c.ownerName}` : `${c.ownerName}'s lead`) : 'Unclaimed: the first to work it takes it'}>{!c.canEdit && <Lock size={11} />}{c.ownerName ? <Avatar name={c.ownerName} /> : <span className="crm-unowned"><UserRound size={13} /></span>}</span>
       </div>
     </article>
@@ -300,7 +301,7 @@ function BoardView({ byStage, kind, setKind, onOpen, onMove, onAdd }: { byStage:
     <div className="crm-board" data-testid="crm-board">
       <div className="crm-tabs" role="tablist" aria-label="Pipeline stages">
         {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} className={`crm-tab s-${t.key}${tab === t.key ? ' on' : ''}${over === t.key ? ' over' : ''}`} data-stage={t.key} data-testid={`crm-tab-${t.key}`} onClick={() => setTab(t.key)} onDragOver={allow(t.key)} onDragLeave={() => setOver((o) => (o === t.key ? null : o))} onDrop={drop(t.key)}>
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={`crm-tab s-${t.key}${tab === t.key ? ' on' : ''}${over === t.key ? ' over' : ''}`} data-stage={t.key} data-testid={`crm-tab-${t.key}`} data-tip={AUTO.has(t.key) ? `${t.hint}. Automatic: cards arrive here when the real application changes, never by hand.` : t.key === 'invited' ? `${t.hint}. Dropping a card here opens the invitation.` : t.key === 'lost' ? `${t.hint}. Dropping a card here asks for a reason.` : `${t.hint}. Drop a card here to move it to this stage.`} onClick={() => setTab(t.key)} onDragOver={allow(t.key)} onDragLeave={() => setOver((o) => (o === t.key ? null : o))} onDrop={drop(t.key)}>
             <span className="crm-tab-name">{AUTO.has(t.key) && <Lock size={11} />}{t.label}</span>
             <span className="crm-tab-n mono">{(byStage.get(t.key) ?? []).filter((c) => !kind || c.kind === kind).length.toLocaleString()}</span>
           </button>
@@ -311,16 +312,16 @@ function BoardView({ byStage, kind, setKind, onOpen, onMove, onAdd }: { byStage:
           <div><h3>{now.label} <span className="mono">{rows.length.toLocaleString()}</span></h3><p>{now.hint}{AUTO.has(tab) ? '. This stage follows the real application; cards arrive here on their own.' : '. Drag a card onto a tab above to move it.'}</p></div>
           <div className="crm-panel-tools">
             <div className="seg crm-kinds" role="group" aria-label="Show comic shops or publishers" data-testid="crm-kinds">
-              <button className={kind === 'shop' ? 'on' : ''} onClick={() => setKind(kind === 'shop' ? '' : 'shop')} aria-pressed={kind === 'shop'} data-testid="crm-kind-shop"><Store size={14} /> Comic shops <span className="mono">{nShops.toLocaleString()}</span></button>
-              <button className={kind === 'publisher' ? 'on' : ''} onClick={() => setKind(kind === 'publisher' ? '' : 'publisher')} aria-pressed={kind === 'publisher'} data-testid="crm-kind-publisher"><BookOpen size={14} /> Publishers <span className="mono">{(here.length - nShops).toLocaleString()}</span></button>
+              <button className={kind === 'shop' ? 'on' : ''} onClick={() => setKind(kind === 'shop' ? '' : 'shop')} aria-pressed={kind === 'shop'} data-testid="crm-kind-shop" data-tip="Show only the comic shops in this stage. Click again to show both."><Store size={14} /> Comic shops <span className="mono">{nShops.toLocaleString()}</span></button>
+              <button className={kind === 'publisher' ? 'on' : ''} onClick={() => setKind(kind === 'publisher' ? '' : 'publisher')} aria-pressed={kind === 'publisher'} data-testid="crm-kind-publisher" data-tip="Show only the publishers in this stage. Click again to show both."><BookOpen size={14} /> Publishers <span className="mono">{(here.length - nShops).toLocaleString()}</span></button>
             </div>
-            <select className="inp crm-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort the cards" data-testid="crm-sort">
+            <select className="inp crm-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort the cards" data-testid="crm-sort" data-tip="The order of the cards in this stage.">
               <option value="follow">Sort: follow-up due first</option>
               <option value="name">Sort: name A to Z</option>
               <option value="place">Sort: state, then city</option>
               <option value="recent">Sort: recently changed</option>
             </select>
-            {!AUTO.has(tab) && tab !== 'invited' && tab !== 'lost' && <button className="pbtn soft sm" onClick={() => onAdd(tab)}><Plus size={14} /> Add to {now.label}</button>}
+            {!AUTO.has(tab) && tab !== 'invited' && tab !== 'lost' && <button className="pbtn soft sm" onClick={() => onAdd(tab)} data-tip="Add a new contact that starts in this stage."><Plus size={14} /> Add to {now.label}</button>}
           </div>
         </header>
         {rows.length ? (
@@ -328,7 +329,7 @@ function BoardView({ byStage, kind, setKind, onOpen, onMove, onAdd }: { byStage:
             {rows.slice(0, cap).map((c) => <Card key={c.id} c={c} onOpen={onOpen} draggable={c.canEdit && !AUTO.has(c.stage)} />)}
           </div>
         ) : <div className="crm-col-empty">{tab === 'applied' ? 'Cards land here when an invited contact applies.' : tab === 'confirmed' ? 'Approved applicants land here.' : tab === 'lost' ? 'Nothing set aside.' : `No ${kind === 'shop' ? 'comic shops' : kind === 'publisher' ? 'publishers' : 'contacts'} in ${now.label} yet.`}</div>}
-        {rows.length > cap && <button className="crm-more" onClick={() => setMore((m) => ({ ...m, [tab]: cap + TAB_PAGE }))}>Show more <span className="mono">({(rows.length - cap).toLocaleString()} left)</span></button>}
+        {rows.length > cap && <button className="crm-more" data-tip="Show the next 60 cards in this stage." onClick={() => setMore((m) => ({ ...m, [tab]: cap + TAB_PAGE }))}>Show more <span className="mono">({(rows.length - cap).toLocaleString()} left)</span></button>}
       </section>
     </div>
   );
@@ -373,34 +374,34 @@ function ListView({ contacts, board, onOpen, onChanged, flash }: { contacts: Con
   };
   const n = picked.size;
   const s = (k: number) => (k === 1 ? '' : 's');
-  const Th = ({ k, children }: { k: typeof sort; children: ReactNode }) => <th><button className={`crm-th${sort === k ? ' on' : ''}`} onClick={() => setSort(k)}>{children}</button></th>;
+  const Th = ({ k, children }: { k: typeof sort; children: ReactNode }) => <th><button className={`crm-th${sort === k ? ' on' : ''}`} onClick={() => setSort(k)} data-tip={k === 'follow' ? 'Sort by follow-up date, soonest first.' : k === 'touched' ? 'When a call, email, meeting, visit or text was last logged. Click to sort, most recent first.' : k === 'stage' ? 'Sort by pipeline stage, from Lead to Lost.' : k === 'place' ? 'Sort by state, then city.' : 'Sort by name, A to Z.'}>{children}</button></th>;
   return (
     <>
       <div className="crm-list-stages" data-testid="crm-stage-filter">
-        {LIST_STAGES.map((k) => <button key={k || 'all'} className={`${stage === k ? 'on' : ''}${k ? ` s-${k}` : ''}`} onClick={() => setStage(k)} data-stage={k || 'all'}>{k ? LABEL[k] : 'All stages'} <span className="mono">{k ? counts.get(k) ?? 0 : contacts.length}</span></button>)}
+        {LIST_STAGES.map((k) => <button key={k || 'all'} className={`${stage === k ? 'on' : ''}${k ? ` s-${k}` : ''}`} onClick={() => setStage(k)} data-stage={k || 'all'} data-tip="Show only contacts in this stage. The number counts contacts matching the filters above.">{k ? LABEL[k] : 'All stages'} <span className="mono">{k ? counts.get(k) ?? 0 : contacts.length}</span></button>)}
       </div>
       {n > 0 && (
         <div className="crm-bulk" data-testid="crm-bulk" role="toolbar" aria-label="Change the selected contacts">
           <b>{n} selected</b>
-          {board.admin && rows.length > n && <button className="crm-linkish" onClick={() => setPicked(new Set(rows.map((r) => r.id)))}>Select all {rows.length.toLocaleString()}</button>}
+          {board.admin && rows.length > n && <button className="crm-linkish" onClick={() => setPicked(new Set(rows.map((r) => r.id)))} data-tip="Select every matching contact, not just this page.">Select all {rows.length.toLocaleString()}</button>}
           <span className="crm-bulk-sep" />
           <span className="dim">Mark as</span>
-          <button className="pbtn sm s-contacted" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'contacted' }, (k) => `${k} contact${s(k)} marked Contacted`)} data-testid="bulk-contacted">Contacted</button>
-          <button className="pbtn sm s-interested" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'interested' }, (k) => `${k} contact${s(k)} marked Interested`)} data-testid="bulk-interested">Interested</button>
-          <button className="pbtn sm s-lost" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'lost', lostReason: 'Not interested' }, (k) => `${k} contact${s(k)} marked Lost`)} data-testid="bulk-lost">Not interested</button>
-          <button className="pbtn sm s-lead" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'lead' }, (k) => `${k} contact${s(k)} moved back to Lead`)}>Back to Lead</button>
+          <button className="pbtn sm s-contacted" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'contacted' }, (k) => `${k} contact${s(k)} marked Contacted`)} data-testid="bulk-contacted" data-tip="Mark the selected leads Contacted. Unclaimed ones become yours; other managers' leads are left alone.">Contacted</button>
+          <button className="pbtn sm s-interested" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'interested' }, (k) => `${k} contact${s(k)} marked Interested`)} data-testid="bulk-interested" data-tip="Mark the selected leads Interested. Unclaimed ones become yours; other managers' leads are left alone.">Interested</button>
+          <button className="pbtn sm s-lost" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'lost', lostReason: 'Not interested' }, (k) => `${k} contact${s(k)} marked Lost`)} data-testid="bulk-lost" data-tip="Set the selected leads aside as lost with the reason Not interested. They can be reopened.">Not interested</button>
+          <button className="pbtn sm s-lead" disabled={busy} onClick={() => bulk({ action: 'stage', stage: 'lead' }, (k) => `${k} contact${s(k)} moved back to Lead`)} data-tip="Move the selected contacts back to the Lead stage.">Back to Lead</button>
           <span className="crm-bulk-sep" />
-          <button className="pbtn soft sm" disabled={busy} onClick={() => bulk({ action: 'claim' }, (k) => `${k} contact${s(k)} are now yours`)} data-testid="bulk-claim">Make them mine</button>
-          {board.admin && <select className="inp" value="" disabled={busy} onChange={(e) => { const to = board.people.find((p) => p.id === e.target.value); if (to) void bulk({ action: 'assign', ownerId: to.id }, (k) => `${k} contact${s(k)} handed to ${to.name}`); }} aria-label="Hand to a manager" data-testid="bulk-assign"><option value="">Hand to…</option>{board.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
-          <button className="pbtn ghost sm" disabled={busy} onClick={() => bulk({ action: 'release' }, (k) => `${k} contact${s(k)} released`)}>Release</button>
-          <button className="pbtn danger sm" disabled={busy} onClick={async () => { if (await confirm({ title: `Delete ${n} contact${s(n)}?`, body: 'The contacts, their history and their tasks are removed for good.', confirmLabel: 'Delete', danger: true })) void bulk({ action: 'delete' }, (k) => `${k} contact${s(k)} deleted`); }}><Trash2 size={13} /> Delete</button>
-          <button className="crm-x" onClick={() => setPicked(new Set())} aria-label="Clear the selection"><X size={15} /></button>
+          <button className="pbtn soft sm" disabled={busy} onClick={() => bulk({ action: 'claim' }, (k) => `${k} contact${s(k)} are now yours`)} data-testid="bulk-claim" data-tip="Take the selected unclaimed leads. A manager can hold at most 100 leads they have not contacted yet.">Make them mine</button>
+          {board.admin && <select className="inp" value="" disabled={busy} onChange={(e) => { const to = board.people.find((p) => p.id === e.target.value); if (to) void bulk({ action: 'assign', ownerId: to.id }, (k) => `${k} contact${s(k)} handed to ${to.name}`); }} aria-label="Hand to a manager" data-testid="bulk-assign" data-tip="Admins only: give the selected leads to one manager."><option value="">Hand to…</option>{board.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+          <button className="pbtn ghost sm" disabled={busy} onClick={() => bulk({ action: 'release' }, (k) => `${k} contact${s(k)} released`)} data-tip="Give up the selected leads so they are unclaimed and anyone can take them.">Release</button>
+          <button className="pbtn danger sm" disabled={busy} onClick={async () => { if (await confirm({ title: `Delete ${n} contact${s(n)}?`, body: 'The contacts, their history and their tasks are removed for good.', confirmLabel: 'Delete', danger: true })) void bulk({ action: 'delete' }, (k) => `${k} contact${s(k)} deleted`); }} data-tip="Delete the selected contacts with their history and tasks. This cannot be undone."><Trash2 size={13} /> Delete</button>
+          <button className="crm-x" onClick={() => setPicked(new Set())} aria-label="Clear the selection" data-tip="Untick everything."><X size={15} /></button>
         </div>
       )}
       {!rows.length ? <Empty title="Nothing matches" body="Try a different search, stage or filter." /> : (
         <div className="panel flush crm-table-wrap">
           <table className="ptable" data-testid="crm-list">
-            <thead><tr><th className="crm-tick"><input type="checkbox" checked={pageAll} onChange={togglePage} aria-label="Select this page" data-testid="crm-pick-page" /></th><Th k="company">Contact</Th><th>Reach them</th><Th k="place">Where</Th><Th k="stage">Stage</Th><Th k="follow">Next follow-up</Th><Th k="touched">Last contact</Th><th>Owner</th></tr></thead>
+            <thead><tr><th className="crm-tick"><input type="checkbox" checked={pageAll} onChange={togglePage} aria-label="Select this page" data-testid="crm-pick-page" data-tip="Tick or untick every row on this page." /></th><Th k="company">Contact</Th><th data-tip="Phone and email. Click one to call or write.">Reach them</th><Th k="place">Where</Th><Th k="stage">Stage</Th><Th k="follow">Next follow-up</Th><Th k="touched">Last contact</Th><th data-tip="The one manager working this lead. Unclaimed leads go to whoever works them first.">Owner</th></tr></thead>
             <tbody>
               {shown.map((c) => { const f = AUTO.has(c.stage) || c.stage === 'lost' ? null : followUp(c.nextFollowUpAt); return (
                 <tr key={c.id} className={`click${picked.has(c.id) ? ' picked' : ''}`} onClick={() => onOpen(c.id)} data-company={c.company}>
@@ -464,8 +465,8 @@ function Agenda({ contacts, me, onOpen, flash }: { contacts: Contact[]; me: stri
         {!!unset.length && <section className="crm-agenda-group g-unset"><h3>Yours, with no follow-up set <span className="mono">{unset.length}</span></h3>{unset.map((c) => <Row key={c.id} c={c} />)}</section>}
       </div>
       <aside className="panel crm-mytasks">
-        <h3>My tasks</h3>
-        <form onSubmit={addTask} className="crm-inline-add"><input className="inp" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a task" aria-label="New task" /><button className="pbtn primary sm" disabled={!title.trim()}><Plus size={14} /></button></form>
+        <h3 data-tip="Your own to-do list. Tasks due today or earlier count toward the number on the CRM menu item.">My tasks</h3>
+        <form onSubmit={addTask} className="crm-inline-add"><input className="inp" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a task" aria-label="New task" /><button className="pbtn primary sm" disabled={!title.trim()} data-tip="Add the task to your list."><Plus size={14} /></button></form>
         <TaskList tasks={tasks.data?.tasks ?? []} onChange={tasks.reload} onOpen={onOpen} flash={flash} />
         {tasks.data && !tasks.data.tasks.length && <p className="dim" style={{ fontSize: '.86rem', margin: '.5rem 0 0' }}>Nothing to do. Tasks you add on a contact show here too.</p>}
       </aside>
@@ -479,11 +480,11 @@ function TaskList({ tasks, onChange, onOpen, flash }: { tasks: Task[]; onChange:
     <ul className="crm-tasks">
       {tasks.map((t) => { const f = t.doneAt ? null : followUp(t.dueAt); const locked = t.mine === false; return (
         <li key={t.id} className={t.doneAt ? 'done' : ''}>
-          <button className="crm-check" disabled={locked} aria-label={t.doneAt ? 'Mark not done' : 'Mark done'} onClick={() => act(() => api.patch(`/admin/crm/tasks/${t.id}`, { done: !t.doneAt }))}>{t.doneAt && <Check size={12} />}</button>
+          <button className="crm-check" disabled={locked} aria-label={t.doneAt ? 'Mark not done' : 'Mark done'} data-tip={locked ? 'This task belongs to another manager.' : t.doneAt ? 'Mark not done.' : 'Mark done. Finished tasks stay listed for a week.'} onClick={() => act(() => api.patch(`/admin/crm/tasks/${t.id}`, { done: !t.doneAt }))}>{t.doneAt && <Check size={12} />}</button>
           <div><span>{t.title}</span>
             <small>{t.contact && onOpen ? <button className="crm-linkish" onClick={() => onOpen(t.contact!.id)}>{t.contact.company}</button> : null}{f && <span className={`crm-chip ${f.tone}`}>{f.text}</span>}{locked && t.ownerName ? <span className="dim">{t.ownerName}</span> : null}</small>
           </div>
-          {!locked && <button className="crm-x" aria-label="Delete task" onClick={() => act(() => api.del(`/admin/crm/tasks/${t.id}`))}><X size={13} /></button>}
+          {!locked && <button className="crm-x" aria-label="Delete task" data-tip="Delete this task." onClick={() => act(() => api.del(`/admin/crm/tasks/${t.id}`))}><X size={13} /></button>}
         </li>
       ); })}
     </ul>
@@ -537,21 +538,21 @@ function ContactDrawer({ id, board, onClose, onChanged, onInvite, onLose, flash 
               return <li key={s.key} className={state}><button disabled={!can || busy} title={AUTO.has(s.key) ? 'Happens on its own when they apply' : s.hint} onClick={() => (s.key === 'invited' ? onInvite(c) : patch({ stage: s.key }, `Moved to ${s.label}`))} data-step={s.key}><i>{state === 'done' ? <Check size={12} /> : AUTO.has(s.key) && state !== 'now' ? <Lock size={10} /> : i + 1}</i><span>{s.label}</span></button></li>;
             })}
           </ol>
-          {c.stage === 'lost' && <div className="crm-note bad"><b>Lost{c.lostReason ? `: ${c.lostReason}` : ''}</b>{c.canReopen && <button className="pbtn soft xs" onClick={() => patch({ stage: 'contacted' }, c.canEdit ? 'Reopened' : 'Reopened. This lead is yours now')} data-testid="crm-reopen">{c.canEdit ? 'Reopen' : 'Reopen and take it'}</button>}</div>}
+          {c.stage === 'lost' && <div className="crm-note bad"><b>Lost{c.lostReason ? `: ${c.lostReason}` : ''}</b>{c.canReopen && <button className="pbtn soft xs" onClick={() => patch({ stage: 'contacted' }, c.canEdit ? 'Reopened' : 'Reopened. This lead is yours now')} data-testid="crm-reopen" data-tip={c.canEdit ? 'Put this lead back in the pipeline at Contacted.' : 'Put this lead back in the pipeline at Contacted. It becomes your lead.'}>{c.canEdit ? 'Reopen' : 'Reopen and take it'}</button>}</div>}
 
           {/* The application */}
           {c.account ? (
             <div className={`crm-app ${c.stage === 'confirmed' ? 'good' : c.stage === 'lost' ? 'bad' : 'wait'}`} data-testid="crm-application">
               <div><b>{c.stage === 'confirmed' ? 'Confirmed applicant' : c.account.status === 'PENDING' ? 'Application in review' : 'Application not approved'}</b>
                 <span>{c.account.status === 'PENDING' ? `Applied ${ago(c.appliedAt ?? c.account.at)} as ${c.account.name}. Staff review it under Distribution.` : c.stage === 'confirmed' ? `Approved ${ago(c.confirmedAt)}. ${c.kind === 'shop' ? 'They can order from the catalog' : 'They can list their books'}.${c.account.managerName ? ` Manager: ${c.account.managerName}.` : ''}` : 'The application was turned down.'}</span></div>
-              <Link to={c.account.href} className="pbtn soft sm">Open the record <ExternalLink size={13} /></Link>
+              <Link to={c.account.href} className="pbtn soft sm" data-tip="Open the real application or account under Distribution.">Open the record <ExternalLink size={13} /></Link>
             </div>
           ) : c.stage !== 'lost' && (
             <div className="crm-app invite" data-testid="crm-invite-panel">
               <div><b>{c.invited ? 'Invitation sent' : 'Ready to apply?'}</b><span>{c.invited ? `Sent ${ago(c.invitedAt)}. When they apply through this link the card moves to Applied on its own${c.kind === 'shop' ? ', and the shop is yours' : ''}.` : `Send ${c.contactName?.split(' ')[0] ?? 'them'} a personal link to the ${c.kind === 'shop' ? 'wholesale account' : 'publisher'} application, already filled in with what you know.`}</span>
-                {c.inviteLink && <div className="crm-link"><input readOnly value={c.inviteLink} onFocus={(e) => e.currentTarget.select()} aria-label="Invitation link" data-testid="crm-invite-link" /><button className="pbtn soft xs" onClick={copy}>{copied ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy</>}</button></div>}
+                {c.inviteLink && <div className="crm-link"><input readOnly value={c.inviteLink} onFocus={(e) => e.currentTarget.select()} aria-label="Invitation link" data-testid="crm-invite-link" /><button className="pbtn soft xs" onClick={copy} data-tip="Copy the personal application link to send it yourself.">{copied ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy</>}</button></div>}
               </div>
-              {c.canEdit && <button className="pbtn primary sm" onClick={() => onInvite(c)} data-testid="crm-invite"><Send size={14} /> {c.invited ? 'Send again' : 'Send invitation'}</button>}
+              {c.canEdit && <button className="pbtn primary sm" onClick={() => onInvite(c)} data-testid="crm-invite" data-tip="Email or copy a personal application link. This moves the contact to Invited."><Send size={14} /> {c.invited ? 'Send again' : 'Send invitation'}</button>}
             </div>
           )}
 
@@ -565,15 +566,15 @@ function ContactDrawer({ id, board, onClose, onChanged, onInvite, onLose, flash 
               {(place(c) || c.address) && <span><MapPin size={14} /> {[c.address, place(c), c.postalCode].filter(Boolean).join(', ')}</span>}
             </div>
             <dl>
-              <div><dt>Owner</dt><dd>{c.ownerName ?? 'Unclaimed'}{!c.ownerId && <button className="crm-linkish" onClick={() => patch({ ownerId: board.me }, 'This lead is yours')} data-testid="crm-take">Take it</button>}{c.ownerId === board.me && !locked && <button className="crm-linkish" onClick={() => patch({ ownerId: null }, 'Released. Anyone can take this lead now')} data-testid="crm-release">Release</button>}</dd></div>
-              <div><dt>Last contact</dt><dd>{ago(c.lastContactedAt)}</dd></div>
+              <div><dt>Owner <Help tip="One lead, one manager. It belongs to whoever begins contact until it is confirmed, marked lost or released." /></dt><dd>{c.ownerName ?? 'Unclaimed'}{!c.ownerId && <button className="crm-linkish" onClick={() => patch({ ownerId: board.me }, 'This lead is yours')} data-testid="crm-take" data-tip="Make this lead yours. Nobody else can change it while you hold it.">Take it</button>}{c.ownerId === board.me && !locked && <button className="crm-linkish" onClick={() => patch({ ownerId: null }, 'Released. Anyone can take this lead now')} data-testid="crm-release" data-tip="Give this lead up. It becomes unclaimed and any manager can take it.">Release</button>}</dd></div>
+              <div><dt>Last contact <Help tip="When a call, email, meeting, visit or text was last logged. Notes do not count." /></dt><dd>{ago(c.lastContactedAt)}</dd></div>
               {c.source && <div><dt>Source</dt><dd>{c.source}</dd></div>}
               {c.posSystem && <div><dt>POS</dt><dd>{c.posSystem}</dd></div>}
               <div><dt>Priority</dt><dd>{c.priority === 'high' ? <span className="crm-flame-text"><Flame size={13} /> High</span> : c.priority === 'low' ? 'Low' : 'Normal'}</dd></div>
             </dl>
             {!!c.tags.length && <div className="crm-tags lg"><Tag size={13} />{c.tags.map((t) => <span key={t}>{t}</span>)}</div>}
             {c.notes && <p className="crm-notes">{c.notes}</p>}
-            {c.canEdit ? <div className="crm-fact-actions"><button className="pbtn ghost xs" onClick={() => setEditing(true)} data-testid="crm-edit"><Pencil size={12} /> Edit details</button>{c.stage !== 'lost' && !locked && <button className="pbtn ghost xs" onClick={() => onLose(c)}>Mark lost</button>}<button className="pbtn danger xs" onClick={remove} data-testid="crm-delete"><Trash2 size={12} /> Delete</button></div>
+            {c.canEdit ? <div className="crm-fact-actions"><button className="pbtn ghost xs" onClick={() => setEditing(true)} data-testid="crm-edit" data-tip="Change the name, contact details, tags, priority and notes."><Pencil size={12} /> Edit details</button>{c.stage !== 'lost' && !locked && <button className="pbtn ghost xs" onClick={() => onLose(c)} data-tip="Set this lead aside with a reason. Nothing is deleted and it can be reopened.">Mark lost</button>}<button className="pbtn danger xs" onClick={remove} data-testid="crm-delete" data-tip="Remove the contact, its history and tasks for good. An application or account they have is not touched."><Trash2 size={12} /> Delete</button></div>
               : <div className="crm-note"><Lock size={13} /> {c.stage === 'lost' ? `${c.ownerName} gave this lead up. Reopen it above and it becomes yours.` : `This is ${c.ownerName}'s lead. It stays theirs until it is confirmed or they give it up; you can read it but not change it.`}</div>}
           </div>
 
@@ -582,11 +583,11 @@ function ContactDrawer({ id, board, onClose, onChanged, onInvite, onLose, flash 
           {/* Next follow-up */}
           {c.canEdit && !locked && c.stage !== 'lost' && (
             <section className="crm-sec">
-              <h4><CalendarClock size={15} /> Next follow-up {f && <span className={`crm-chip ${f.tone}`}>{f.text}</span>}</h4>
+              <h4><CalendarClock size={15} /> Next follow-up <Help tip="The day you plan to reach out again. On that day the contact shows under Follow-ups and counts on the CRM menu badge." /> {f && <span className={`crm-chip ${f.tone}`}>{f.text}</span>}</h4>
               <div className="crm-quick">
                 {[['Tomorrow', 1], ['In 3 days', 3], ['Next week', 7], ['In 2 weeks', 14], ['In a month', 30]].map(([l, n]) => <button key={l} onClick={() => patch({ nextFollowUpAt: inDays(n as number) }, `Follow-up set: ${String(l).toLowerCase()}`)} disabled={busy}>{l}</button>)}
                 <input type="date" className="inp" value={toInput(c.nextFollowUpAt)} onChange={(e) => patch({ nextFollowUpAt: fromInput(e.target.value) })} aria-label="Follow-up date" data-testid="crm-followup" />
-                {c.nextFollowUpAt && <button className="clear" onClick={() => patch({ nextFollowUpAt: null }, 'Follow-up cleared')}>Clear</button>}
+                {c.nextFollowUpAt && <button className="clear" onClick={() => patch({ nextFollowUpAt: null }, 'Follow-up cleared')} data-tip="Remove the follow-up date.">Clear</button>}
               </div>
             </section>
           )}
@@ -594,12 +595,12 @@ function ContactDrawer({ id, board, onClose, onChanged, onInvite, onLose, flash 
           {/* Log a touch */}
           {c.canEdit && (
             <section className="crm-sec">
-              <h4><MessageSquare size={15} /> Log what happened</h4>
+              <h4><MessageSquare size={15} /> Log what happened <Help tip="Record each call, email, meeting, visit or text. Logging the first touch on an unclaimed lead makes it yours." /></h4>
               <form onSubmit={log} className="crm-log">
                 <div className="crm-log-kinds">{LOG_KINDS.map((k) => <button type="button" key={k.key} className={logKind === k.key ? 'on' : ''} onClick={() => setLogKind(k.key)}><k.icon size={13} /> {k.label}</button>)}</div>
                 <textarea className="inp" rows={3} value={logText} onChange={(e) => setLogText(e.target.value)} placeholder={logKind === 'note' ? 'A note for yourself or the team' : 'What was said, and what comes next'} data-testid="crm-log-text" />
                 <div className="crm-log-foot">
-                  {!locked && c.stage !== 'lost' && <label>Then follow up <select className="inp" value={logNext === undefined ? '' : logNext === null ? 'none' : 'set'} onChange={(e) => { const v = e.target.value; setLogNext(v === '' ? undefined : v === 'none' ? null : inDays(Number(v))); }}><option value="">{c.nextFollowUpAt ? 'as planned' : 'no date'}</option><option value="1">tomorrow</option><option value="3">in 3 days</option><option value="7">in a week</option><option value="14">in 2 weeks</option><option value="30">in a month</option></select></label>}
+                  {!locked && c.stage !== 'lost' && <label>Then follow up <select className="inp" data-tip="Set the next follow-up date as you save this entry." value={logNext === undefined ? '' : logNext === null ? 'none' : 'set'} onChange={(e) => { const v = e.target.value; setLogNext(v === '' ? undefined : v === 'none' ? null : inDays(Number(v))); }}><option value="">{c.nextFollowUpAt ? 'as planned' : 'no date'}</option><option value="1">tomorrow</option><option value="3">in 3 days</option><option value="7">in a week</option><option value="14">in 2 weeks</option><option value="30">in a month</option></select></label>}
                   <button className="pbtn primary sm" disabled={busy || !logText.trim()} data-testid="crm-log-save">Save</button>
                 </div>
               </form>
@@ -608,9 +609,9 @@ function ContactDrawer({ id, board, onClose, onChanged, onInvite, onLose, flash 
 
           {/* Tasks */}
           <section className="crm-sec">
-            <h4><CheckCircle2 size={15} /> Tasks</h4>
+            <h4><CheckCircle2 size={15} /> Tasks <Help tip="To-dos tied to this contact. Yours also show under Follow-ups, My tasks." /></h4>
             <TaskList tasks={c.tasks} onChange={async () => { await reload(); await onChanged(); }} flash={flash} />
-            <form onSubmit={addTask} className="crm-inline-add"><input className="inp" value={task} onChange={(e) => setTask(e.target.value)} placeholder="Send the catalog PDF, call back about terms…" aria-label="New task" data-testid="crm-task" /><input type="date" className="inp" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} aria-label="Task due date" /><button className="pbtn primary sm" disabled={!task.trim()}><Plus size={14} /></button></form>
+            <form onSubmit={addTask} className="crm-inline-add"><input className="inp" value={task} onChange={(e) => setTask(e.target.value)} placeholder="Send the catalog PDF, call back about terms…" aria-label="New task" data-testid="crm-task" /><input type="date" className="inp" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} aria-label="Task due date" /><button className="pbtn primary sm" disabled={!task.trim()} data-tip="Add the task. The date is optional."><Plus size={14} /></button></form>
           </section>
 
           {/* History */}
@@ -620,7 +621,7 @@ function ContactDrawer({ id, board, onClose, onChanged, onInvite, onLose, flash 
               {c.activities.map((a) => { const Icon = a.kind === 'stage' ? ArrowRight : kindIcon(a.kind); return (
                 <li key={a.id} className={`t-${a.kind}`}>
                   <i><Icon size={13} /></i>
-                  <div><p>{a.summary}</p><small>{a.kind !== 'stage' && <b>{LOG_KINDS.find((k) => k.key === a.kind)?.label ?? a.kind}</b>} {a.userName ?? ''} · {new Date(a.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{a.mine && <button className="crm-linkish" onClick={() => run(() => api.del(`/admin/crm/activities/${a.id}`))}>Remove</button>}</small></div>
+                  <div><p>{a.summary}</p><small>{a.kind !== 'stage' && <b>{LOG_KINDS.find((k) => k.key === a.kind)?.label ?? a.kind}</b>} {a.userName ?? ''} · {new Date(a.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{a.mine && <button className="crm-linkish" onClick={() => run(() => api.del(`/admin/crm/activities/${a.id}`))} data-tip="Delete this entry from the history.">Remove</button>}</small></div>
                 </li>
               ); })}
             </ol>
@@ -681,18 +682,18 @@ function ContactForm({ board, contact, stage, defaultKind, inline, onClose, onSa
         <div className="field"><label>City</label><input value={f.city} onChange={set('city')} name="city" /></div>
         <div className="field"><label>State</label><input value={f.region} onChange={set('region')} name="region" /></div>
         <div className="field"><label>Zip</label><input value={f.postalCode} onChange={set('postalCode')} name="postalCode" /></div>
-        <div className="field"><label>Where they came from</label><input value={f.source} onChange={set('source')} placeholder="Convention, referral, cold call" list="crm-sources" /><datalist id="crm-sources">{['Convention', 'Referral', 'Cold call', 'Walk-in', 'Social media', 'Website'].map((s) => <option key={s} value={s} />)}</datalist></div>
-        {f.kind === 'shop' && <div className="field"><label>POS system</label><input value={f.posSystem} onChange={set('posSystem')} placeholder="ComicHub, Lightspeed, Shopify" /></div>}
-        <div className="field"><label>Priority</label><select value={f.priority} onChange={set('priority')}><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select></div>
+        <div className="field"><label>Where they came from <Help tip="How you found this lead, for example a convention or a referral." /></label><input value={f.source} onChange={set('source')} placeholder="Convention, referral, cold call" list="crm-sources" /><datalist id="crm-sources">{['Convention', 'Referral', 'Cold call', 'Walk-in', 'Social media', 'Website'].map((s) => <option key={s} value={s} />)}</datalist></div>
+        {f.kind === 'shop' && <div className="field"><label>POS system <Help tip="The point-of-sale software the shop runs, if you know it." /></label><input value={f.posSystem} onChange={set('posSystem')} placeholder="ComicHub, Lightspeed, Shopify" /></div>}
+        <div className="field"><label>Priority <Help tip="High priority leads show a flame on their card and in the list." /></label><select value={f.priority} onChange={set('priority')}><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select></div>
         <div className="field"><label>Next follow-up</label><input type="date" value={f.nextFollowUpAt} onChange={set('nextFollowUpAt')} /></div>
-        <div className="field"><label>Owner</label><select value={f.ownerId} onChange={set('ownerId')} disabled={!board.admin && !!contact && contact.ownerId !== board.me && !!contact.ownerId}>
+        <div className="field"><label>Owner <Help tip="The one manager working this lead. Only an admin can hand a lead to someone else; Unclaimed leaves it for anyone to take." /></label><select value={f.ownerId} onChange={set('ownerId')} disabled={!board.admin && !!contact && contact.ownerId !== board.me && !!contact.ownerId}>
           {(board.admin ? board.people : board.people.filter((p) => p.id === board.me || p.id === contact?.ownerId)).map((p) => <option key={p.id} value={p.id}>{p.id === board.me ? `${p.name} (me)` : p.name}</option>)}
           <option value="">Unclaimed</option>
         </select></div>
       </div>
-      <div className="field"><label>Tags <span className="hint">separate with commas</span></label><input value={f.tags} onChange={set('tags')} placeholder="midwest, indie-friendly, C2E2" /></div>
+      <div className="field"><label>Tags <span className="hint">separate with commas</span> <Help tip="Short labels you can filter the pipeline by." /></label><input value={f.tags} onChange={set('tags')} placeholder="midwest, indie-friendly, C2E2" /></div>
       <div className="field"><label>Notes</label><textarea rows={3} value={f.notes} onChange={set('notes')} /></div>
-      {err && <div className="crm-note bad" role="alert"><span>{err}</span>{dup && <span className="crm-dup"><button type="button" className="pbtn soft xs" onClick={() => onOpen?.(dup.id)}>Open it</button>{!lockedDup && <button type="button" className="pbtn ghost xs" onClick={() => save(null, true)}>Add anyway</button>}</span>}</div>}
+      {err && <div className="crm-note bad" role="alert"><span>{err}</span>{dup && <span className="crm-dup"><button type="button" className="pbtn soft xs" onClick={() => onOpen?.(dup.id)} data-tip="Open the contact that is already on file.">Open it</button>{!lockedDup && <button type="button" className="pbtn ghost xs" onClick={() => save(null, true)} data-tip="Save this as a second contact even though one looks the same.">Add anyway</button>}</span>}</div>}
       <div className="crm-form-foot"><button type="button" className="pbtn ghost" onClick={onClose}>Cancel</button><button className="pbtn primary" disabled={busy} data-testid="crm-save">{busy ? 'Saving…' : contact ? 'Save changes' : 'Add contact'}</button></div>
     </form>
   );
@@ -728,7 +729,7 @@ function InviteDialog({ contact, onClose, onDone }: { contact: Contact; onClose:
       <div className="field"><label>A personal note <span className="hint">optional; goes at the top of the email</span></label><textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={`Great talking with you today${contact.contactName ? `, ${contact.contactName.split(' ')[0]}` : ''}. Here is the link we spoke about.`} data-testid="invite-message" /></div>
       {!contact.email && <div className="crm-note">There is no email address on this contact, so copy the link and send it yourself.</div>}
       {err && <div className="crm-note bad" role="alert">{err}</div>}
-      <div className="crm-form-foot"><button className="pbtn ghost" onClick={() => go(false)} disabled={busy} data-testid="invite-copy"><Copy size={14} /> Copy the link only</button><button className="pbtn primary" onClick={() => go(true)} disabled={busy || !contact.email} data-testid="invite-send"><Send size={14} /> {busy ? 'Sending…' : `Email ${contact.email ?? 'the invitation'}`}</button></div>
+      <div className="crm-form-foot"><button className="pbtn ghost" onClick={() => go(false)} disabled={busy} data-testid="invite-copy" data-tip="Make the link and copy it without sending an email. The contact still moves to Invited."><Copy size={14} /> Copy the link only</button><button className="pbtn primary" onClick={() => go(true)} disabled={busy || !contact.email} data-testid="invite-send" data-tip={contact.email ? 'Email the application link with your note. The contact moves to Invited.' : 'Disabled: this contact has no email address. Copy the link instead.'}><Send size={14} /> {busy ? 'Sending…' : `Email ${contact.email ?? 'the invitation'}`}</button></div>
     </Modal>
   );
 }
@@ -744,7 +745,7 @@ function LostDialog({ contact, onClose, onDone }: { contact: Contact; onClose: (
         <div className="crm-quick reasons">{['Not interested', 'No reply', 'Bad timing', 'Not a fit', 'Closed down'].map((r) => <button type="button" key={r} className={reason === r ? 'on' : ''} onClick={() => setReason(r)}>{r}</button>)}</div>
         <div className="field"><label>Why</label><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="A word on why, for next time" data-testid="lost-reason" /></div>
         {err && <div className="crm-note bad">{err}</div>}
-        <div className="crm-form-foot"><button type="button" className="pbtn ghost" onClick={onClose}>Cancel</button><button className="pbtn primary" data-testid="lost-save">Mark lost</button></div>
+        <div className="crm-form-foot"><button type="button" className="pbtn ghost" onClick={onClose}>Cancel</button><button className="pbtn primary" data-testid="lost-save" data-tip="Set the contact aside. Nothing is deleted, and it can be reopened later.">Mark lost</button></div>
       </form>
     </Modal>
   );
@@ -775,11 +776,11 @@ function ImportDialog({ onClose, onDone, defaultKind }: { onClose: () => void; o
         </div>
         <span className="dim">{kind ? `Every row is filed as a ${kind === 'shop' ? 'comic shop' : 'publisher'}, unless the file has a Type column that says otherwise.` : 'Choose one before importing.'}</span>
       </div>
-      <div className="seg" style={{ marginBottom: '.8rem' }}><button className={!mine ? 'on' : ''} onClick={() => setMine(false)} data-testid="import-unclaimed"><Users size={14} /> A shared list: leave them unclaimed</button><button className={mine ? 'on' : ''} onClick={() => setMine(true)}><UserRound size={14} /> They are my leads</button></div>
+      <div className="seg" style={{ marginBottom: '.8rem' }}><button className={!mine ? 'on' : ''} onClick={() => setMine(false)} data-testid="import-unclaimed" data-tip="Imported leads have no owner. Any manager can take one by working it."><Users size={14} /> A shared list: leave them unclaimed</button><button className={mine ? 'on' : ''} onClick={() => setMine(true)} data-tip="Imported leads are assigned to you."><UserRound size={14} /> They are my leads</button></div>
       <label className="crm-file"><Upload size={18} /><span>{name || 'Choose a .csv file'}</span><input type="file" accept=".csv,text/csv" onChange={(e) => pick(e.target.files?.[0])} data-testid="import-file" /></label>
       <div className="field" style={{ marginTop: '.8rem' }}><label>Or paste it</label><textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'Company,Contact,Email,City,State\nSample Comic Shop,Shop Owner,owner@example.com,Chicago,IL'} data-testid="import-text" /></div>
       {err && <div className="crm-note bad" role="alert">{err}</div>}
-      <div className="crm-form-foot"><button className="pbtn ghost" onClick={onClose}>Cancel</button><button className="pbtn primary" disabled={busy || !csv.trim() || !kind} onClick={go} data-testid="import-go">{busy ? 'Importing…' : kind ? `Import as ${kind === 'shop' ? 'comic shops' : 'publishers'}` : 'Import'}</button></div>
+      <div className="crm-form-foot"><button className="pbtn ghost" onClick={onClose}>Cancel</button><button className="pbtn primary" disabled={busy || !csv.trim() || !kind} onClick={go} data-testid="import-go" data-tip={!csv.trim() ? 'Disabled: choose a file or paste the rows first.' : !kind ? 'Disabled: say whether the file holds comic shops or publishers.' : 'Add every new row as a contact. Up to 10,000 rows at a time.'}>{busy ? 'Importing…' : kind ? `Import as ${kind === 'shop' ? 'comic shops' : 'publishers'}` : 'Import'}</button></div>
     </Modal>
   );
 }

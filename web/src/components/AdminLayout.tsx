@@ -34,11 +34,11 @@ function useWaiting(user: CurrentUser): Waiting {
   return w;
 }
 
-function Item({ to, end, badge, children }: { to: string; end?: boolean; badge?: number; children: string }) {
+function Item({ to, end, badge, tip, badgeTip, children }: { to: string; end?: boolean; badge?: number; tip?: string; badgeTip?: string; children: string }) {
   return (
-    <NavLink to={to} end={end}>
+    <NavLink to={to} end={end} data-tip={tip}>
       <span>{children}</span>
-      {badge ? <span className="nav-badge" title={`${badge} waiting`}>{badge}</span> : null}
+      {badge ? <span className="nav-badge" title={badgeTip ?? `${badge} waiting`}>{badge}</span> : null}
     </NavLink>
   );
 }
@@ -108,48 +108,48 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
       <div className="brand">Comic Bistro</div>
       <nav>
         {(show('pod') || show('preflight')) && <div className="nav-group">Distribution</div>}
-        {show('pod') && <Item to="/admin/pod" end badge={waiting.pod}>Overview</Item>}
-        {show('pod') && <Item to="/admin/pod/listings">Listings</Item>}
-        {show('pod') && <Item to="/admin/pod/publishers">Publishers</Item>}
-        {show('pod') && <Item to="/admin/pod/cycles">Catalog cycles</Item>}
-        {show('pod') && <Item to="/admin/pod/retailers">Retailers</Item>}
-        {show('pod') && <Item to="/admin/pod/orders">Orders</Item>}
-        {show('pod') && <Item to="/admin/pod/fulfillment">Fulfillment</Item>}
-        {show('pod') && <Item to="/admin/pod/production">Production</Item>}
-        {show('pod') && <Item to="/admin/pod/purchase-orders">Purchase orders</Item>}
-        {show('pod') && <Item to="/admin/pod/returns">Returns</Item>}
-        {show('pod') && <Item to="/admin/pod/payouts">Payouts</Item>}
-        {show('pod') && <Item to="/admin/pod/files">Files</Item>}
-        {show('pod') && <Item to="/admin/pod/barcodes">Barcodes</Item>}
-        {(show('pod') || show('preflight')) && <Item to="/admin/pod/preflight">Preflight</Item>}
-        {show('pod') && <Item to="/admin/pod/analytics">Analytics</Item>}
-        {show('pod') && <Item to="/admin/pod/activity">Activity</Item>}
-        {show('pod') && <Item to="/admin/pod/settings">Distribution settings</Item>}
+        {show('pod') && <Item to="/admin/pod" tip="The Distribution home page: what needs attention today and the key counts." badgeTip="Listings waiting for review plus shop applications waiting for approval." end badge={waiting.pod}>Overview</Item>}
+        {show('pod') && <Item to="/admin/pod/listings" tip="Every book publishers have submitted. Review, approve and schedule them here.">Listings</Item>}
+        {show('pod') && <Item to="/admin/pod/publishers" tip="Publisher accounts and publisher applications.">Publishers</Item>}
+        {show('pod') && <Item to="/admin/pod/cycles" tip="The quarterly catalogs: build one, publish it, and lock it at the final order cutoff.">Catalog cycles</Item>}
+        {show('pod') && <Item to="/admin/pod/retailers" tip="Comic shop accounts and shop applications.">Retailers</Item>}
+        {show('pod') && <Item to="/admin/pod/orders" tip="Wholesale orders from shops: view, record payment, cancel or void.">Orders</Item>}
+        {show('pod') && <Item to="/admin/pod/fulfillment" tip="Pack and ship the lines we send ourselves, and buy shipping labels.">Fulfillment</Item>}
+        {show('pod') && <Item to="/admin/pod/production" tip="Print runs raised when a catalog locks, for the books we print.">Production</Item>}
+        {show('pod') && <Item to="/admin/pod/purchase-orders" tip="Orders sent to publishers who ship their own books.">Purchase orders</Item>}
+        {show('pod') && <Item to="/admin/pod/returns" tip="Claims from shops for damaged, misprinted, wrong or short copies.">Returns</Item>}
+        {show('pod') && <Item to="/admin/pod/payouts" tip="Statements of what each publisher is owed, and marking them paid.">Payouts</Item>}
+        {show('pod') && <Item to="/admin/pod/files" tip="Files publishers have uploaded for their listings.">Files</Item>}
+        {show('pod') && <Item to="/admin/pod/barcodes" tip="The barcode pool: load codes, reserve them for a publisher, and see which are on titles.">Barcodes</Item>}
+        {(show('pod') || show('preflight')) && <Item to="/admin/pod/preflight" tip="The file desk: check print PDFs against the press specs. No prices are shown here.">Preflight</Item>}
+        {show('pod') && <Item to="/admin/pod/analytics" tip="Sales and order figures for Distribution.">Analytics</Item>}
+        {show('pod') && <Item to="/admin/pod/activity" tip="A running log of what has happened in Distribution.">Activity</Item>}
+        {show('pod') && <Item to="/admin/pod/settings" tip="Program rules for Distribution: rates, fees, print costs and notices.">Distribution settings</Item>}
 
         {show('pod') && <div className="nav-group">Sales</div>}
-        {show('pod') && <Item to="/admin/crm" badge={waiting.crm}>CRM</Item>}
+        {show('pod') && <Item to="/admin/crm" tip="Track the shops and publishers being courted, from first lead to confirmed account." badgeTip="Your follow-ups and tasks that are due today or overdue." badge={waiting.crm}>CRM</Item>}
 
         {show('shop') && <div className="nav-group">Merch</div>}
-        {show('shop') && <Item to="/admin/shop">Shop</Item>}
+        {show('shop') && <Item to="/admin/shop" tip="The merch shop: products, stock, orders and shop settings.">Shop</Item>}
 
         {(show('accounting') || waiting.manager) && <div className="nav-group">Money</div>}
-        {show('accounting') && <Item to="/admin/accounting">Accounting</Item>}
-        {show('accounting') && !(waiting.manager && user?.role !== 'ADMIN') && <Item to="/admin/managers">Managers</Item>}
-        {waiting.manager && <Item to="/admin/my-commission">My commission</Item>}
+        {show('accounting') && <Item to="/admin/accounting" tip="Payments received, unpaid invoices, publisher balances and commission.">Accounting</Item>}
+        {show('accounting') && !(waiting.manager && user?.role !== 'ADMIN') && <Item to="/admin/managers" tip="Sales managers: the directory, monthly statements, and which shops each one holds.">Managers</Item>}
+        {waiting.manager && <Item to="/admin/my-commission" tip="Your own commission, monthly statements and payout details.">My commission</Item>}
 
         {(show('email') || show('marketing') || show('products')) && <div className="nav-group">Communication</div>}
-        {show('email') && <Item to="/admin/email" badge={waiting.inbox}>Email</Item>}
-        {show('marketing') && <Item to="/admin/coupons">Discount codes</Item>}
-        {show('products') && <Item to="/admin/media">Media</Item>}
+        {show('email') && <Item to="/admin/email" tip="The shared inbox, email campaigns, templates and subscribers." badgeTip="Open conversations with unread mail." badge={waiting.inbox}>Email</Item>}
+        {show('marketing') && <Item to="/admin/coupons" tip="Create and manage discount codes.">Discount codes</Item>}
+        {show('products') && <Item to="/admin/media" tip="The library of uploaded images and files used around the site.">Media</Item>}
 
         {(show('users') || show('settings')) && <div className="nav-group">Site</div>}
-        {show('users') && <Item to="/admin/users">Users &amp; access</Item>}
-        {show('settings') && <Item to="/admin/settings">Settings</Item>}
-        {show('settings') && <Item to="/admin/security">Security</Item>}
-        {show('settings') && <Item to="/admin/sentinel" badge={waiting.bugs}>Sentinel</Item>}
+        {show('users') && <Item to="/admin/users" tip="Every account on the site, staff roles, and what each staff member may open.">Users &amp; access</Item>}
+        {show('settings') && <Item to="/admin/settings" tip="Site-wide settings: brand, email, payments, shipping and spam protection.">Settings</Item>}
+        {show('settings') && <Item to="/admin/security" tip="Addresses blocked by the bot blocker, and recent suspicious activity.">Security</Item>}
+        {show('settings') && <Item to="/admin/sentinel" tip="The built-in bug catcher: errors recorded on the server and in browsers." badgeTip="Bugs that are still open." badge={waiting.bugs}>Sentinel</Item>}
       </nav>
       <div style={{ padding: '.5rem 1.5rem' }}>
-        <a href="/" style={{ color: '#ddd', fontSize: '.85rem' }}>← View the site</a>
+        <a href="/" style={{ color: '#ddd', fontSize: '.85rem' }} data-tip="Opens the public site. You stay signed in.">← View the site</a>
       </div>
       <div style={{ marginTop: 'auto', padding: '1rem 1.5rem', borderTop: '1px solid #333' }}>
         <div style={{ fontSize: '.8rem', color: '#aaa', overflowWrap: 'anywhere' }}>{user.email}<div style={{ fontSize: '.7rem', textTransform: 'uppercase', letterSpacing: '.05em' }}>{user.role === 'ADMIN' ? 'Admin' : onlyPod ? 'Distribution admin' : 'Staff'}</div></div>

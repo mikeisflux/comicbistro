@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, formatMoney } from '../../api/client';
 import { useConfirm } from '../../components/admin/ui';
+import { Help } from '../../components/Tips';
 
 interface Coupon {
   id: string;
@@ -160,7 +161,7 @@ export function AdminCoupons() {
 
         <div className="grid-2">
           <div>
-            <label>Code</label>
+            <label>Code <Help tip="What the customer types at checkout. Saved in capital letters." /></label>
             <input
               value={form.code}
               onChange={(e) => set({ code: e.target.value.toUpperCase() })}
@@ -169,7 +170,7 @@ export function AdminCoupons() {
             />
           </div>
           <div>
-            <label>Description (optional)</label>
+            <label>Description (optional) <Help tip="A note for staff about what the code is for." /></label>
             <input
               value={form.description}
               onChange={(e) => set({ description: e.target.value })}
@@ -214,7 +215,7 @@ export function AdminCoupons() {
 
         <div className="grid-2">
           <div>
-            <label>Minimum subtotal (USD, optional)</label>
+            <label>Minimum subtotal (USD, optional) <Help tip="The code is refused unless the items come to at least this much." /></label>
             <input
               type="number"
               min={0}
@@ -225,7 +226,7 @@ export function AdminCoupons() {
             />
           </div>
           <div>
-            <label>Usage limit (optional)</label>
+            <label>Usage limit (optional) <Help tip="How many orders in total may use this code. Blank means no limit." /></label>
             <input
               type="number"
               min={1}
@@ -239,7 +240,7 @@ export function AdminCoupons() {
 
         <div className="grid-2">
           <div>
-            <label>Expires (optional)</label>
+            <label>Expires (optional) <Help tip="The code stops working on this date. Blank means it never expires." /></label>
             <input type="date" value={form.expiresAt} onChange={(e) => set({ expiresAt: e.target.value })} />
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
@@ -251,6 +252,7 @@ export function AdminCoupons() {
                 style={{ width: 'auto' }}
               />
               Active
+              <Help tip="Untick to switch the code off without deleting it." />
             </label>
           </div>
         </div>
@@ -262,7 +264,7 @@ export function AdminCoupons() {
             {saving ? 'Saving…' : form.id ? 'Save changes' : 'Create code'}
           </button>
           {form.id && (
-            <button className="btn secondary" onClick={resetForm} disabled={saving}>
+            <button className="btn secondary" onClick={resetForm} disabled={saving} data-tip="Stop editing and clear the form. The code is left as it was.">
               Cancel
             </button>
           )}
@@ -280,11 +282,11 @@ export function AdminCoupons() {
             <thead>
               <tr>
                 <th>Code</th>
-                <th>Value</th>
-                <th>Min</th>
-                <th>Used</th>
+                <th data-tip="How much comes off. Items only means shipping is not discounted.">Value</th>
+                <th data-tip="The smallest item subtotal the code works on.">Min</th>
+                <th data-tip="Times the code has been used, and its limit if it has one.">Used</th>
                 <th>Expires</th>
-                <th>Status</th>
+                <th data-tip="Off means the code is refused at checkout until it is enabled again.">Status</th>
                 <th></th>
               </tr>
             </thead>
@@ -303,13 +305,13 @@ export function AdminCoupons() {
                   <td>{expiryLabel(c)}</td>
                   <td>{c.active ? 'Active' : 'Off'}</td>
                   <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                    <button className="btn secondary" style={{ marginRight: '.4rem' }} onClick={() => { setForm(couponToForm(c)); setError(null); }}>
+                    <button className="btn secondary" style={{ marginRight: '.4rem' }} onClick={() => { setForm(couponToForm(c)); setError(null); }} data-tip="Load this code into the form above to change it.">
                       Edit
                     </button>
-                    <button className="btn secondary" style={{ marginRight: '.4rem' }} onClick={() => toggleActive(c)}>
+                    <button className="btn secondary" style={{ marginRight: '.4rem' }} onClick={() => toggleActive(c)} data-tip={c.active ? 'Stop this code from working at checkout. It can be enabled again.' : 'Let customers use this code again.'}>
                       {c.active ? 'Disable' : 'Enable'}
                     </button>
-                    <button className="btn secondary" onClick={() => remove(c)}>Delete</button>
+                    <button className="btn secondary" onClick={() => remove(c)} data-tip="Removes the code for good after you confirm. Disable it instead to keep it.">Delete</button>
                   </td>
                 </tr>
               ))}

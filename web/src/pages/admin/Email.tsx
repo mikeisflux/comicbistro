@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useToast, useConfirm, errorMessage } from '../../components/admin/ui';
+import { Help } from '../../components/Tips';
 
 type Tab = 'inbox' | 'campaigns' | 'templates' | 'subscribers' | 'sends';
 
@@ -12,7 +13,7 @@ export function AdminEmail() {
     <div>
       <div className="spread" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Email</h1>
-        {tab === 'campaigns' && <Link to="/admin/email/campaigns/new" className="btn">New campaign</Link>}
+        {tab === 'campaigns' && <Link to="/admin/email/campaigns/new" className="btn" data-tip="Start a one-off mailing to a list of subscribers.">New campaign</Link>}
       </div>
       <div className="admin-card" style={{ padding: 0, marginBottom: '1rem' }}>
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', padding: '0 .5rem', overflowX: 'auto' }}>
@@ -20,6 +21,7 @@ export function AdminEmail() {
             <button
               key={t}
               onClick={() => setTab(t)}
+              data-tip={t === 'inbox' ? 'Conversations with people who emailed the site address, and your replies.' : t === 'campaigns' ? 'Mailings sent to a list of subscribers.' : t === 'templates' ? 'Saved wording you can load into a campaign or drop into a reply.' : t === 'subscribers' ? 'People on the mailing list, and whether they are opted in.' : 'The log of the last 200 emails the site sent and what became of each.'}
               style={{
                 padding: '.85rem 1rem',
                 background: 'transparent',
@@ -147,10 +149,10 @@ function InboxTab() {
         <div className="inbox-toolbar">
           <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap' }}>
             {([['open', `Open${counts.open ? ` (${counts.open})` : ''}`], ['closed', 'Closed'], ['all', 'All']] as const).map(([k, label]) => (
-              <button key={k} type="button" className={status === k ? 'btn sm' : 'btn secondary sm'} onClick={() => { setStatus(k); }}>{label}</button>
+              <button key={k} type="button" className={status === k ? 'btn sm' : 'btn secondary sm'} onClick={() => { setStatus(k); }} data-tip={k === 'open' ? 'Conversations still being worked. The number counts all open ones.' : k === 'closed' ? 'Finished conversations. A new message from the person reopens one.' : 'Open and closed together.'}>{label}</button>
             ))}
           </div>
-          <button type="button" className="btn secondary sm" onClick={() => { setComposing(true); }}>+ New email</button>
+          <button type="button" className="btn secondary sm" onClick={() => { setComposing(true); }} data-tip="Write to someone first. It starts a conversation, so their answer lands here.">+ New email</button>
         </div>
         <form className="inbox-search" onSubmit={(e) => { e.preventDefault(); void load(null); }}>
           <input placeholder="Search name, email, subject or words in the message" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search conversations" />
@@ -166,8 +168,8 @@ function InboxTab() {
                   <span className="inbox-row-when">{when(t.lastMessageAt)}</span>
                 </div>
                 <div className="inbox-row-subject">
-                  {t.hasBounce && <span className="inbox-pill bounce">bounce</span>}
-                  {t.status === 'closed' && status !== 'closed' && <span className="inbox-pill">closed</span>}
+                  {t.hasBounce && <span className="inbox-pill bounce" data-tip="An email in this conversation could not be delivered.">bounce</span>}
+                  {t.status === 'closed' && status !== 'closed' && <span className="inbox-pill" data-tip="Marked done. It reopens if they write again.">closed</span>}
                   {t.subject || '(no subject)'}
                 </div>
                 <div className="inbox-row-snippet">
@@ -179,7 +181,7 @@ function InboxTab() {
               </button>
             ))}
         </div>
-        {unread > 0 && <div className="muted" style={{ fontSize: '.78rem', padding: '.4rem .9rem', borderTop: '1px solid var(--border)' }}>{unread} unread</div>}
+        {unread > 0 && <div className="muted" style={{ fontSize: '.78rem', padding: '.4rem .9rem', borderTop: '1px solid var(--border)' }} data-tip="Conversations in this list with mail nobody has opened yet.">{unread} unread</div>}
       </div>
 
       {composing ? (
@@ -252,7 +254,7 @@ function ComposeCard({ onCancel, onSent }: { onCancel: () => void; onSent: (thre
         <AttachFiles files={files} onChange={setFiles} inputId="compose-files" />
       </div>
       <div className="row" style={{ marginTop: '.75rem' }}>
-        <button type="button" className="btn" disabled={!canSend} onClick={() => void send()}>{busy ? 'Sending…' : 'Send email'}</button>
+        <button type="button" className="btn" disabled={!canSend} onClick={() => void send()} data-tip={tooBig ? 'Disabled: the attachments are too large for one email.' : !canSend && !busy ? 'Disabled: needs a valid address, a subject and a message.' : 'Sends from the site address with your signature added.'}>{busy ? 'Sending…' : 'Send email'}</button>
       </div>
     </div>
   );
@@ -267,7 +269,7 @@ function AttachFiles({ files, onChange, inputId }: { files: File[]; onChange: (n
   const total = files.reduce((n, f) => n + f.size, 0);
   return (
     <div className="attach-files" data-testid="attach-files">
-      <label htmlFor={inputId} className="btn secondary sm" style={{ margin: 0, cursor: 'pointer' }}>📎 Attach files</label>
+      <label htmlFor={inputId} className="btn secondary sm" style={{ margin: 0, cursor: 'pointer' }} data-tip="Add files to this email, up to 20 MB in all.">📎 Attach files</label>
       <input
         id={inputId}
         type="file"
@@ -297,7 +299,7 @@ function TemplatePicker({ onPick, onSubject }: { onPick: (text: string) => void;
   if (templates.length === 0) return null;
   return (
     <div className="row" style={{ gap: '.5rem', marginTop: '.5rem', fontSize: '.85rem' }}>
-      <label htmlFor="tpl-pick" style={{ margin: 0 }}>Insert template</label>
+      <label htmlFor="tpl-pick" style={{ margin: 0 }}>Insert template <Help tip="Adds the plain words of a saved template to the end of your message. You can edit them before sending." /></label>
       <select id="tpl-pick" value="" style={{ width: 'auto', margin: 0 }} onChange={(e) => {
         const t = templates.find((x) => x.id === e.target.value);
         if (!t) return;
@@ -361,15 +363,15 @@ function Conversation({ thread, onUpdated, onReplied, onClose, onReopen, onUnrea
             <div className="muted" style={{ fontSize: '.85rem' }}>
               <strong>{thread.contactName || thread.contactEmail}</strong>{thread.contactName ? ` <${thread.contactEmail}>` : ''}
               {' · '}{thread.messages.length} message{thread.messages.length === 1 ? '' : 's'}
-              {' · '}<span className={`inbox-pill ${thread.status}`}>{thread.status}</span>
+              {' · '}<span className={`inbox-pill ${thread.status}`} data-tip={thread.status === 'open' ? 'Open: still being worked.' : 'Closed: marked done. A new message from them reopens it.'}>{thread.status}</span>
             </div>
           </div>
           <div className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
             {thread.status === 'open'
               ? <button type="button" className="btn secondary sm" onClick={onClose} title="Done with this — it moves to Closed and comes back if they write again">Close</button>
-              : <button type="button" className="btn secondary sm" onClick={onReopen}>Reopen</button>}
-            <button type="button" className="btn secondary sm" onClick={onUnread}>Mark unread</button>
-            <button type="button" className="btn secondary sm" style={{ color: '#b91c1c' }} onClick={onDelete}>Delete</button>
+              : <button type="button" className="btn secondary sm" onClick={onReopen} data-tip="Move this conversation back to Open.">Reopen</button>}
+            <button type="button" className="btn secondary sm" onClick={onUnread} data-tip="Flag it as unread again so it stands out in the list.">Mark unread</button>
+            <button type="button" className="btn secondary sm" style={{ color: '#b91c1c' }} onClick={onDelete} data-tip="Removes every message in this conversation from the inbox for good. Emails already sent are not recalled.">Delete</button>
           </div>
         </div>
 
@@ -386,7 +388,7 @@ function Conversation({ thread, onUpdated, onReplied, onClose, onReopen, onUnrea
                   <span>
                     <strong>{ours ? `You${m.sentBy ? ` (${m.sentBy})` : ''}` : (m.fromName || m.fromEmail)}</strong>
                     {!ours && m.fromName ? <span className="muted"> &lt;{m.fromEmail}&gt;</span> : null}
-                    {m.kind === 'bounce' && <span className="inbox-pill bounce" style={{ marginLeft: '.4rem' }}>{m.bounceType ? `${m.bounceType} bounce` : 'bounce'}</span>}
+                    {m.kind === 'bounce' && <span className="inbox-pill bounce" style={{ marginLeft: '.4rem' }} data-tip="A notice that an email could not be delivered to this address.">{m.bounceType ? `${m.bounceType} bounce` : 'bounce'}</span>}
                   </span>
                   <span className="muted" style={{ fontSize: '.8rem' }}>
                     {new Date(m.receivedAt).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
@@ -405,7 +407,7 @@ function Conversation({ thread, onUpdated, onReplied, onClose, onReopen, onUnrea
                   <div className="inbox-msg-body">{long}</div>
                 )}
                 {hasMore && (
-                  <button type="button" className="inbox-link" onClick={() => setShowFull({ ...showFull, [m.id]: !full })}>{full ? 'Show the reply only' : 'Show the full message as sent'}</button>
+                  <button type="button" className="inbox-link" onClick={() => setShowFull({ ...showFull, [m.id]: !full })} data-tip="Switch between just the new words they wrote and the whole email, quoted text included.">{full ? 'Show the reply only' : 'Show the full message as sent'}</button>
                 )}
                 {m.attachments && m.attachments.length > 0 && (
                   <ul className="inbox-attachments" data-testid="attachments">
@@ -441,8 +443,8 @@ function Conversation({ thread, onUpdated, onReplied, onClose, onReopen, onUnrea
               <AttachFiles files={files} onChange={setFiles} inputId="reply-files" />
             </div>
             <div className="row" style={{ gap: '.5rem', marginTop: '.6rem', flexWrap: 'wrap' }}>
-              <button type="button" className="btn" disabled={busy || !reply.trim() || tooBig} onClick={() => void send(false)} data-testid="reply-send">{busy ? 'Sending…' : 'Send reply'}</button>
-              <button type="button" className="btn secondary" disabled={busy || !reply.trim() || tooBig} onClick={() => void send(true)} data-testid="reply-send-close">Send &amp; close</button>
+              <button type="button" className="btn" disabled={busy || !reply.trim() || tooBig} onClick={() => void send(false)} data-testid="reply-send" data-tip={tooBig ? 'Disabled: the attachments are too large for one email.' : 'Sends the reply and keeps the conversation open.'}>{busy ? 'Sending…' : 'Send reply'}</button>
+              <button type="button" className="btn secondary" disabled={busy || !reply.trim() || tooBig} onClick={() => void send(true)} data-testid="reply-send-close" data-tip={tooBig ? 'Disabled: the attachments are too large for one email.' : 'Sends the reply and moves the conversation to Closed. It reopens if they answer.'}>Send &amp; close</button>
               <span className="muted" style={{ fontSize: '.8rem' }}>Threaded under their message; your signature from Settings → Email is added.</span>
             </div>
           </div>
@@ -456,7 +458,7 @@ function Conversation({ thread, onUpdated, onReplied, onClose, onReopen, onUnrea
           <div style={{ overflowWrap: 'anywhere' }}><a href={`mailto:${thread.contactEmail}`}>{thread.contactEmail}</a></div>
           {thread.customer && <div style={{ marginTop: '.3rem' }}><Link to={`/admin/customers/${thread.customer.id}`}>Open customer</Link></div>}
         </div>
-        <h4>Orders</h4>
+        <h4>Orders <Help tip="Orders placed with this email address." /></h4>
         {thread.orders.length === 0 ? <p className="muted" style={{ fontSize: '.85rem', marginTop: 0 }}>No orders from this address.</p> : (
           <ul className="inbox-orders">
             {thread.orders.map((o) => (
@@ -470,7 +472,7 @@ function Conversation({ thread, onUpdated, onReplied, onClose, onReopen, onUnrea
         )}
         <h4>Notes <span className="muted" style={{ fontWeight: 400, fontSize: '.8rem' }}>(staff only)</span></h4>
         <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything the next person should know…" />
-        {notes !== (thread.notes ?? '') && <button type="button" className="btn secondary sm" style={{ marginTop: '.4rem' }} onClick={() => onSaveNotes(notes)}>Save notes</button>}
+        {notes !== (thread.notes ?? '') && <button type="button" className="btn secondary sm" style={{ marginTop: '.4rem' }} onClick={() => onSaveNotes(notes)} data-tip="Notes are kept with the conversation and never sent to the contact.">Save notes</button>}
       </aside>
     </>
   );
@@ -491,7 +493,7 @@ function CampaignsTab() {
         <p className="muted">No campaigns yet. <Link to="/admin/email/campaigns/new">Create one</Link>.</p>
       ) : (
         <table className="admin-table">
-          <thead><tr><th>Name</th><th>Subject</th><th>Status</th><th>Sends</th><th>Attachments</th><th>Updated</th></tr></thead>
+          <thead><tr><th>Name</th><th>Subject</th><th data-tip="Draft: not sent yet. Scheduled, Sending, Sent: where the mailing stands. A sent campaign cannot be sent again.">Status</th><th data-tip="How many individual emails this campaign has produced.">Sends</th><th>Attachments</th><th>Updated</th></tr></thead>
           <tbody>
             {campaigns.map((c) => (
               <tr key={c.id}>
@@ -520,7 +522,7 @@ function TemplatesTab() {
     <div className="admin-card">
       <div className="spread" style={{ marginBottom: '1rem' }}>
         <h3 style={{ margin: 0 }}>Templates</h3>
-        <Link to="/admin/email/templates/new" className="btn">New template</Link>
+        <Link to="/admin/email/templates/new" className="btn" data-tip="Save reusable wording for campaigns and inbox replies.">New template</Link>
       </div>
       {templates.length === 0 ? (
         <p className="muted">No templates yet.</p>
@@ -570,7 +572,7 @@ function SubscribersTab() {
         <form onSubmit={(e) => { e.preventDefault(); load(); }} style={{ display: 'flex', gap: '.5rem' }}>
           <input placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn">Search</button>
-          <button type="button" className="btn secondary" onClick={() => setShowImport(!showImport)}>
+          <button type="button" className="btn secondary" onClick={() => setShowImport(!showImport)} data-tip="Paste a list of email addresses to add as subscribers.">
             {showImport ? 'Cancel import' : 'Import CSV'}
           </button>
         </form>
@@ -578,13 +580,13 @@ function SubscribersTab() {
           <div style={{ marginTop: '1rem' }}>
             <label>Paste emails (one per line or comma-separated)</label>
             <textarea rows={6} value={bulkText} onChange={(e) => setBulkText(e.target.value)} />
-            <button className="btn" onClick={importCsv} style={{ marginTop: '.5rem' }}>Import</button>
+            <button className="btn" onClick={importCsv} style={{ marginTop: '.5rem' }} data-tip="Adds each new address with the tag imported. Addresses already on the list are left as they are.">Import</button>
           </div>
         )}
       </div>
       <div className="admin-card">
         <table className="admin-table">
-          <thead><tr><th>Email</th><th>Name</th><th>Opted in</th><th>Tags</th><th>Joined</th></tr></thead>
+          <thead><tr><th>Email</th><th>Name</th><th data-tip="Only opted-in subscribers receive campaigns. No means they unsubscribed or never agreed.">Opted in</th><th>Tags</th><th>Joined</th></tr></thead>
           <tbody>
             {subscribers.map((s) => (
               <tr key={s.id}>
@@ -611,7 +613,7 @@ function SendsTab() {
     <div className="admin-card">
       <h3>Send log (last 200)</h3>
       <table className="admin-table">
-        <thead><tr><th>When</th><th>To</th><th>Subject</th><th>Campaign</th><th>Status</th></tr></thead>
+        <thead><tr><th>When</th><th>To</th><th>Subject</th><th data-tip="The campaign this email belonged to. A dash means a one-off email such as a receipt or a reply.">Campaign</th><th data-tip="The latest news from the email service: sent, delivered, opened, clicked, bounced or failed.">Status</th></tr></thead>
         <tbody>
           {sends.map((s) => (
             <tr key={s.id}>

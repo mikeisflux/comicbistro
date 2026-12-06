@@ -39,21 +39,21 @@ export function AdminSentinel() {
       <h1>Sentinel</h1>
       <p className="muted" style={{ maxWidth: 760 }}>The site watches itself. Server failures and crashes in visitors' browsers are recorded here automatically, grouped so one bug is one row. Resolve a report once it is fixed; if it happens again it comes back.</p>
       <div className="stat-grid">
-        <div className="stat"><div className="label">Open bugs</div><div className="value" style={{ color: counts.open ? '#b91c1c' : '#15803d' }} data-testid="sentinel-open">{counts.open}</div></div>
-        <div className="stat"><div className="label">Active in the last 24 hours</div><div className="value">{counts.today}</div></div>
+        <div className="stat" data-tip="Distinct bugs nobody has marked resolved. This is the number on the Sentinel menu item."><div className="label">Open bugs</div><div className="value" style={{ color: counts.open ? '#b91c1c' : '#15803d' }} data-testid="sentinel-open">{counts.open}</div></div>
+        <div className="stat" data-tip="Bugs that happened at least once in the last day."><div className="label">Active in the last 24 hours</div><div className="value">{counts.today}</div></div>
         <div className="stat"><div className="label">Resolved</div><div className="value">{counts.resolved}</div></div>
       </div>
       <div className="admin-card" style={{ marginTop: '1rem' }}>
         <div className="spread" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div className="row" style={{ gap: '.4rem' }}>
-            {(['open', 'resolved', 'all'] as State[]).map((s) => <button key={s} className={`btn ${state === s ? '' : 'secondary'}`} onClick={() => { setState(s); setReports(null); }}>{s === 'open' ? `Open (${counts.open})` : s === 'resolved' ? `Resolved (${counts.resolved})` : 'All'}</button>)}
+            {(['open', 'resolved', 'all'] as State[]).map((s) => <button key={s} className={`btn ${state === s ? '' : 'secondary'}`} onClick={() => { setState(s); setReports(null); }} data-tip={s === 'open' ? 'Bugs still waiting to be fixed.' : s === 'resolved' ? 'Bugs marked fixed. One that happens again moves back to Open by itself.' : 'Open and resolved together.'}>{s === 'open' ? `Open (${counts.open})` : s === 'resolved' ? `Resolved (${counts.resolved})` : 'All'}</button>)}
           </div>
-          <div className="row" style={{ gap: '.4rem' }}><button className="btn secondary" onClick={() => void load()}>Refresh</button>{counts.resolved > 0 && <button className="btn secondary" onClick={() => void clear()}>Delete resolved</button>}</div>
+          <div className="row" style={{ gap: '.4rem' }}><button className="btn secondary" onClick={() => void load()} data-tip="Load the latest reports now. The list also refreshes by itself every 30 seconds.">Refresh</button>{counts.resolved > 0 && <button className="btn secondary" onClick={() => void clear()} data-tip="Removes every resolved report for good after you confirm. Open reports stay.">Delete resolved</button>}</div>
         </div>
         {error && <div className="error">{error}</div>}
         {!reports ? <p className="muted">Loading…</p> : reports.length === 0 ? <p className="muted" data-testid="sentinel-empty">{state === 'open' ? 'No open bugs. Nothing has gone wrong that is still waiting on you.' : 'Nothing here.'}</p> : (
           <table className="admin-table">
-            <thead><tr><th>What went wrong</th><th>Where</th><th>Times</th><th>Last seen</th><th></th></tr></thead>
+            <thead><tr><th data-tip="Where it was caught (server or a visitor browser), the kind of failure, and the error message. Click a row for details.">What went wrong</th><th data-tip="The page or API address where it happened.">Where</th><th data-tip="How many times this same bug has been recorded.">Times</th><th>Last seen</th><th></th></tr></thead>
             <tbody>
               {reports.map((r) => (
                 <Fragment key={r.id}>
@@ -63,7 +63,7 @@ export function AdminSentinel() {
                     <td>{r.count}</td>
                     <td className="muted" title={new Date(r.lastSeenAt).toLocaleString()}>{ago(r.lastSeenAt)}</td>
                     <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
-                      {r.resolvedAt ? <button className="btn secondary" onClick={() => void act(() => api.post(`/admin/sentinel/${r.id}/reopen`), 'Reopened')}>Reopen</button> : <button className="btn" onClick={() => void act(() => api.post(`/admin/sentinel/${r.id}/resolve`), 'Marked resolved')}>Resolve</button>}
+                      {r.resolvedAt ? <button className="btn secondary" onClick={() => void act(() => api.post(`/admin/sentinel/${r.id}/reopen`), 'Reopened')} data-tip="Move this bug back to Open.">Reopen</button> : <button className="btn" onClick={() => void act(() => api.post(`/admin/sentinel/${r.id}/resolve`), 'Marked resolved')} data-tip="Mark it fixed. If the same bug happens again it reopens by itself.">Resolve</button>}
                     </td>
                   </tr>
                   {openId === r.id && (
@@ -75,8 +75,8 @@ export function AdminSentinel() {
                         {r.resolvedAt && <div><strong>Resolved</strong> {new Date(r.resolvedAt).toLocaleString()} by {r.resolvedBy}</div>}
                         {r.stack ? <pre style={{ margin: '.4rem 0 0', padding: '.75rem', background: '#1f1410', color: '#f6ecda', borderRadius: 8, overflowX: 'auto', fontSize: '.78rem', maxHeight: 320 }}>{r.stack}</pre> : <div className="muted">No stack trace was captured.</div>}
                         <div className="row" style={{ gap: '.4rem', marginTop: '.35rem' }}>
-                          <button className="btn secondary" onClick={() => { void navigator.clipboard?.writeText(`${r.source} ${r.kind}: ${r.message}\n${r.method ?? ''} ${r.url ?? ''}\nseen ${r.count}x, last ${r.lastSeenAt}\n\n${r.stack ?? ''}`); toast.success('Copied'); }}>Copy for a developer</button>
-                          <button className="btn secondary" onClick={() => void act(() => api.del(`/admin/sentinel/${r.id}`), 'Deleted')}>Delete</button>
+                          <button className="btn secondary" onClick={() => { void navigator.clipboard?.writeText(`${r.source} ${r.kind}: ${r.message}\n${r.method ?? ''} ${r.url ?? ''}\nseen ${r.count}x, last ${r.lastSeenAt}\n\n${r.stack ?? ''}`); toast.success('Copied'); }} data-tip="Copies the message, address, count and stack trace to paste into a bug report.">Copy for a developer</button>
+                          <button className="btn secondary" onClick={() => void act(() => api.del(`/admin/sentinel/${r.id}`), 'Deleted')} data-tip="Removes this report for good. If the bug happens again it is recorded as new.">Delete</button>
                         </div>
                       </div>
                     </td></tr>

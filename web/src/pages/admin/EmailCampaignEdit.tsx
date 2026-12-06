@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { RichTextEditor } from '../../components/RichTextEditor';
 import { useToast, useConfirm, errorMessage } from '../../components/admin/ui';
+import { Help } from '../../components/Tips';
 
 export function AdminEmailCampaignEdit() {
   const toast = useToast(); const confirm = useConfirm();
@@ -116,16 +117,16 @@ export function AdminEmailCampaignEdit() {
       <div className="spread" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>{isNew ? 'New campaign' : form.name || 'Edit campaign'}</h1>
         <div className="row">
-          <button className="btn secondary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-          {!isNew && <button className="btn" onClick={sendNow} disabled={sending}>{sending ? 'Sending…' : 'Send now'}</button>}
+          <button className="btn secondary" onClick={save} disabled={saving} data-tip="Saves the draft. Nothing is sent.">{saving ? 'Saving…' : 'Save'}</button>
+          {!isNew && <button className="btn" onClick={sendNow} disabled={sending} data-tip="Sends the last saved version to everyone below, after you confirm. Save first. A campaign can be sent only once.">{sending ? 'Sending…' : 'Send now'}</button>}
         </div>
       </div>
 
       <div className="admin-card">
         <h3>Content</h3>
-        <label>Name (internal)</label>
+        <label>Name (internal) <Help tip="Only staff see this name. Recipients see the subject." /></label>
         <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <label>Load from template</label>
+        <label>Load from template <Help tip="Replaces the subject and body below with the template. Anything typed there is overwritten." /></label>
         <select value={form.templateId} onChange={(e) => loadTemplate(e.target.value)}>
           <option value="">— None —</option>
           {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -134,7 +135,7 @@ export function AdminEmailCampaignEdit() {
         <input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
         <label>HTML body</label>
         <RichTextEditor value={form.html} onChange={(html) => setForm({ ...form, html })} />
-        <label style={{ marginTop: '1rem' }}>Plain text fallback (optional)</label>
+        <label style={{ marginTop: '1rem' }}>Plain text fallback (optional) <Help tip="Shown by mail apps that cannot display formatted email." /></label>
         <textarea rows={4} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
       </div>
 
@@ -142,11 +143,11 @@ export function AdminEmailCampaignEdit() {
         <h3>Sender</h3>
         <div className="grid-2">
           <div>
-            <label>From name (override)</label>
+            <label>From name (override) <Help tip="Leave blank to use the sender name from Settings, Email." /></label>
             <input value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })} />
           </div>
           <div>
-            <label>From email (override)</label>
+            <label>From email (override) <Help tip="Leave blank to use the sender address from Settings, Email. It must be one the email service lets you send from." /></label>
             <input value={form.fromEmail} onChange={(e) => setForm({ ...form, fromEmail: e.target.value })} />
           </div>
         </div>
@@ -156,17 +157,17 @@ export function AdminEmailCampaignEdit() {
 
       <div className="admin-card">
         <h3>Recipients</h3>
-        <label>List</label>
+        <label>List <Help tip="Every opted-in subscriber on this list gets the email. The number is the list size." /></label>
         <select value={form.listId} onChange={(e) => setForm({ ...form, listId: e.target.value })}>
           <option value="">— None —</option>
           {lists.map((l) => <option key={l.id} value={l.id}>{l.name} ({l._count.members})</option>)}
         </select>
-        <label>Extra recipients (comma-separated emails)</label>
+        <label>Extra recipients (comma-separated emails) <Help tip="Also sent to these addresses, whether or not they are subscribers. Handy for a test copy to yourself." /></label>
         <input value={extraRaw} onChange={(e) => setExtraRaw(e.target.value)} />
       </div>
 
       <div className="admin-card">
-        <h3>Attachments</h3>
+        <h3>Attachments <Help tip="Files sent with every copy. Save the campaign first; uploads are added right away." /></h3>
         <input type="file" multiple onChange={(e) => uploadAttachments(e.target.files)} />
         <ul>
           {attachments.map((a) => (

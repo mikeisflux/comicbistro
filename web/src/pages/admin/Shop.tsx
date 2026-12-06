@@ -8,6 +8,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { api, formatMoney } from '../../api/client';
 import { MediaPicker } from '../../components/MediaPicker';
 import { LabelMaker } from '../../components/admin/LabelMaker';
+import { Help } from '../../components/Tips';
 import { PageHeader, errorMessage, useConfirm, usePrompt, useToast } from '../../components/admin/ui';
 
 interface Variant { id?: string; name: string; sku: string | null; priceCents: number | null; stock: number | null; active: boolean }
@@ -38,15 +39,15 @@ export function AdminShop() {
         subtitle={overview ? (open ? <>The shop is <strong>open</strong> at <a href="/shop" target="_blank" rel="noreferrer">/shop</a>.</> : <>The shop is <strong>closed</strong>. Open it under Settings when your products are ready.</>) : 'Merch sold on the site.'}
       />
       <div className="stat-grid">
-        <div className="stat"><div className="label">To ship</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview?.toShip ?? '—'}</div></div>
-        <div className="stat"><div className="label">Awaiting payment</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview?.unpaid ?? '—'}</div></div>
-        <div className="stat"><div className="label">Products live</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview ? `${overview.live} of ${overview.products}` : '—'}</div></div>
-        <div className="stat"><div className="label">Low stock (3 or fewer)</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview?.lowStock ?? '—'}</div></div>
-        <div className="stat"><div className="label">Sales, all time</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview ? formatMoney(overview.salesCents) : '—'}</div><div className="muted" style={{ fontSize: '.8rem' }}>{overview?.paidOrders ?? 0} paid orders</div></div>
+        <div className="stat" data-tip="Paid shop orders that have not been marked shipped yet."><div className="label">To ship</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview?.toShip ?? '—'}</div></div>
+        <div className="stat" data-tip="Orders placed but not paid. Nothing ships until the card payment goes through."><div className="label">Awaiting payment</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview?.unpaid ?? '—'}</div></div>
+        <div className="stat" data-tip="Products shown in the shop, out of all products."><div className="label">Products live</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview ? `${overview.live} of ${overview.products}` : '—'}</div></div>
+        <div className="stat" data-tip="Options on live products with a counted stock of 3 or fewer. Options whose stock is not counted are left out."><div className="label">Low stock (3 or fewer)</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview?.lowStock ?? '—'}</div></div>
+        <div className="stat" data-tip="The totals of every paid shop order added up, shipping and tax included."><div className="label">Sales, all time</div><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{overview ? formatMoney(overview.salesCents) : '—'}</div><div className="muted" style={{ fontSize: '.8rem' }}>{overview?.paidOrders ?? 0} paid orders</div></div>
       </div>
       <div className="row" style={{ gap: '.5rem', marginBottom: '1rem' }} role="tablist">
         {(['products', 'orders', 'settings'] as Tab[]).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={`btn sm${tab === t ? '' : ' secondary'}`} onClick={() => setTab(t)}>{t === 'products' ? 'Products' : t === 'orders' ? 'Orders' : 'Settings'}</button>
+          <button key={t} role="tab" aria-selected={tab === t} className={`btn sm${tab === t ? '' : ' secondary'}`} onClick={() => setTab(t)} data-tip={t === 'products' ? 'What is for sale: prices, pictures, options and stock.' : t === 'orders' ? 'What has been bought: ship, cancel or record a refund.' : 'Open or close the shop, and set shipping and sales tax.'}>{t === 'products' ? 'Products' : t === 'orders' ? 'Orders' : 'Settings'}</button>
         ))}
       </div>
       {tab === 'products' && <Products onChange={refresh} />}
@@ -106,7 +107,7 @@ function Products({ onChange }: { onChange: () => void }) {
         <div className="grid-2">
           <div className="field"><label>Name</label><input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Comic Bistro mug" /></div>
           <div className="field"><label>Price ($)</label><input type="number" min="0" step="0.01" value={draft.price} onChange={(e) => set({ price: e.target.value })} placeholder="18.00" /></div>
-          <div className="field"><label>Category <span className="muted">optional</span></label><input value={draft.category} onChange={(e) => set({ category: e.target.value })} placeholder="Apparel, Drinkware…" /></div>
+          <div className="field"><label>Category <span className="muted">optional</span> <Help tip="A grouping shown with the product, for example Apparel." /></label><input value={draft.category} onChange={(e) => set({ category: e.target.value })} placeholder="Apparel, Drinkware…" /></div>
           <div className="field"><label>Position <span className="muted">lower shows first</span></label><input type="number" min="0" value={draft.sortOrder} onChange={(e) => set({ sortOrder: e.target.value })} /></div>
           <div className="field"><label>Shipping weight of one (oz)</label><input type="number" min="0" step="0.1" value={draft.weight} placeholder="8" onChange={(e) => set({ weight: e.target.value })} aria-label="Shipping weight" /><div className="field-hint">Used to quote live carrier rates at checkout. 16 oz = 1 lb.</div></div>
         </div>
@@ -123,14 +124,14 @@ function Products({ onChange }: { onChange: () => void }) {
                 </div>
               </div>
             ))}
-            <button type="button" className="btn secondary sm" onClick={() => setPicking(true)}>Add pictures</button>
+            <button type="button" className="btn secondary sm" onClick={() => setPicking(true)} data-tip="Choose pictures from the media library or upload new ones. Up to 12 per product.">Add pictures</button>
           </div>
         </div>
 
         <h4 style={{ marginBottom: '.25rem' }}>Options and stock</h4>
         <p className="muted" style={{ marginTop: 0, fontSize: '.85rem' }}>One row per thing a shopper can pick (S, M, L…). Leave a single "One size" row for a product with no options. Leave Price blank to use the product price, and Stock blank if you do not want it counted.</p>
         <table className="admin-table">
-          <thead><tr><th>Option</th><th>SKU</th><th>Price ($)</th><th>Stock</th><th>On sale</th><th /></tr></thead>
+          <thead><tr><th>Option</th><th data-tip="Your own stock code for this option. Optional.">SKU</th><th data-tip="Leave blank to use the product price.">Price ($)</th><th data-tip="How many are on hand. It goes down when an order is paid. Leave blank if you do not count it.">Stock</th><th data-tip="Untick to stop selling this option without removing it.">On sale</th><th /></tr></thead>
           <tbody>
             {draft.variants.map((v, i) => (
               <tr key={v.id ?? `new-${i}`}>
@@ -139,12 +140,12 @@ function Products({ onChange }: { onChange: () => void }) {
                 <td><input type="number" min="0" step="0.01" value={v.price} placeholder={draft.price} onChange={(e) => setVariant(i, { price: e.target.value })} aria-label="Option price" style={{ width: 100 }} /></td>
                 <td><input type="number" min="0" value={v.stock} placeholder="not counted" onChange={(e) => setVariant(i, { stock: e.target.value })} aria-label="Stock" style={{ width: 110 }} /></td>
                 <td><input type="checkbox" style={{ width: 'auto' }} checked={v.active} onChange={(e) => setVariant(i, { active: e.target.checked })} aria-label="On sale" /></td>
-                <td>{draft.variants.length > 1 && <button type="button" className="btn secondary sm" onClick={() => set({ variants: draft.variants.filter((_, k) => k !== i) })}>Remove</button>}</td>
+                <td>{draft.variants.length > 1 && <button type="button" className="btn secondary sm" onClick={() => set({ variants: draft.variants.filter((_, k) => k !== i) })} data-tip="Takes this option off the product when you save.">Remove</button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <button type="button" className="btn secondary sm" style={{ marginTop: '.5rem' }} onClick={() => set({ variants: [...draft.variants, { name: '', sku: '', price: '', stock: '', active: true }] })}>Add an option</button>
+        <button type="button" className="btn secondary sm" style={{ marginTop: '.5rem' }} onClick={() => set({ variants: [...draft.variants, { name: '', sku: '', price: '', stock: '', active: true }] })} data-tip="Adds a row for another size, color or version.">Add an option</button>
 
         <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', margin: '1rem 0' }}><input type="checkbox" style={{ width: 'auto' }} checked={draft.active} onChange={(e) => set({ active: e.target.checked })} /> Show this product in the shop</label>
         <button className="btn" disabled={saving} onClick={() => void save()} data-testid="save-product">{saving ? 'Saving…' : 'Save product'}</button>
@@ -158,7 +159,7 @@ function Products({ onChange }: { onChange: () => void }) {
       <div className="spread"><h3 style={{ margin: 0 }}>Products</h3><button className="btn sm" onClick={() => setDraft(blank)} data-testid="new-product">New product</button></div>
       {!products ? <p className="muted">Loading…</p> : products.length === 0 ? <p className="muted">No products yet. Add your first one.</p> : (
         <table className="admin-table" style={{ marginTop: '.75rem' }}>
-          <thead><tr><th /><th>Product</th><th>Price</th><th>Options and stock</th><th>In shop</th><th /></tr></thead>
+          <thead><tr><th /><th>Product</th><th>Price</th><th data-tip="Type a new count and click away to save it. Blank means the stock is not counted.">Options and stock</th><th data-tip="Ticked products are shown to shoppers. Untick to hide one without deleting it.">In shop</th><th /></tr></thead>
           <tbody>
             {products.map((p) => (
               <tr key={p.id}>
@@ -170,12 +171,12 @@ function Products({ onChange }: { onChange: () => void }) {
                     <div key={v.id} className="row" style={{ gap: '.4rem', alignItems: 'center', marginBottom: 2, opacity: v.active ? 1 : .5 }}>
                       <span style={{ minWidth: 90 }}>{v.name}{v.priceCents != null ? ` · ${formatMoney(v.priceCents)}` : ''}</span>
                       <input type="number" min="0" defaultValue={v.stock ?? ''} placeholder="not counted" aria-label={`Stock for ${p.name} ${v.name}`} style={{ width: 110, padding: '.2rem .4rem' }} onBlur={(e) => { if (e.target.value !== (v.stock == null ? '' : String(v.stock))) void setStock(v, e.target.value); }} />
-                      {v.stock != null && v.stock <= 3 && <span className="badge cancelled">{v.stock === 0 ? 'sold out' : 'low'}</span>}
+                      {v.stock != null && v.stock <= 3 && <span className="badge cancelled" data-tip={v.stock === 0 ? 'None left. Shoppers cannot buy this option until stock is added.' : 'Three or fewer left.'}>{v.stock === 0 ? 'sold out' : 'low'}</span>}
                     </div>
                   ))}
                 </td>
                 <td><label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', margin: 0 }}><input type="checkbox" style={{ width: 'auto' }} checked={p.active} onChange={() => void toggle(p)} aria-label={`Show ${p.name} in the shop`} />{p.active ? 'Live' : 'Hidden'}</label></td>
-                <td style={{ whiteSpace: 'nowrap' }}><button className="btn secondary sm" onClick={() => setDraft(toDraft(p))}>Edit</button> <button className="btn secondary sm" onClick={() => void remove(p)}>Delete</button></td>
+                <td style={{ whiteSpace: 'nowrap' }}><button className="btn secondary sm" onClick={() => setDraft(toDraft(p))}>Edit</button> <button className="btn secondary sm" onClick={() => void remove(p)} data-tip="Removes the product. If it has ever been sold it is hidden instead and kept for order history.">Delete</button></td>
               </tr>
             ))}
           </tbody>
@@ -221,7 +222,7 @@ function Orders({ onChange }: { onChange: () => void }) {
   return (
     <div className="admin-card">
       <div className="row" style={{ gap: '.4rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
-        {FILTERS.map((f) => <button key={f.key} className={`btn sm${filter === f.key ? '' : ' secondary'}`} onClick={() => setFilter(f.key)}>{f.label}</button>)}
+        {FILTERS.map((f) => <button key={f.key} className={`btn sm${filter === f.key ? '' : ' secondary'}`} onClick={() => setFilter(f.key)} data-tip={f.key === 'open' ? 'Orders still in progress: awaiting payment, paid or shipped.' : f.key === 'to-ship' ? 'Paid orders waiting to be shipped.' : f.key === 'unpaid' ? 'Orders placed but not paid yet.' : f.key === 'shipped' ? 'Orders shipped or delivered.' : f.key === 'closed' ? 'Orders that were canceled or refunded.' : 'Every shop order.'}>{f.label}</button>)}
       </div>
       {!orders ? <p className="muted">Loading…</p> : orders.length === 0 ? <p className="muted">No orders here.</p> : (
         <table className="admin-table">
@@ -236,21 +237,21 @@ function Orders({ onChange }: { onChange: () => void }) {
                   <td>{a.firstName} {a.lastName}<div className="muted" style={{ fontSize: '.8rem' }}>{o.email}{a.phone ? ` · ${a.phone}` : ''}</div><div className="muted" style={{ fontSize: '.8rem' }}>{a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}, {a.region} {a.postalCode}</div></td>
                   <td>{o.items.map((i) => <div key={i.id}>{i.quantity} × {i.name}</div>)}</td>
                   <td>{formatMoney(o.totalCents)}<div className="muted" style={{ fontSize: '.8rem' }}>ship {formatMoney(o.shippingCents)}{o.taxCents ? ` · tax ${formatMoney(o.taxCents)}` : ''}</div></td>
-                  <td><span className={`badge ${badge(o.status)}`}>{o.status === 'PENDING' ? 'awaiting payment' : o.status.toLowerCase()}</span>{o.trackingNumber && <div className="muted" style={{ fontSize: '.8rem' }}>{o.shippingMethod} {o.trackingNumber}</div>}</td>
+                  <td><span className={`badge ${badge(o.status)}`} data-tip={o.status === 'PENDING' ? 'Placed but not paid. It can still be canceled.' : o.status === 'PAID' ? 'Paid and waiting to be shipped.' : o.status === 'SHIPPED' ? 'On its way. Mark it delivered when it arrives.' : o.status === 'DELIVERED' ? 'Arrived with the customer.' : o.status === 'REFUNDED' ? 'A refund was recorded and the order is closed.' : o.status === 'CANCELLED' ? 'Canceled before it was paid.' : undefined}>{o.status === 'PENDING' ? 'awaiting payment' : o.status.toLowerCase()}</span>{o.trackingNumber && <div className="muted" style={{ fontSize: '.8rem' }}>{o.shippingMethod} {o.trackingNumber}</div>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {o.paymentStatus === 'CAPTURED' && ['PAID', 'SHIPPED'].includes(o.status) && <button className="btn sm" onClick={() => setLabelFor(labelFor === o.id ? null : o.id)} data-testid="open-label">{labelFor === o.id ? 'Close' : o.status === 'PAID' ? 'Buy label' : 'Labels'}</button>}{' '}
-                    {o.status === 'PAID' && shipping?.id !== o.id && <button className="btn secondary sm" onClick={() => setShipping({ id: o.id, carrier: 'USPS', tracking: '' })}>Enter tracking</button>}{' '}
+                    {o.paymentStatus === 'CAPTURED' && ['PAID', 'SHIPPED'].includes(o.status) && <button className="btn sm" onClick={() => setLabelFor(labelFor === o.id ? null : o.id)} data-testid="open-label" data-tip={o.status === 'PAID' ? 'Open the label maker to pick a box, compare carrier rates and buy postage.' : 'See, print or void the labels bought for this order, or buy another.'}>{labelFor === o.id ? 'Close' : o.status === 'PAID' ? 'Buy label' : 'Labels'}</button>}{' '}
+                    {o.status === 'PAID' && shipping?.id !== o.id && <button className="btn secondary sm" onClick={() => setShipping({ id: o.id, carrier: 'USPS', tracking: '' })} data-tip="For a label bought elsewhere: type the carrier and tracking number yourself.">Enter tracking</button>}{' '}
                     {shipping?.id === o.id && (
                       <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap', justifyContent: 'flex-end', marginBottom: '.35rem' }} data-testid="ship-form">
                         <select value={shipping.carrier} onChange={(e) => setShipping({ ...shipping, carrier: e.target.value })} aria-label="Carrier" style={{ width: 'auto', padding: '.3rem' }}>{['USPS', 'UPS', 'FedEx', 'DHL', 'Other'].map((c) => <option key={c}>{c}</option>)}</select>
                         <input value={shipping.tracking} onChange={(e) => setShipping({ ...shipping, tracking: e.target.value })} placeholder="Tracking number" aria-label="Tracking number" style={{ width: 190, padding: '.3rem .5rem' }} />
-                        <button className="btn sm" onClick={() => void ship()}>Mark shipped</button>
+                        <button className="btn sm" onClick={() => void ship()} data-tip="Marks the order shipped. With a tracking number, the customer is emailed.">Mark shipped</button>
                         <button className="btn secondary sm" onClick={() => setShipping(null)}>Close</button>
                       </div>
                     )}
-                    {o.status === 'SHIPPED' && <button className="btn secondary sm" onClick={() => void act(() => api.post(`/admin/shop/orders/${o.id}/delivered`), 'Marked delivered')}>Delivered</button>}{' '}
-                    {o.paymentStatus === 'PENDING' && o.status === 'PENDING' && <button className="btn secondary sm" onClick={() => void cancel(o)}>Cancel</button>}{' '}
-                    {o.paymentStatus === 'CAPTURED' && <button className="btn secondary sm" onClick={() => void refund(o)}>Refund</button>}
+                    {o.status === 'SHIPPED' && <button className="btn secondary sm" onClick={() => void act(() => api.post(`/admin/shop/orders/${o.id}/delivered`), 'Marked delivered')} data-tip="Mark the order as arrived.">Delivered</button>}{' '}
+                    {o.paymentStatus === 'PENDING' && o.status === 'PENDING' && <button className="btn secondary sm" onClick={() => void cancel(o)} data-tip="Cancels this unpaid order after you confirm. Nothing was charged.">Cancel</button>}{' '}
+                    {o.paymentStatus === 'CAPTURED' && <button className="btn secondary sm" onClick={() => void refund(o)} data-tip="Records a refund and closes the order. It does not move money: refund the card at the card processor first.">Refund</button>}
                   </td>
                 </tr>
                 {labelFor === o.id && <tr><td colSpan={6} style={{ background: 'var(--bg-alt)' }}><LabelMaker orderId={o.id} onShipped={() => { void load(); onChange(); }} /></td></tr>}
@@ -286,14 +287,14 @@ function ShopSettings({ onChange }: { onChange: () => void }) {
     <div className="admin-card" style={{ maxWidth: 720 }} data-testid="shop-settings">
       <h3 style={{ marginTop: 0 }}>Shop settings</h3>
       <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', margin: '.5rem 0 1rem' }}><input type="checkbox" style={{ width: 'auto' }} checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} data-testid="shop-enabled" /> <strong>The shop is open</strong> <span className="muted">(shows Shop in the site menu and takes orders)</span></label>
-      <div className="field"><label>Line under the shop title</label><input value={s.intro} onChange={(e) => setS({ ...s, intro: e.target.value })} /></div>
+      <div className="field"><label>Line under the shop title <Help tip="A short introduction shown at the top of the shop page." /></label><input value={s.intro} onChange={(e) => setS({ ...s, intro: e.target.value })} /></div>
       <div className="grid-2">
-        <div className="field"><label>Shipping per order ($)</label><input type="number" min="0" step="0.01" value={f.shipping} onChange={(e) => setF({ ...f, shipping: e.target.value })} /><div className="field-hint">One flat rate, United States only.</div></div>
+        <div className="field"><label>Shipping per order ($) <Help tip="Charged when live carrier rates are not set up or cannot be quoted." /></label><input type="number" min="0" step="0.01" value={f.shipping} onChange={(e) => setF({ ...f, shipping: e.target.value })} /><div className="field-hint">One flat rate, United States only.</div></div>
         <div className="field"><label>Free shipping over ($)</label><input type="number" min="0" step="0.01" value={f.freeOver} placeholder="off" onChange={(e) => setF({ ...f, freeOver: e.target.value })} /><div className="field-hint">Leave blank for no free shipping.</div></div>
         <div className="field"><label>Sales tax rate (%)</label><input type="number" min="0" max="20" step="0.01" value={f.taxRate} placeholder="0" onChange={(e) => setF({ ...f, taxRate: e.target.value })} /><div className="field-hint">Charged only on orders shipping to the state on the right. Ask your accountant what you must collect.</div></div>
         <div className="field"><label>Tax applies to orders shipping to</label><input value={s.taxState} maxLength={2} onChange={(e) => setS({ ...s, taxState: e.target.value.toUpperCase() })} style={{ width: 90 }} /><div className="field-hint">Two-letter state, for example IN.</div></div>
       </div>
-      <button className="btn" style={{ marginTop: '1rem' }} disabled={saving} onClick={() => void save()} data-testid="save-shop-settings">{saving ? 'Saving…' : 'Save settings'}</button>
+      <button className="btn" style={{ marginTop: '1rem' }} disabled={saving} onClick={() => void save()} data-testid="save-shop-settings" data-tip="Opening or closing the shop takes effect as soon as you save.">{saving ? 'Saving…' : 'Save settings'}</button>
       <p className="muted" style={{ fontSize: '.85rem' }}>Card payments use the processor set up under Settings → Payments. Shoppers pay on the order page right after checkout.</p>
     </div>
   );

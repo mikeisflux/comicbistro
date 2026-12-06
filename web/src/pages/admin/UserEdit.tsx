@@ -4,6 +4,7 @@ import { api, formatMoney } from '../../api/client';
 import { StatusBadge } from '../Account';
 import { useToast, useConfirm, errorMessage } from '../../components/admin/ui';
 import { useAuth } from '../../store/auth';
+import { Help } from '../../components/Tips';
 import { PERMISSIONS, can, type PermissionKey } from '../../lib/permissions';
 import { PermissionPicker, RoleBadge, ago, fullName, type UserRow } from './Users';
 
@@ -127,9 +128,9 @@ export function AdminUserEdit() {
           <h1 style={{ margin: 0 }}>{fullName(user) || user.email}</h1>
           <div className="muted" style={{ fontSize: '.9rem' }}>
             {user.email} · <RoleBadge role={user.role} active={user.active} />
-            {isMe && <span className="badge" style={{ marginLeft: '.35rem' }}>you</span>}
+            {isMe && <span className="badge" style={{ marginLeft: '.35rem' }} data-tip="This is the account you are signed in with.">you</span>}
             {user.partner && <> · <Link to={`/admin/pod/publishers/${user.partner.id}`}>Publisher: {user.partner.name}</Link></>}
-            {' · '}{activated ? <span style={{ color: '#15803d' }}>✓ activated</span> : <span style={{ color: '#b45309' }}>{user.hasPassword ? 'email not confirmed' : 'not activated yet'}</span>}
+            {' · '}{activated ? <span style={{ color: '#15803d' }} data-tip="They have set a password and confirmed their email address.">✓ activated</span> : <span style={{ color: '#b45309' }} data-tip={user.hasPassword ? 'They have a password but have not clicked the emailed confirmation link.' : 'They have not chosen a password yet.'}>{user.hasPassword ? 'email not confirmed' : 'not activated yet'}</span>}
           </div>
           {me?.role === 'ADMIN' && !isMe && (
             <div style={{ marginTop: '.6rem' }}><button type="button" className="btn secondary danger sm" onClick={() => void remove()} data-testid="delete-user-top" title="Removes the account for good. Orders stay on file under the email address.">Delete this account</button></div>
@@ -137,14 +138,14 @@ export function AdminUserEdit() {
           {me?.role === 'ADMIN' && user.active && !user.partner && (
             <div style={{ marginTop: '.6rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }} data-testid="manager-row">
               {user.isManager
-                ? <><span className="badge">Manager</span><Link className="btn secondary" to={`/admin/managers?manager=${user.id}`} data-testid="open-manager-page">Open their manager page</Link></>
-                : <><button className="btn secondary" onClick={() => void makeManager()} data-testid="make-manager">Make this user a manager</button><span className="muted" style={{ fontSize: '.82rem' }}>Gives them a staff account with Distribution, puts them in the rotation for new comic shops, and starts their commission.</span></>}
+                ? <><span className="badge" data-tip="A sales manager: earns commission on what their comic shops pay for books.">Manager</span><Link className="btn secondary" to={`/admin/managers?manager=${user.id}`} data-testid="open-manager-page" data-tip="Their shops, commission, statements and payout details.">Open their manager page</Link></>
+                : <><button className="btn secondary" onClick={() => void makeManager()} data-testid="make-manager" data-tip="Makes them staff with the Distribution area and adds them to the rotation that deals out new comic shops.">Make this user a manager</button><span className="muted" style={{ fontSize: '.82rem' }}>Gives them a staff account with Distribution, puts them in the rotation for new comic shops, and starts their commission.</span></>}
             </div>
           )}
           {user.active && (
             <div style={{ marginTop: '.6rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              {!activated && <button className="btn" disabled={sendingActivation || sendingReset} onClick={() => void resendActivation()} data-testid="resend-activation">{sendingActivation ? 'Sending…' : 'Resend activation link'}</button>}
-              {user.hasPassword && <button className="btn secondary" disabled={sendingActivation || sendingReset} onClick={() => void sendResetLink()} data-testid="send-reset">{sendingReset ? 'Sending…' : 'Send password reset link'}</button>}
+              {!activated && <button className="btn" disabled={sendingActivation || sendingReset} onClick={() => void resendActivation()} data-testid="resend-activation" data-tip="Emails the activation link again. If the email fails, the link is copied for you to send.">{sendingActivation ? 'Sending…' : 'Resend activation link'}</button>}
+              {user.hasPassword && <button className="btn secondary" disabled={sendingActivation || sendingReset} onClick={() => void sendResetLink()} data-testid="send-reset" data-tip="Emails a link to choose a new password. The link works for 1 hour.">{sendingReset ? 'Sending…' : 'Send password reset link'}</button>}
               <span className="muted" style={{ fontSize: '.82rem' }}>{!activated ? (user.hasPassword ? 'Activation emails the link to confirm their address.' : 'Emails a link that signs them in to choose a password (good for 7 days).') : 'Emails them a link to choose a new password (good for 1 hour).'}</span>
             </div>
           )}
@@ -159,16 +160,16 @@ export function AdminUserEdit() {
       {!user.hasPassword && <div className="ship-status" style={{ marginBottom: '1rem' }}>This account has never set a password (it was created at checkout or by invitation). It signs in through emailed links until it chooses one — send a set-password link from the Password tab.</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-        <Stat label="Orders" value={String(stats.orderCount)} />
-        <Stat label="Lifetime spend" value={formatMoney(stats.lifetime)} />
-        <Stat label="Avg order" value={formatMoney(stats.avg)} />
+        <Stat label="Orders" value={String(stats.orderCount)} tip="Orders placed, leaving out cancelled and refunded ones. Counted from the latest 50." />
+        <Stat label="Lifetime spend" value={formatMoney(stats.lifetime)} tip="The order totals added up, leaving out cancelled and refunded orders." />
+        <Stat label="Avg order" value={formatMoney(stats.avg)} tip="Lifetime spend divided by the number of orders." />
         <Stat label="Last order" value={stats.lastOrder ? new Date(stats.lastOrder).toLocaleDateString() : '—'} />
       </div>
 
       <div className="admin-card" style={{ padding: 0, marginBottom: '1rem' }}>
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', padding: '0 .5rem', overflowX: 'auto' }}>
           {([['profile', 'Profile'], ['access', 'Role & access'], ['password', 'Password & sign-in'], ['orders', `Orders (${user.orders.length})`], ['activity', 'Activity'], ['exemptions', `Admin exemptions${(user.exemptions?.length ?? 0) ? ` (${user.exemptions!.length})` : ''}`]] as const).map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setTab(k)} data-testid={`tab-${k}`} style={{ padding: '.85rem 1rem', background: 'transparent', border: 'none', borderBottom: tab === k ? '3px solid var(--brand)' : '3px solid transparent', color: tab === k ? 'var(--brand)' : 'var(--ink)', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{label}</button>
+            <button key={k} type="button" onClick={() => setTab(k)} data-testid={`tab-${k}`} data-tip={k === 'profile' ? 'Name, email, phone and staff notes.' : k === 'access' ? 'Role, admin areas, disabling, signing out and deleting.' : k === 'password' ? 'Reset links, one-click sign-in links, or set a password yourself.' : k === 'orders' ? 'The latest orders this account placed.' : k === 'activity' ? 'The record of sign-ins and of every change made to this account.' : 'Excuse this account from sales tax, the listing fee or commission.'} style={{ padding: '.85rem 1rem', background: 'transparent', border: 'none', borderBottom: tab === k ? '3px solid var(--brand)' : '3px solid transparent', color: tab === k ? 'var(--brand)' : 'var(--ink)', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{label}</button>
           ))}
         </div>
       </div>
@@ -183,9 +184,9 @@ export function AdminUserEdit() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, tip }: { label: string; value: string; tip?: string }) {
   return (
-    <div className="admin-card" style={{ margin: 0, padding: '1rem' }}>
+    <div className="admin-card" style={{ margin: 0, padding: '1rem' }} data-tip={tip}>
       <div style={{ fontSize: '.7rem', textTransform: 'uppercase', color: 'var(--ink-muted)', fontWeight: 700, letterSpacing: '.05em' }}>{label}</div>
       <div style={{ fontSize: '1.4rem', fontWeight: 700, marginTop: '.25rem' }}>{value}</div>
     </div>
@@ -210,14 +211,14 @@ function ProfileTab({ user, canManage, onSave }: { user: UserDetail; canManage: 
         <div><label htmlFor="u-last">Last name</label><input id="u-last" value={form.lastName} disabled={!canManage} onChange={(e) => setForm({ ...form, lastName: e.target.value })} /></div>
       </div>
       <div className="grid-2">
-        <div><label htmlFor="u-email">Email (sign-in)</label><input id="u-email" type="email" value={form.email} disabled={!canManage} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+        <div><label htmlFor="u-email">Email (sign-in) <Help tip="The address they sign in with and where every email to them goes." /></label><input id="u-email" type="email" value={form.email} disabled={!canManage} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
         <div><label htmlFor="u-phone">Phone</label><input id="u-phone" type="tel" value={form.phone} disabled={!canManage} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
       </div>
       <label htmlFor="u-notes">Notes <span className="muted" style={{ fontWeight: 400 }}>(staff only — never shown to the customer)</span></label>
       <textarea id="u-notes" rows={3} value={form.notes} disabled={!canManage} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       {canManage && (
         <div className="row" style={{ marginTop: '.75rem', gap: '.5rem' }}>
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => void save()} data-testid="profile-save">{saving ? 'Saving…' : 'Save profile'}</button>
+          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => void save()} data-testid="profile-save" data-tip={!dirty ? 'Nothing has changed yet.' : undefined}>{saving ? 'Saving…' : 'Save profile'}</button>
           {dirty && <button type="button" className="btn secondary" onClick={() => setForm({ email: user.email, firstName: user.firstName ?? '', lastName: user.lastName ?? '', phone: user.phone ?? '', notes: user.notes ?? '' })}>Discard</button>}
         </div>
       )}
@@ -263,7 +264,7 @@ function AccessTab({ user, isMe, canManage, onSave, onDelete, onReload }: { user
         {isMe && user.role === 'ADMIN' && <p className="muted" style={{ fontSize: '.85rem' }}>You cannot change your own role; ask another admin.</p>}
         {canManage && (
           <div className="row" style={{ marginTop: '1rem', gap: '.5rem' }}>
-            <button type="button" className="btn" disabled={!dirty} onClick={() => void save()} data-testid="access-save">Save access</button>
+            <button type="button" className="btn" disabled={!dirty} onClick={() => void save()} data-testid="access-save" data-tip={!dirty ? 'Nothing has changed yet.' : 'Applies the role and areas. Making someone an admin asks you to confirm.'}>Save access</button>
             {dirty && <button type="button" className="btn secondary" onClick={() => { setRole(user.role); setPerms(user.grantedPermissions ?? []); }}>Discard</button>}
           </div>
         )}
@@ -274,9 +275,9 @@ function AccessTab({ user, isMe, canManage, onSave, onDelete, onReload }: { user
           <h3 style={{ marginTop: 0 }}>Status &amp; sessions</h3>
           <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
             {user.active
-              ? <button type="button" className="btn secondary" disabled={isMe} onClick={() => void setActive(false)} data-testid="disable">Disable account</button>
-              : <button type="button" className="btn" onClick={() => void setActive(true)} data-testid="enable">Enable account</button>}
-            <button type="button" className="btn secondary" onClick={() => void signOut()} data-testid="sign-out-everywhere">Sign out everywhere</button>
+              ? <button type="button" className="btn secondary" disabled={isMe} onClick={() => void setActive(false)} data-testid="disable" data-tip={isMe ? 'You cannot disable your own account.' : 'Signs them out everywhere and refuses sign-in until enabled again. Orders and history stay.'}>Disable account</button>
+              : <button type="button" className="btn" onClick={() => void setActive(true)} data-testid="enable" data-tip="Lets this account sign in again.">Enable account</button>}
+            <button type="button" className="btn secondary" onClick={() => void signOut()} data-testid="sign-out-everywhere" data-tip="Ends every open session on every device. They can sign in again right away.">Sign out everywhere</button>
           </div>
           <p className="muted" style={{ fontSize: '.85rem', marginBottom: 0 }}>Disabling keeps the account and its orders but refuses sign-in. "Sign out everywhere" ends every open session on every device; they can sign in again normally.{isMe ? ' You cannot disable your own account.' : ''}</p>
         </div>
@@ -286,7 +287,7 @@ function AccessTab({ user, isMe, canManage, onSave, onDelete, onReload }: { user
         <div className="admin-card" style={{ borderColor: '#fecaca' }}>
           <h3 style={{ marginTop: 0, color: '#991b1b' }}>Delete account</h3>
           <p className="muted" style={{ fontSize: '.85rem' }}>Removes the account, its addresses and activity. Orders stay on file under the email address. Prefer disabling if there is any chance they come back.</p>
-          <button type="button" className="btn secondary danger" onClick={onDelete} data-testid="delete-user">Delete this account</button>
+          <button type="button" className="btn secondary danger" onClick={onDelete} data-testid="delete-user" data-tip="Removes the account, its addresses and activity for good. Orders stay on file under the email address.">Delete this account</button>
         </div>
       )}
     </>
@@ -327,16 +328,16 @@ function PasswordTab({ user, canManage, onReload }: { user: UserDetail; canManag
         <h3 style={{ marginTop: 0 }}>Reset their password</h3>
         <p className="muted" style={{ fontSize: '.85rem' }}>Emails them a link to choose a new password (good for 1 hour){user.hasPassword ? '' : ' — for this account it reads as "finish setting up your account"'}. Or get the link to read out or paste into a message.{user.outstandingResets ? ` ${user.outstandingResets} unused link${user.outstandingResets === 1 ? '' : 's'} outstanding.` : ''}</p>
         <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => void sendReset(true)} data-testid="reset-send">Email a reset link</button>
-          <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void sendReset(false)} data-testid="reset-copy">Get a link to copy</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => void sendReset(true)} data-testid="reset-send" data-tip="Emails a link to choose a new password. It works for 1 hour.">Email a reset link</button>
+          <button type="button" className="btn secondary" disabled={!!busy} onClick={() => void sendReset(false)} data-testid="reset-copy" data-tip="Makes a reset link without emailing it, so you can send it yourself. It works for 1 hour.">Get a link to copy</button>
         </div>
       </div>
       <div className="admin-card">
         <h3 style={{ marginTop: 0 }}>Sign-in link</h3>
         <p className="muted" style={{ fontSize: '.85rem' }}>A one-click link that opens their account without a password (good for 14 days) — handy for a customer who cannot get in, or to walk them to their proofs.</p>
         <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn" disabled={!!busy || !user.active} onClick={() => void signInLink(true)} data-testid="link-send">Email a sign-in link</button>
-          <button type="button" className="btn secondary" disabled={!!busy || !user.active} onClick={() => void signInLink(false)} data-testid="link-copy">Get a link to copy</button>
+          <button type="button" className="btn" disabled={!!busy || !user.active} onClick={() => void signInLink(true)} data-testid="link-send" data-tip={!user.active ? 'Disabled: this account is disabled.' : 'Emails a link that opens their account without a password. It works for 14 days.'}>Email a sign-in link</button>
+          <button type="button" className="btn secondary" disabled={!!busy || !user.active} onClick={() => void signInLink(false)} data-testid="link-copy" data-tip={!user.active ? 'Disabled: this account is disabled.' : 'Makes a sign-in link without emailing it. Anyone holding it can open the account for 14 days.'}>Get a link to copy</button>
         </div>
       </div>
       {issued && (
@@ -344,7 +345,7 @@ function PasswordTab({ user, canManage, onReload }: { user: UserDetail; canManag
           <strong>{issued.kind === 'reset' ? 'Password reset link' : 'Sign-in link'}</strong> {issued.sent ? '— emailed, and here to copy:' : '— copy and send it yourself:'}
           <div className="row" style={{ gap: '.5rem', marginTop: '.4rem' }}>
             <input readOnly value={issued.link} onFocus={(e) => e.currentTarget.select()} style={{ margin: 0, fontSize: '.85rem' }} />
-            <button type="button" className="btn secondary sm" onClick={() => void copy(issued.link)}>Copy</button>
+            <button type="button" className="btn secondary sm" onClick={() => void copy(issued.link)} data-tip="Copy the link to the clipboard.">Copy</button>
           </div>
         </div>
       )}
@@ -356,10 +357,10 @@ function PasswordTab({ user, canManage, onReload }: { user: UserDetail; canManag
             <label htmlFor="u-newpw" style={{ marginTop: 0 }}>New password (8+ characters)</label>
             <input id="u-newpw" type="text" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ margin: 0 }} />
           </div>
-          <button type="button" className="btn" disabled={password.length < 8 || !!busy} onClick={() => void setPw()} data-testid="password-set">Set password</button>
+          <button type="button" className="btn" disabled={password.length < 8 || !!busy} onClick={() => void setPw()} data-testid="password-set" data-tip={password.length < 8 ? 'Disabled: the password needs at least 8 characters.' : 'Replaces their password after you confirm.'}>Set password</button>
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontWeight: 500, marginTop: '.6rem' }}>
-          <input type="checkbox" checked={signOut} onChange={(e) => setSignOut(e.target.checked)} /> Sign them out everywhere else
+          <input type="checkbox" checked={signOut} onChange={(e) => setSignOut(e.target.checked)} /> Sign them out everywhere else <Help tip="Ends their open sessions so only the new password gets in. Untick to leave devices signed in." />
         </label>
       </div>
     </>
@@ -372,7 +373,7 @@ function OrdersTab({ user }: { user: UserDetail }) {
       <div className="spread"><h3 style={{ margin: 0 }}>Orders</h3><span className="muted">{user.orders.length} placed{user.orders.length === 50 ? ' (latest 50)' : ''}</span></div>
       {user.orders.length === 0 ? <p className="muted">No orders placed.</p> : (
         <table className="admin-table" style={{ marginTop: '.75rem' }}>
-          <thead><tr><th>Number</th><th>Placed</th><th>Status</th><th>Payment</th><th>Total</th></tr></thead>
+          <thead><tr><th>Number</th><th>Placed</th><th data-tip="Where the order is in fulfillment.">Status</th><th data-tip="Whether the money has been collected.">Payment</th><th>Total</th></tr></thead>
           <tbody>
             {user.orders.map((o) => (
               <tr key={o.id}>
@@ -426,7 +427,7 @@ function ExemptionsTab({ user, canManage, onSaved }: { user: UserDetail; canMana
       <label htmlFor="exempt-note">Reason <span className="muted">(required when anything is ticked; staff only)</span></label>
       <textarea id="exempt-note" className="inp" rows={2} disabled={!canManage} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Resale certificate on file · launch partner · owner's own imprint…" />
       {canManage
-        ? <button className="btn" style={{ marginTop: '.75rem' }} disabled={busy || !dirty || (picked.length > 0 && !note.trim())} onClick={() => void save()} data-testid="save-exemptions">{busy ? 'Saving…' : 'Save exemptions'}</button>
+        ? <button className="btn" style={{ marginTop: '.75rem' }} disabled={busy || !dirty || (picked.length > 0 && !note.trim())} onClick={() => void save()} data-testid="save-exemptions" data-tip={picked.length > 0 && !note.trim() ? 'Disabled: give a reason first.' : !dirty ? 'Nothing has changed yet.' : 'Applies from now on. Charges already billed or posted are not undone.'}>{busy ? 'Saving…' : 'Save exemptions'}</button>
         : <p className="muted" style={{ fontSize: '.85rem' }}>Only accounts with the Users &amp; access permission can change exemptions.</p>}
     </div>
   );
@@ -438,7 +439,7 @@ function ActivityTab({ user }: { user: UserDetail }) {
       <h3 style={{ marginTop: 0 }}>Activity</h3>
       {user.events.length === 0 ? <p className="muted">Nothing recorded yet.</p> : (
         <table className="admin-table">
-          <thead><tr><th>When</th><th>What</th><th>Details</th><th>By</th></tr></thead>
+          <thead><tr><th>When</th><th>What</th><th>Details</th><th data-tip="Who did it: a staff member, or the account holder.">By</th></tr></thead>
           <tbody>
             {user.events.map((e) => (
               <tr key={e.id}>

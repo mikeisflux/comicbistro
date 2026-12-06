@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { captchaToken, resetCaptcha } from '../../lib/captcha';
+import { Help } from '../../components/Tips';
 import { errorMessage, useConfirm, usePrompt, useToast } from '../../components/admin/ui';
 
 type Section = 'store' | 'payments' | 'shipping' | 'email' | 'captcha' | 'storage' | 'backup';
@@ -28,6 +29,7 @@ export function AdminSettings() {
             <button
               key={s}
               onClick={() => setSection(s)}
+              data-tip={s === 'store' ? 'The site name, public address and contact details used on pages and emails.' : s === 'payments' ? 'Card processor keys for taking card payments on the order page.' : s === 'shipping' ? 'The label service key, the ship-from address and your box sizes.' : s === 'email' ? 'The email service key, sender address, delivery tracking and the inbox.' : s === 'captcha' ? 'Invisible robot check on the public forms.' : s === 'storage' ? 'Where uploaded files are kept: this server or cloud storage.' : 'Download a snapshot of the site data.'}
               style={{
                 padding: '.85rem 1rem',
                 background: 'transparent',
@@ -76,10 +78,10 @@ function useSettings() {
 }
 
 function Field({
-  value, onSave, label, type = 'text', placeholder, autoComplete, name,
+  value, onSave, label, type = 'text', placeholder, autoComplete, name, help,
 }: {
   value: unknown; onSave: (v: string) => void; label: string; type?: string; placeholder?: string;
-  autoComplete?: string; name?: string;
+  autoComplete?: string; name?: string; help?: string;
 }) {
   const saved = String(value ?? '');
   const [editing, setEditing] = useState(false);
@@ -117,7 +119,7 @@ function Field({
 
   return (
     <div>
-      <label>{label} {justSaved && <span style={{ color: 'var(--brand, #16a34a)', fontSize: '.8rem', marginLeft: '.4rem' }}>✓ saved</span>}</label>
+      <label>{label} {help && <Help tip={help} />} {justSaved && <span style={{ color: 'var(--brand, #16a34a)', fontSize: '.8rem', marginLeft: '.4rem' }}>✓ saved</span>}</label>
       {editing ? (
         <div style={rowStyle}>
           <input
@@ -158,7 +160,7 @@ function Field({
             data-form-type="other"
             tabIndex={-1}
           />
-          <button type="button" className="btn secondary" style={btnBase} onClick={startEdit}>
+          <button type="button" className="btn secondary" style={btnBase} onClick={startEdit} data-tip={type === 'password' ? 'Paste a new value to replace the saved one. The saved value is never shown in full.' : 'Type a new value, then Save. Each field saves on its own.'}>
             {saved ? 'Edit' : 'Set'}
           </button>
         </div>
@@ -174,7 +176,7 @@ function SignatureField({ value, onSave }: { value: unknown; onSave: (v: string)
   const shown = draft ?? current;
   return (
     <div style={{ marginTop: '.75rem' }}>
-      <label htmlFor="email-signature">Signature on inbox replies</label>
+      <label htmlFor="email-signature">Signature on inbox replies <Help tip="Added once under each reply and new email sent from the inbox." /></label>
       <textarea id="email-signature" rows={4} value={shown} onChange={(e) => setDraft(e.target.value)} placeholder={'Thanks,\nMike\nComic Bistro · (219) 238-6540'} />
       <div className="row" style={{ gap: '.5rem', marginTop: '.35rem' }}>
         {draft !== null && draft !== current && <button type="button" className="btn sm" onClick={() => { onSave(draft); setDraft(null); }}>Save signature</button>}
@@ -184,7 +186,7 @@ function SignatureField({ value, onSave }: { value: unknown; onSave: (v: string)
   );
 }
 
-function Toggle({ value, onSave, label }: { value: unknown; onSave: (v: boolean) => void; label: string }) {
+function Toggle({ value, onSave, label, help }: { value: unknown; onSave: (v: boolean) => void; label: string; help?: string }) {
   return (
     <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', margin: '.5rem 0' }}>
       <input
@@ -194,6 +196,7 @@ function Toggle({ value, onSave, label }: { value: unknown; onSave: (v: boolean)
         style={{ width: 'auto' }}
       />
       {label}
+      {help && <Help tip={help} />}
     </label>
   );
 }
@@ -221,10 +224,10 @@ function ConnectionTest({ service, label, emailTo, extra }: { service: 'email' |
   return (
     <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }} data-testid={`test-${service}`}>
       <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <button type="button" className="btn" disabled={busy !== null} onClick={() => void run(false)}>{busy === 'check' ? 'Testing…' : label}</button>
+        <button type="button" className="btn" disabled={busy !== null} onClick={() => void run(false)} data-tip="Makes a harmless real call with the saved key and lists what worked and what to fix. Nothing is charged or sent.">{busy === 'check' ? 'Testing…' : label}</button>
         {emailTo && <>
           <input className="inp" type="email" style={{ maxWidth: 260 }} placeholder="you@example.com" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Send a test email to" />
-          <button type="button" className="btn secondary" disabled={busy !== null || !/.+@.+\..+/.test(to.trim())} onClick={() => void run(true)}>{busy === 'send' ? 'Sending…' : 'Test and send me an email'}</button>
+          <button type="button" className="btn secondary" disabled={busy !== null || !/.+@.+\..+/.test(to.trim())} onClick={() => void run(true)} data-tip={/.+@.+\..+/.test(to.trim()) ? 'Runs the same checks, then sends one real test message to this address.' : 'Disabled: enter the address to send the test to.'}>{busy === 'send' ? 'Sending…' : 'Test and send me an email'}</button>
         </>}
         <span className="muted" style={{ fontSize: '.8rem' }}>Uses the saved values. Save a field first, then test.</span>
       </div>
@@ -248,10 +251,10 @@ function StoreSection() {
     <div className="admin-card">
       <h3>Brand &amp; contact</h3>
       <p className="muted" style={{ fontSize: '.85rem', marginTop: '-.4rem' }}>The name on every email and page, where we are, and the address links and the contact form reach.</p>
-      <Field label="Name" value={settings['store.name']} onSave={(v) => save('store.name', v)} placeholder="Comic Bistro" />
-      <Field label="Public URL" value={settings['store.publicUrl']} onSave={(v) => save('store.publicUrl', v)} placeholder="https://comicbistro.com" />
+      <Field help="The site name shown on pages and in every email." label="Name" value={settings['store.name']} onSave={(v) => save('store.name', v)} placeholder="Comic Bistro" />
+      <Field help="The address of the live site. Links in emails are built from it." label="Public URL" value={settings['store.publicUrl']} onSave={(v) => save('store.publicUrl', v)} placeholder="https://comicbistro.com" />
       <Field label="Contact email (shown to publishers and shops)" value={settings['store.email']} onSave={(v) => save('store.email', v)} />
-      <Field label="Contact form goes to" value={settings['contact.inboundEmail']} onSave={(v) => save('contact.inboundEmail', v)} placeholder="hello@comicbistro.com" />
+      <Field help="Messages sent through the public contact form are emailed to this address." label="Contact form goes to" value={settings['contact.inboundEmail']} onSave={(v) => save('contact.inboundEmail', v)} placeholder="hello@comicbistro.com" />
       <Field label="Phone" value={settings['store.phone']} onSave={(v) => save('store.phone', v)} />
       <Field label="Address line 1" value={settings['store.addressLine1']} onSave={(v) => save('store.addressLine1', v)} />
       <Field label="Address line 2" value={settings['store.addressLine2']} onSave={(v) => save('store.addressLine2', v)} />
@@ -263,7 +266,7 @@ function StoreSection() {
         <Field label="Postal code" value={settings['store.postalCode']} onSave={(v) => save('store.postalCode', v)} />
         <Field label="Country" value={settings['store.country']} onSave={(v) => save('store.country', v)} />
       </div>
-      <Field label="Logo URL" value={settings['store.logoUrl']} onSave={(v) => save('store.logoUrl', v)} />
+      <Field help="A full web address of the logo image. The card checkout also shows it." label="Logo URL" value={settings['store.logoUrl']} onSave={(v) => save('store.logoUrl', v)} />
     </div>
   );
 }
@@ -287,16 +290,16 @@ function PaymentsSection() {
         <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
           <input type="text" name="username" autoComplete="username" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
           <input type="password" name="password" autoComplete="current-password" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
-          <Field label="Partner ID" value={settings['divinity.partnerId']} onSave={(v) => save('divinity.partnerId', v)} />
-          <Field label="API key" value={settings['divinity.apiKey']} onSave={(v) => save('divinity.apiKey', v)} type="password" placeholder="paste to update (encrypted)" />
+          <Field help="The account ID the card processor issued for this site." label="Partner ID" value={settings['divinity.partnerId']} onSave={(v) => save('divinity.partnerId', v)} />
+          <Field help="The secret key from the card processor. Until it is saved, the order page says online payment is unavailable." label="API key" value={settings['divinity.apiKey']} onSave={(v) => save('divinity.apiKey', v)} type="password" placeholder="paste to update (encrypted)" />
           <p className="muted" style={{ fontSize: '.8rem', margin: '-.25rem 0 .75rem' }}>
             {set('divinity.apiKey') ? '✓ API key saved (encrypted). Card payments are on.' : 'Not saved yet. Until it is, the order page says online payment is unavailable.'}
           </p>
-          <Field label="Webhook secret" value={settings['divinity.webhookSecret']} onSave={(v) => save('divinity.webhookSecret', v)} type="password" placeholder="paste to update (encrypted)" />
+          <Field help="Proves payment notices really come from the card processor. Must match the secret set on their side." label="Webhook secret" value={settings['divinity.webhookSecret']} onSave={(v) => save('divinity.webhookSecret', v)} type="password" placeholder="paste to update (encrypted)" />
           <p className="muted" style={{ fontSize: '.8rem', margin: '-.25rem 0 .75rem' }}>
             {set('divinity.webhookSecret') ? '✓ Webhook secret saved (encrypted).' : 'Not saved yet.'} Webhook URL to register with Divinity: <code>{webhookUrl}</code>
           </p>
-          <Field label="API URL (optional)" value={settings['divinity.apiUrl']} onSave={(v) => save('divinity.apiUrl', v)} placeholder="https://divinitycoin.com/internal" />
+          <Field help="Leave blank unless the card processor gave you a different address to call." label="API URL (optional)" value={settings['divinity.apiUrl']} onSave={(v) => save('divinity.apiUrl', v)} placeholder="https://divinitycoin.com/internal" />
           <p className="muted" style={{ fontSize: '.8rem', margin: '-.25rem 0 0' }}>
             The checkout shows the store logo (Store → Logo URL) and takes its colors from this site.
             Divinity must allow this site’s address to embed the checkout.
@@ -341,13 +344,13 @@ function ShippingSection() {
           that cannot be mailed; the <strong>production key</strong> (<code>EZAK</code>) buys real postage from your EasyPost balance.
         </p>
         <p style={{ margin: '.25rem 0 .75rem' }}>
-          Status: <span className={`badge ${mode === 'live' ? 'paid' : mode === 'test' ? 'pending' : 'cancelled'}`}>{mode === 'live' ? 'live: buying real postage' : mode === 'test' ? 'test mode' : 'not set up'}</span>
+          Status: <span className={`badge ${mode === 'live' ? 'paid' : mode === 'test' ? 'pending' : 'cancelled'}`} data-tip={mode === 'live' ? 'A production key is saved: labels cost real money.' : mode === 'test' ? 'A test key is saved: labels are free practice labels and cannot be mailed.' : 'No key saved: checkout uses the flat shipping rate and labels cannot be bought.'}>{mode === 'live' ? 'live: buying real postage' : mode === 'test' ? 'test mode' : 'not set up'}</span>
         </p>
         <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
           <input type="text" name="username" autoComplete="username" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
           <input type="password" name="password" autoComplete="current-password" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
-          <Field label="API key" type="password" placeholder="EZTK… or EZAK… paste to update (encrypted)" value={settings['easypost.apiKey']} onSave={async (v) => { await save('easypost.apiKey', v); setTimeout(() => void load(), 400); }} />
-          <Field label="Webhook secret (for delivery updates)" type="password" placeholder="paste to update (encrypted)" value={settings['easypost.webhookSecret']} onSave={(v) => save('easypost.webhookSecret', v)} />
+          <Field help="A test key makes free practice labels. A production key buys real postage." label="API key" type="password" placeholder="EZTK… or EZAK… paste to update (encrypted)" value={settings['easypost.apiKey']} onSave={async (v) => { await save('easypost.apiKey', v); setTimeout(() => void load(), 400); }} />
+          <Field help="Lets the label service tell the site when a package is delivered, so orders mark themselves delivered." label="Webhook secret (for delivery updates)" type="password" placeholder="paste to update (encrypted)" value={settings['easypost.webhookSecret']} onSave={(v) => save('easypost.webhookSecret', v)} />
         </form>
         <ConnectionTest service="shipping" label="Test shipping key" />
         <p className="muted" style={{ fontSize: '.8rem' }}>
@@ -357,7 +360,7 @@ function ShippingSection() {
       </div>
 
       <div className="admin-card">
-        <h3>Ship from</h3>
+        <h3>Ship from <Help tip="The return address on every label, and the starting point for rate quotes. Saved with the button under the boxes." /></h3>
         {!from ? <p className="muted">Loading…</p> : (
           <>
             <div className="grid-2">
@@ -367,7 +370,7 @@ function ShippingSection() {
               <div className="field"><label>Suite, unit <span className="muted">optional</span></label><input value={from.street2} onChange={setF('street2')} /></div>
               <div className="field"><label>City</label><input value={from.city} onChange={setF('city')} /></div>
               <div className="field"><label>State and ZIP</label><div className="row" style={{ gap: '.5rem' }}><input value={from.state} maxLength={2} onChange={setF('state')} style={{ width: 80 }} aria-label="State" /><input value={from.zip} onChange={setF('zip')} aria-label="ZIP" /></div></div>
-              <div className="field"><label>Phone</label><input value={from.phone} onChange={setF('phone')} placeholder="needed by UPS and FedEx" /></div>
+              <div className="field"><label>Phone <Help tip="Printed on labels. Some carriers will not quote a rate without it." /></label><input value={from.phone} onChange={setF('phone')} placeholder="needed by UPS and FedEx" /></div>
               <div className="field"><label>Email <span className="muted">optional</span></label><input value={from.email} onChange={setF('email')} /></div>
             </div>
           </>
@@ -382,7 +385,7 @@ function ShippingSection() {
         </p>
         {boxes.length > 0 && (
           <table className="admin-table">
-            <thead><tr><th>Name</th><th>Length (in)</th><th>Width (in)</th><th>Height (in)</th><th>Empty weight (oz)</th><th>Holds up to (oz)</th><th /></tr></thead>
+            <thead><tr><th>Name</th><th>Length (in)</th><th>Width (in)</th><th>Height (in)</th><th data-tip="The weight of the box itself. It is added to the contents when estimating the package weight.">Empty weight (oz)</th><th data-tip="The heaviest contents this box should carry. Leave blank for no limit.">Holds up to (oz)</th><th /></tr></thead>
             <tbody>
               {boxes.map((b, i) => (
                 <tr key={b.id || i}>
@@ -390,15 +393,15 @@ function ShippingSection() {
                   {(['lengthIn', 'widthIn', 'heightIn', 'weightOz', 'maxWeightOz'] as const).map((k) => (
                     <td key={k}><input type="number" min="0" step="0.1" value={b[k]} placeholder={k === 'maxWeightOz' ? 'no limit' : ''} onChange={(e) => setBox(i, { [k]: e.target.value })} aria-label={k} style={{ width: 100 }} /></td>
                   ))}
-                  <td><button type="button" className="btn secondary sm" onClick={() => setBoxes(boxes.filter((_, k) => k !== i))}>Remove</button></td>
+                  <td><button type="button" className="btn secondary sm" onClick={() => setBoxes(boxes.filter((_, k) => k !== i))} data-tip="Takes this box off the list. Nothing changes until you save.">Remove</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         <div className="row" style={{ gap: '.5rem', marginTop: '.75rem' }}>
-          <button type="button" className="btn secondary sm" onClick={() => setBoxes([...boxes, { id: '', name: '', lengthIn: '', widthIn: '', heightIn: '', weightOz: '', maxWeightOz: '' }])} data-testid="add-box">Add a box</button>
-          <button type="button" className="btn sm" disabled={saving || !from} onClick={() => void saveSetup()} data-testid="save-shipping">{saving ? 'Saving…' : 'Save address and boxes'}</button>
+          <button type="button" className="btn secondary sm" onClick={() => setBoxes([...boxes, { id: '', name: '', lengthIn: '', widthIn: '', heightIn: '', weightOz: '', maxWeightOz: '' }])} data-testid="add-box" data-tip="Adds an empty row. Fill it in, then save.">Add a box</button>
+          <button type="button" className="btn sm" disabled={saving || !from} onClick={() => void saveSetup()} data-testid="save-shipping" data-tip="Saves the ship-from address and the whole box list together.">{saving ? 'Saving…' : 'Save address and boxes'}</button>
         </div>
       </div>
     </>
@@ -420,14 +423,14 @@ function EmailSection() {
           your domain under <em>Settings → Sender Authentication</em>, or verify the single address there.
         </p>
         <div className="grid-2">
-          <Field label="API key" type="password" placeholder="SG.… paste to update (encrypted)" value={settings['sendgrid.apiKey']} onSave={(v) => save('sendgrid.apiKey', v)} />
-          <Field label="From email" value={settings['sendgrid.fromEmail']} onSave={(v) => save('sendgrid.fromEmail', v)} placeholder="support@comicbistro.com" />
+          <Field help="The secret key from the email service. It is stored encrypted." label="API key" type="password" placeholder="SG.… paste to update (encrypted)" value={settings['sendgrid.apiKey']} onSave={(v) => save('sendgrid.apiKey', v)} />
+          <Field help="The address every site email is sent from. The email service must have verified it." label="From email" value={settings['sendgrid.fromEmail']} onSave={(v) => save('sendgrid.fromEmail', v)} placeholder="support@comicbistro.com" />
         </div>
         <div className="grid-2">
-          <Field label="From name" value={settings['sendgrid.fromName']} onSave={(v) => save('sendgrid.fromName', v)} />
-          <Field label="Reply-to (optional)" value={settings['sendgrid.replyTo']} onSave={(v) => save('sendgrid.replyTo', v)} />
+          <Field help="The sender name people see in their inbox." label="From name" value={settings['sendgrid.fromName']} onSave={(v) => save('sendgrid.fromName', v)} />
+          <Field help="Where replies go if it should differ from the From email." label="Reply-to (optional)" value={settings['sendgrid.replyTo']} onSave={(v) => save('sendgrid.replyTo', v)} />
         </div>
-        <Toggle label="Test mode (log only, don't actually send)" value={settings['sendgrid.testMode']} onSave={(v) => save('sendgrid.testMode', v)} />
+        <Toggle help="While on, emails are logged but not delivered to anyone. Turn off for real sending." label="Test mode (log only, don't actually send)" value={settings['sendgrid.testMode']} onSave={(v) => save('sendgrid.testMode', v)} />
         <SignatureField value={settings['sendgrid.signature']} onSave={(v) => save('sendgrid.signature', v)} />
         <ConnectionTest service="email" label="Test email key" emailTo />
       </div>
@@ -443,7 +446,7 @@ function EmailSection() {
           Turn on <strong>Signature Verification</strong> there and paste the <strong>Verification Key</strong> it
           shows into the box below. Events without a valid signature are refused.
         </p>
-        <Field label="Event Webhook verification key" placeholder="paste the key SendGrid shows" value={settings['sendgrid.webhookPublicKey']} onSave={(v) => save('sendgrid.webhookPublicKey', v)} />
+        <Field help="Lets the site trust delivery reports, so sends can show delivered, opened, clicked and bounced." label="Event Webhook verification key" placeholder="paste the key SendGrid shows" value={settings['sendgrid.webhookPublicKey']} onSave={(v) => save('sendgrid.webhookPublicKey', v)} />
       </div>
 
       <div className="admin-card">
@@ -457,7 +460,7 @@ function EmailSection() {
           <br /><br />
           SendGrid does not sign incoming mail, so the secret in the URL is what proves a message came from it.
         </p>
-        <Field label="Inbound secret" type="password" placeholder="paste to update (encrypted)" value={settings['sendgrid.inboundSecret']} onSave={(v) => save('sendgrid.inboundSecret', v)} />
+        <Field help="Any long random text. It goes at the end of the inbound address and proves incoming mail is genuine." label="Inbound secret" type="password" placeholder="paste to update (encrypted)" value={settings['sendgrid.inboundSecret']} onSave={(v) => save('sendgrid.inboundSecret', v)} />
       </div>
     </>
   );
@@ -501,9 +504,9 @@ function CaptchaSection() {
         <input type="text" name="username" autoComplete="username" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
         <input type="password" name="password" autoComplete="current-password" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
         <div className="grid-2">
-          <Field label="Site key" value={settings['recaptcha.siteKey']} onSave={async (v) => { await save('recaptcha.siteKey', v); resetCaptcha(); }} placeholder="6L…" />
-          <Field label="Secret key" type="password" placeholder="paste to update (encrypted)" value={settings['recaptcha.secretKey']} onSave={(v) => save('recaptcha.secretKey', v)} />
-          <Field label="Minimum score (0.1 to 1.0)" value={settings['recaptcha.minScore']} onSave={(v) => save('recaptcha.minScore', Number(v) || 0.5)} placeholder="0.5" />
+          <Field help="The public key. It is loaded in visitors' browsers." label="Site key" value={settings['recaptcha.siteKey']} onSave={async (v) => { await save('recaptcha.siteKey', v); resetCaptcha(); }} placeholder="6L…" />
+          <Field help="The private key the server uses to check each score. Stored encrypted." label="Secret key" type="password" placeholder="paste to update (encrypted)" value={settings['recaptcha.secretKey']} onSave={(v) => save('recaptcha.secretKey', v)} />
+          <Field help="Submissions scoring below this are refused. Higher is stricter; 0.5 is the usual starting point." label="Minimum score (0.1 to 1.0)" value={settings['recaptcha.minScore']} onSave={(v) => save('recaptcha.minScore', Number(v) || 0.5)} placeholder="0.5" />
         </div>
       </form>
       <p className="muted" style={{ fontSize: '.8rem' }}>
@@ -512,8 +515,8 @@ function CaptchaSection() {
       </p>
       <div className="row" style={{ gap: '.6rem', alignItems: 'center', flexWrap: 'wrap', margin: '.75rem 0' }}>
         {on
-          ? <button type="button" className="btn secondary" onClick={() => void turnOff()} data-testid="captcha-off">Turn reCAPTCHA off</button>
-          : <button type="button" className="btn" disabled={!keys || switching} onClick={() => void turnOn()} data-testid="captcha-on">{switching ? 'Checking the keys…' : 'Turn reCAPTCHA on'}</button>}
+          ? <button type="button" className="btn secondary" onClick={() => void turnOff()} data-testid="captcha-off" data-tip="Stops the robot check on the public forms right away. The keys stay saved.">Turn reCAPTCHA off</button>
+          : <button type="button" className="btn" disabled={!keys || switching} onClick={() => void turnOn()} data-testid="captcha-on" data-tip={!keys ? 'Disabled: save the site key and the secret key first.' : 'Runs a live test of the keys from this browser, and turns on only if it passes.'}>{switching ? 'Checking the keys…' : 'Turn reCAPTCHA on'}</button>}
         {!keys && <span className="muted" style={{ fontSize: '.85rem' }}>Save both keys first.</span>}
         {switchMsg && <span style={{ fontSize: '.88rem' }} role="status">{switchMsg}</span>}
       </div>
@@ -556,11 +559,11 @@ function StorageSection() {
           <em> R2 API token</em> in the Cloudflare dashboard. While this is off, or if R2
           ever errors, files keep saving locally exactly as before.
         </p>
-        <Toggle label="Use R2 for new uploads" value={settings['r2.enabled']} onSave={(v) => { save('r2.enabled', v); setTimeout(loadStatus, 300); }} />
+        <Toggle help="On: new uploads go to cloud storage. Off, or if cloud storage errors, files save on this server." label="Use R2 for new uploads" value={settings['r2.enabled']} onSave={(v) => { save('r2.enabled', v); setTimeout(loadStatus, 300); }} />
         <Field label="Account ID" value={settings['r2.accountId']} onSave={(v) => save('r2.accountId', v)} />
         <Field label="Access key ID" type="password" placeholder="paste to update" value={settings['r2.accessKeyId']} onSave={(v) => save('r2.accessKeyId', v)} />
         <Field label="Secret access key" type="password" placeholder="paste to update" value={settings['r2.secretAccessKey']} onSave={(v) => save('r2.secretAccessKey', v)} />
-        <Field label="Bucket name" value={settings['r2.bucket']} onSave={(v) => save('r2.bucket', v)} />
+        <Field help="The storage bucket new uploads are written to." label="Bucket name" value={settings['r2.bucket']} onSave={(v) => save('r2.bucket', v)} />
         <Field
           label="Public URL (bucket public domain or custom domain)"
           placeholder="https://files.comicbistro.com"
@@ -571,14 +574,14 @@ function StorageSection() {
           Leave the public URL blank for a private bucket — links become time-limited
           signed URLs instead. A public custom domain is faster and cacheable.
         </p>
-        <Field label="S3 endpoint override (optional)" placeholder="https://<account>.r2.cloudflarestorage.com" value={settings['r2.endpoint']} onSave={(v) => save('r2.endpoint', v)} />
+        <Field help="Leave blank unless your storage account needs a non-standard address." label="S3 endpoint override (optional)" placeholder="https://<account>.r2.cloudflarestorage.com" value={settings['r2.endpoint']} onSave={(v) => save('r2.endpoint', v)} />
 
         <div style={{ display: 'flex', gap: '.6rem', alignItems: 'center', marginTop: '1rem', flexWrap: 'wrap' }}>
-          <button className="btn secondary" onClick={testConnection} disabled={testing}>
+          <button className="btn secondary" onClick={testConnection} disabled={testing} data-tip="Tries the saved storage keys and bucket and reports whether they work.">
             {testing ? 'Testing…' : 'Test connection'}
           </button>
           {status && (
-            <span className="muted" style={{ fontSize: '.85rem' }}>
+            <span className="muted" style={{ fontSize: '.85rem' }} data-tip="How many uploaded files are in cloud storage and how many are still on this server.">
               {status.remote} file(s) on R2 · {status.local} still local
             </span>
           )}
@@ -625,7 +628,7 @@ function BackupSection() {
           <li>Sends: {stats.sends}</li>
         </ul>
       )}
-      <a className="btn" href="/api/admin/backup/export">Download backup</a>
+      <a className="btn" href="/api/admin/backup/export" data-tip="Downloads one JSON file of the site data. Saved keys and passwords are left out.">Download backup</a>
     </div>
   );
 }
