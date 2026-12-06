@@ -311,3 +311,10 @@
 .crm .crm-card-owner.theirs .avatar { opacity: .75; }
 .crm .crm-panel-tools { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .crm .crm-panel-tools select.crm-select { width: auto; background: #fff; }
+.crm .crm-kinds button .mono, .crm-kinds button .mono { font-size: .78rem; opacity: .7; margin-left: .15rem; }
+.crm-import-kind { display: grid; gap: .5rem; margin-bottom: .9rem; }
+.crm-import-kind > div { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.crm-import-kind button { display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .9rem; border-radius: 12px; border: 1.5px solid var(--p-line); background: #fff; font: 700 .95rem var(--p-font); color: var(--p-text); cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.crm-import-kind button:hover { border-color: rgba(42,23,11,.35); }
+.crm-import-kind button.on { border-color: #2A170B; background: #2A170B; color: #fff; box-shadow: var(--p-shadow-soft); }
+.crm-import-kind span { font-size: .82rem; }

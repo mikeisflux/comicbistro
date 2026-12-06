@@ -93,6 +93,7 @@ export function BistroLayout() {
             <ul>
               <li><Link to="/publishers">How it works</Link></li>
               <li><Link to="/apply?as=publisher">Apply to list</Link></li>
+              <li><Link to="/info?as=publisher">Request information</Link></li>
               <li><Link to="/handbook">Publisher handbook</Link></li>
               <li><Link to="/file-prep">File prep guide</Link></li>
               <li><Link to="/file-check">File Checker</Link></li>
@@ -105,6 +106,7 @@ export function BistroLayout() {
             <ul>
               <li><Link to="/retailers">Wholesale terms</Link></li>
               <li><Link to="/apply?as=retailer">Open an account</Link></li>
+              <li><Link to="/info?as=retailer">Request information</Link></li>
               <li><Link to="/catalog">The current catalog</Link></li>
               <li><Link to="/pos">Works with your POS</Link></li>
               <li><Link to="/retailer">Wholesale portal</Link></li>

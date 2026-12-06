@@ -225,3 +225,49 @@ export async function inviteView(token: string) {
   const owner = c.ownerId ? await prisma.user.findUnique({ where: { id: c.ownerId }, select: { firstName: true, lastName: true } }) : null;
   return { kind: c.kind, company: c.company, contactName: c.contactName, email: c.email, phone: c.phone, website: c.website, address: c.address, postalCode: c.postalCode, city: c.city, region: c.region, posSystem: c.posSystem, invitedBy: owner ? [owner.firstName, owner.lastName].filter(Boolean).join(' ') || null : null };
 }
+
+// ---------------------------------------------------------------------------
+// "Tell me more" from the public site
+// ---------------------------------------------------------------------------
+
+export interface InfoRequest { kind: 'shop' | 'publisher'; company: string; contactName: string; email: string; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; message?: string | null }
+
+const HOT_TAG = 'requested info';
+const SITE: Who = { id: null, name: 'Website' };
+
+/**
+ * A shop or publisher asked for more information on the public site. They land in the CRM as a hot
+ * contact (high priority, Interested) under the right type. Someone already on the list is warmed up
+ * in place, and stays with the manager who has them; a new one is free for the first manager to answer.
+ */
+export async function crmInfoRequest(r: InfoRequest): Promise<void> {
+  const email = r.email.toLowerCase();
+  const found = await prisma.crmContact.findMany({ where: { OR: [{ email: { equals: email, mode: 'insensitive' } }, { kind: r.kind, company: { equals: r.company, mode: 'insensitive' } }] }, orderBy: { updatedAt: 'desc' } });
+  // Prefer the same type with the same email, then the same email, then the same name.
+  const old = found.find((c) => c.kind === r.kind && c.email?.toLowerCase() === email) ?? found.find((c) => c.email?.toLowerCase() === email && c.kind === r.kind) ?? found.find((c) => c.kind === r.kind);
+  const said = `Asked for more information through the website${r.message ? `: "${r.message.slice(0, 1500)}"` : '.'}`;
+  let c: Contact;
+  if (old) {
+    const warm = old.stage === 'lead' || old.stage === 'contacted' || (old.stage === 'lost' && !old.retailerId && !old.applicationId);
+    c = await prisma.crmContact.update({ where: { id: old.id }, data: {
+      priority: 'high', tags: [...new Set([...old.tags, HOT_TAG])].slice(0, 12), nextFollowUpAt: old.nextFollowUpAt && old.nextFollowUpAt < new Date() ? old.nextFollowUpAt : new Date(),
+      contactName: old.contactName ?? r.contactName, email: old.email ?? email, phone: old.phone ?? r.phone ?? null, website: old.website ?? r.website ?? null, city: old.city ?? r.city ?? null, region: old.region ?? r.region ?? null,
+      ...(warm ? { stage: 'interested', lostReason: null } : {}),
+    } });
+    await logActivity(c.id, 'note', `${r.contactName} ${said.charAt(0).toLowerCase()}${said.slice(1)}`, SITE);
+    if (warm) await logActivity(c.id, 'stage', `Moved to Interested: they asked to hear more`, SITE);
+  } else {
+    c = await prisma.crmContact.create({ data: { kind: r.kind, company: r.company, contactName: r.contactName, email, phone: r.phone ?? null, website: r.website ?? null, city: r.city ?? null, region: r.region ?? null, country: 'US', stage: 'interested', priority: 'high', source: 'Website request', tags: [HOT_TAG], notes: r.message ?? null, nextFollowUpAt: new Date(), ownerId: null } });
+    await logActivity(c.id, 'stage', 'Came in from the website asking for more information', SITE);
+    if (r.message) await logActivity(c.id, 'note', `${r.contactName} wrote: "${r.message.slice(0, 1500)}"`, SITE);
+  }
+  // Tell whoever should answer: the manager who has them, or everyone when nobody does.
+  const people = await crmPeople();
+  const to = c.ownerId ? people.filter((p) => p.id === c.ownerId) : people;
+  if (!to.length) return;
+  const [name, base] = [await storeName(), await baseUrl()];
+  const what = r.kind === 'shop' ? 'comic shop' : 'publisher';
+  const where = [r.city, r.region].filter(Boolean).join(', ');
+  const html = wrap(`<h2 style="margin:0 0 .5rem">A ${what} wants to hear more</h2><p><strong>${esc(r.company)}</strong>${where ? ` (${esc(where)})` : ''} asked for more information on the website.</p><p>${esc(r.contactName)} · <a href="mailto:${esc(email)}">${esc(email)}</a>${r.phone ? ` · ${esc(r.phone)}` : ''}</p>${r.message ? `<p style="border-left:3px solid #E8A33D;padding-left:.8rem;color:#6B5A45">${esc(r.message)}</p>` : ''}<p style="color:#6B5A45">${c.ownerId ? 'This is one of your contacts in the CRM.' : 'Nobody has this contact yet. The first manager to answer takes it.'}</p>${btn(`${base}/admin/crm?contact=${c.id}`, 'Open the contact')}`, name);
+  await Promise.allSettled(to.map((p) => sendEmail({ to: { email: p.email }, subject: `Hot ${what}: ${r.company} asked for more information`, html, trackClicks: false, tags: ['crm'] })));
+}

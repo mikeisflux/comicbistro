@@ -91,7 +91,7 @@ export function AdminCrm() {
   useEffect(() => { const t = window.setTimeout(() => setQuery(q.trim()), 250); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => { localStorage.setItem('crm.view', view); localStorage.setItem('crm.owner', owner); }, [view, owner]);
 
-  const path = useMemo(() => { const p = new URLSearchParams(); if (kind) p.set('kind', kind); if (owner !== 'all') p.set('owner', owner); if (tag) p.set('tag', tag); if (stateF) p.set('state', stateF); if (area) p.set('region', area); if (letter) p.set('letter', letter); if (has) p.set('has', has); if (query) p.set('q', query); return `/admin/crm?${p}`; }, [kind, owner, tag, stateF, area, letter, has, query]);
+  const path = useMemo(() => { const p = new URLSearchParams(); if (owner !== 'all') p.set('owner', owner); if (tag) p.set('tag', tag); if (stateF) p.set('state', stateF); if (area) p.set('region', area); if (letter) p.set('letter', letter); if (has) p.set('has', has); if (query) p.set('q', query); return `/admin/crm?${p}`; }, [owner, tag, stateF, area, letter, has, query]);
   const { data, error, loading, reload } = useLoad<Board>(path);
   const flash = useFlash();
   const openId = params.get('contact');
@@ -101,8 +101,10 @@ export function AdminCrm() {
   const [inviting, setInviting] = useState<Contact | null>(null);
   const [losing, setLosing] = useState<Contact | null>(null);
 
-  const contacts = data?.contacts ?? [];
-  const byStage = useMemo(() => { const m = new Map<Stage, Contact[]>(); for (const c of contacts) m.set(c.stage, [...(m.get(c.stage) ?? []), c]); return m; }, [contacts]);
+  // Both types are loaded together so each tab can count its shops and its publishers; the choice narrows what is shown.
+  const everyone = data?.contacts ?? [];
+  const contacts = useMemo(() => (kind ? everyone.filter((c) => c.kind === kind) : everyone), [everyone, kind]);
+  const byStage = useMemo(() => { const m = new Map<Stage, Contact[]>(); for (const c of everyone) { const l = m.get(c.stage); if (l) l.push(c); else m.set(c.stage, [c]); } return m; }, [everyone]);
 
   /** Move a card. The last two stages belong to the application, so those are explained instead. */
   const move = useCallback(async (c: Contact, to: Stage) => {
@@ -116,7 +118,7 @@ export function AdminCrm() {
   }, [flash, reload]);
 
   const s = data?.stats;
-  const exportHref = `/api${path.replace('/admin/crm?', '/admin/crm/export.csv?')}`;
+  const exportHref = `/api${path.replace('/admin/crm?', `/admin/crm/export.csv?${kind ? `kind=${kind}&` : ''}`)}`;
 
   return (
     <div className="pod pod-admin crm">
@@ -198,14 +200,14 @@ export function AdminCrm() {
         {error && <div className="panel" style={{ color: '#c81e24' }}>{error}</div>}
         {!data && loading && <div className="crm-skeleton">{STAGES.map((x) => <div key={x.key} />)}</div>}
         {data && !s?.total && <Welcome onAdd={() => setAdding({})} onImport={() => setImporting(true)} />}
-        {data && !!s?.total && view === 'board' && <BoardView byStage={byStage} onOpen={open} onMove={move} onAdd={(stage) => setAdding({ stage })} />}
+        {data && !!s?.total && view === 'board' && <BoardView byStage={byStage} kind={kind} setKind={setKind} onOpen={open} onMove={move} onAdd={(stage) => setAdding({ stage })} />}
         {data && !!s?.total && view === 'list' && <ListView contacts={contacts} board={data} onOpen={open} onChanged={reload} flash={flash.show} />}
         {data && !!s?.total && view === 'agenda' && <Agenda contacts={contacts} me={data.me} onOpen={open} flash={flash.show} />}
       </div>
 
       {openId && data && <ContactDrawer id={openId} board={data} onClose={() => open(null)} onChanged={reload} onInvite={setInviting} onLose={setLosing} flash={flash.show} />}
       {adding && data && <ContactForm board={data} stage={adding.stage} defaultKind={kind || 'shop'} onClose={() => setAdding(null)} onSaved={async (id) => { setAdding(null); await reload(); open(id); }} onOpen={(id) => { setAdding(null); open(id); }} />}
-      {importing && <ImportDialog onClose={() => setImporting(false)} onDone={async (msg) => { setImporting(false); flash.show(msg); await reload(); }} defaultKind={kind || 'shop'} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} onDone={async (msg) => { setImporting(false); flash.show(msg); await reload(); }} defaultKind={kind || null} />}
       {inviting && <InviteDialog contact={inviting} onClose={() => setInviting(null)} onDone={async (msg, bad) => { setInviting(null); flash.show(msg, bad); await reload(); }} />}
       {losing && <LostDialog contact={losing} onClose={() => setLosing(null)} onDone={async () => { const c = losing; setLosing(null); flash.show(`${c.company} marked lost`); await reload(); }} />}
       {flash.node}
@@ -281,7 +283,7 @@ const TABS: { key: Stage; label: string; hint: string }[] = [...STAGES, { key: '
 const TAB_PAGE = 60;
 
 /** One stage at a time, across the full width. The tabs are also where a dragged card is dropped. */
-function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Contact[]>; onOpen: (id: string) => void; onMove: (c: Contact, to: Stage) => void; onAdd: (s: Stage) => void }) {
+function BoardView({ byStage, kind, setKind, onOpen, onMove, onAdd }: { byStage: Map<Stage, Contact[]>; kind: '' | Kind; setKind: (k: '' | Kind) => void; onOpen: (id: string) => void; onMove: (c: Contact, to: Stage) => void; onAdd: (s: Stage) => void }) {
   const [over, setOver] = useState<Stage | null>(null);
   const [tab, setTab] = useState<Stage>(() => TABS.find((t) => (byStage.get(t.key) ?? []).length)?.key ?? 'lead');
   const [more, setMore] = useState<Record<string, number>>({});
@@ -289,7 +291,9 @@ function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Con
   const all = useMemo(() => [...byStage.values()].flat(), [byStage]);
   const drop = (to: Stage) => (e: DragEvent) => { e.preventDefault(); setOver(null); const c = all.find((x) => x.id === e.dataTransfer.getData('text/crm')); if (c && c.stage !== to) onMove(c, to); };
   const allow = (to: Stage) => (e: DragEvent) => { if (e.dataTransfer.types.includes('text/crm')) { e.preventDefault(); setOver(to); } };
-  const rows = useMemo(() => [...(byStage.get(tab) ?? [])].sort((a, b) => sort === 'name' ? a.company.localeCompare(b.company) : sort === 'place' ? (a.region ?? '~').localeCompare(b.region ?? '~') || (a.city ?? '~').localeCompare(b.city ?? '~') || a.company.localeCompare(b.company) : sort === 'recent' ? b.updatedAt.localeCompare(a.updatedAt) : Number(b.due) - Number(a.due) || (a.nextFollowUpAt ?? '9').localeCompare(b.nextFollowUpAt ?? '9') || b.updatedAt.localeCompare(a.updatedAt)), [byStage, tab, sort]);
+  const here = byStage.get(tab) ?? [];
+  const nShops = useMemo(() => here.filter((c) => c.kind === 'shop').length, [here]);
+  const rows = useMemo(() => here.filter((c) => !kind || c.kind === kind).sort((a, b) => sort === 'name' ? a.company.localeCompare(b.company) : sort === 'place' ? (a.region ?? '~').localeCompare(b.region ?? '~') || (a.city ?? '~').localeCompare(b.city ?? '~') || a.company.localeCompare(b.company) : sort === 'recent' ? b.updatedAt.localeCompare(a.updatedAt) : Number(b.due) - Number(a.due) || (a.nextFollowUpAt ?? '9').localeCompare(b.nextFollowUpAt ?? '9') || b.updatedAt.localeCompare(a.updatedAt)), [here, kind, sort]);
   const now = TABS.find((t) => t.key === tab)!;
   const cap = more[tab] ?? TAB_PAGE;
   return (
@@ -298,7 +302,7 @@ function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Con
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} className={`crm-tab s-${t.key}${tab === t.key ? ' on' : ''}${over === t.key ? ' over' : ''}`} data-stage={t.key} data-testid={`crm-tab-${t.key}`} onClick={() => setTab(t.key)} onDragOver={allow(t.key)} onDragLeave={() => setOver((o) => (o === t.key ? null : o))} onDrop={drop(t.key)}>
             <span className="crm-tab-name">{AUTO.has(t.key) && <Lock size={11} />}{t.label}</span>
-            <span className="crm-tab-n mono">{(byStage.get(t.key) ?? []).length.toLocaleString()}</span>
+            <span className="crm-tab-n mono">{(byStage.get(t.key) ?? []).filter((c) => !kind || c.kind === kind).length.toLocaleString()}</span>
           </button>
         ))}
       </div>
@@ -306,6 +310,10 @@ function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Con
         <header>
           <div><h3>{now.label} <span className="mono">{rows.length.toLocaleString()}</span></h3><p>{now.hint}{AUTO.has(tab) ? '. This stage follows the real application; cards arrive here on their own.' : '. Drag a card onto a tab above to move it.'}</p></div>
           <div className="crm-panel-tools">
+            <div className="seg crm-kinds" role="group" aria-label="Show comic shops or publishers" data-testid="crm-kinds">
+              <button className={kind === 'shop' ? 'on' : ''} onClick={() => setKind(kind === 'shop' ? '' : 'shop')} aria-pressed={kind === 'shop'} data-testid="crm-kind-shop"><Store size={14} /> Comic shops <span className="mono">{nShops.toLocaleString()}</span></button>
+              <button className={kind === 'publisher' ? 'on' : ''} onClick={() => setKind(kind === 'publisher' ? '' : 'publisher')} aria-pressed={kind === 'publisher'} data-testid="crm-kind-publisher"><BookOpen size={14} /> Publishers <span className="mono">{(here.length - nShops).toLocaleString()}</span></button>
+            </div>
             <select className="inp crm-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort the cards" data-testid="crm-sort">
               <option value="follow">Sort: follow-up due first</option>
               <option value="name">Sort: name A to Z</option>
@@ -319,7 +327,7 @@ function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Con
           <div className="crm-panel-cards">
             {rows.slice(0, cap).map((c) => <Card key={c.id} c={c} onOpen={onOpen} draggable={c.canEdit && !AUTO.has(c.stage)} />)}
           </div>
-        ) : <div className="crm-col-empty">{tab === 'applied' ? 'Cards land here when an invited contact applies.' : tab === 'confirmed' ? 'Approved applicants land here.' : tab === 'lost' ? 'Nothing set aside.' : `Nobody is in ${now.label} yet.`}</div>}
+        ) : <div className="crm-col-empty">{tab === 'applied' ? 'Cards land here when an invited contact applies.' : tab === 'confirmed' ? 'Approved applicants land here.' : tab === 'lost' ? 'Nothing set aside.' : `No ${kind === 'shop' ? 'comic shops' : kind === 'publisher' ? 'publishers' : 'contacts'} in ${now.label} yet.`}</div>}
         {rows.length > cap && <button className="crm-more" onClick={() => setMore((m) => ({ ...m, [tab]: cap + TAB_PAGE }))}>Show more <span className="mono">({(rows.length - cap).toLocaleString()} left)</span></button>}
       </section>
     </div>
@@ -742,10 +750,11 @@ function LostDialog({ contact, onClose, onDone }: { contact: Contact; onClose: (
   );
 }
 
-function ImportDialog({ onClose, onDone, defaultKind }: { onClose: () => void; onDone: (msg: string) => unknown; defaultKind: Kind }) {
+function ImportDialog({ onClose, onDone, defaultKind }: { onClose: () => void; onDone: (msg: string) => unknown; defaultKind: Kind | null }) {
   const [csv, setCsv] = useState('');
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<Kind>(defaultKind);
+  // Asked every time: a list filed under the wrong type is a mess to undo.
+  const [kind, setKind] = useState<Kind | null>(defaultKind);
   const [mine, setMine] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -758,12 +767,19 @@ function ImportDialog({ onClose, onDone, defaultKind }: { onClose: () => void; o
   return (
     <Modal title="Import a list of leads" onClose={onClose}>
       <p className="dim">A CSV with a heading row. It needs a <b>Company</b> (or Name) column; Contact, Email, Phone, Website, Address, City, State, Zip, Region, Status, Source, Tags and Notes are read when present. Rows already in the CRM are skipped. A shop whose status is Closed comes in as lost.</p>
-      <div className="seg" style={{ marginBottom: '.8rem' }}><button className={kind === 'shop' ? 'on' : ''} onClick={() => setKind('shop')}><Store size={14} /> These are comic shops</button><button className={kind === 'publisher' ? 'on' : ''} onClick={() => setKind('publisher')}><BookOpen size={14} /> These are publishers</button></div>
+      <div className="crm-import-kind" data-testid="import-kind">
+        <b>What is in this file?</b>
+        <div>
+          <button type="button" className={kind === 'shop' ? 'on k-shop' : 'k-shop'} onClick={() => setKind('shop')} aria-pressed={kind === 'shop'} data-testid="import-shops"><Store size={18} /> Comic shops</button>
+          <button type="button" className={kind === 'publisher' ? 'on k-publisher' : 'k-publisher'} onClick={() => setKind('publisher')} aria-pressed={kind === 'publisher'} data-testid="import-publishers"><BookOpen size={18} /> Publishers</button>
+        </div>
+        <span className="dim">{kind ? `Every row is filed as a ${kind === 'shop' ? 'comic shop' : 'publisher'}, unless the file has a Type column that says otherwise.` : 'Choose one before importing.'}</span>
+      </div>
       <div className="seg" style={{ marginBottom: '.8rem' }}><button className={!mine ? 'on' : ''} onClick={() => setMine(false)} data-testid="import-unclaimed"><Users size={14} /> A shared list: leave them unclaimed</button><button className={mine ? 'on' : ''} onClick={() => setMine(true)}><UserRound size={14} /> They are my leads</button></div>
       <label className="crm-file"><Upload size={18} /><span>{name || 'Choose a .csv file'}</span><input type="file" accept=".csv,text/csv" onChange={(e) => pick(e.target.files?.[0])} data-testid="import-file" /></label>
       <div className="field" style={{ marginTop: '.8rem' }}><label>Or paste it</label><textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'Company,Contact,Email,City,State\nSample Comic Shop,Shop Owner,owner@example.com,Chicago,IL'} data-testid="import-text" /></div>
       {err && <div className="crm-note bad" role="alert">{err}</div>}
-      <div className="crm-form-foot"><button className="pbtn ghost" onClick={onClose}>Cancel</button><button className="pbtn primary" disabled={busy || !csv.trim()} onClick={go} data-testid="import-go">{busy ? 'Importing…' : 'Import'}</button></div>
+      <div className="crm-form-foot"><button className="pbtn ghost" onClick={onClose}>Cancel</button><button className="pbtn primary" disabled={busy || !csv.trim() || !kind} onClick={go} data-testid="import-go">{busy ? 'Importing…' : kind ? `Import as ${kind === 'shop' ? 'comic shops' : 'publishers'}` : 'Import'}</button></div>
     </Modal>
   );
 }

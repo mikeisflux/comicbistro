@@ -27,6 +27,7 @@ import { PrintOnDemand } from './pages/pod/PrintOnDemand';
 import { PodCatalog } from './pages/pod/PodCatalog';
 import { PodTitle } from './pages/pod/PodTitle';
 import { PodApply } from './pages/pod/PodApply';
+import { RequestInfo } from './pages/pod/RequestInfo';
 import { PublisherHandbook } from './pages/pod/PublisherHandbook';
 import { PodPosGuide } from './pages/pod/PodPosGuide';
 import { PodPublisherPage } from './pages/pod/PodPublisherPage';
@@ -84,6 +85,7 @@ export const router = createBrowserRouter([
       { path: 'catalog', element: <PodCatalog /> },
       { path: 'catalog/:key', element: <PodTitle /> },
       { path: 'apply', element: <PodApply /> },
+      { path: 'info', element: <RequestInfo /> },
       { path: 'handbook', element: <PublisherHandbook /> },
       { path: 'pos', element: <PodPosGuide /> },
       { path: 'specs', element: <Specs /> },

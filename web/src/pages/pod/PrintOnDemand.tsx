@@ -214,7 +214,7 @@ export function PrintOnDemand({ section }: { section?: 'publishers' | 'retailers
         <div className="row" style={{ marginTop: '2rem', justifyContent: 'center' }}>
           <Link to="/apply?as=publisher" className="pbtn primary">Apply as a publisher</Link>
           <Link to="/apply?as=retailer" className="pbtn hot">Open a wholesale account</Link>
-          <Link to="/contact" className="pbtn ghost">Ask us anything</Link>
+          <Link to="/info" className="pbtn ghost" data-testid="request-info">Request more information</Link>
         </div>
         <p style={{ textAlign: 'center', marginTop: '1.5rem' }} data-testid="press-link"><span className="dim">In the news: </span><Link to="/press/comic-bistro-launch">Howard Price and Mike Wheeler launch Comic Bistro</Link> · <Link to="/press">All press releases</Link></p>
       </section>
