@@ -3,7 +3,7 @@
 // Distribution — publisher listings, catalog cycles, retailer wholesale,
 // production runs, purchase orders and partner payouts. Costs and margins
 // never leave /admin; the public and partner views see MSRP, wholesale and
-// commission only. Spec: docs/philbo-portal-integration.md.
+// commission only.
 // ===========================================================================
 
 enum ListingStatus {

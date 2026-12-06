@@ -70,7 +70,7 @@ export function parseOrderForm(text: string): OrderFormParse {
   if (!rows.length) return { lines: [], problems: ['The file is empty.'] };
   const header = rows[0]!.map(norm);
   const find = (...names: string[]) => header.findIndex((h) => names.includes(h));
-  let refCol = find('catalogid', 'catalogkey', 'philboid', 'id', 'sku', 'item');
+  let refCol = find('catalogid', 'catalogkey', 'id', 'sku', 'item');
   const upcCol = find('upc', 'barcode', 'barcodeupcean', 'isbn');
   const qtyCol = find('quantity', 'qty', 'order', 'orderqty', 'copies');
   let start = 1;

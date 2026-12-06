@@ -37,11 +37,6 @@ Run `npm` commands from the repo root unless noted.
   (Distribution admin + program defaults; run by every deploy)
 - `deploy/nginx.conf`, `ecosystem.config.cjs` (pm2), `scripts/deploy.sh`,
   `scripts/generate-brand-images.mjs` (share card + favicon via Playwright)
-- `reference/philbo-portal/` — a copy of the PHILBO portal (`mauramariepowers-tech/philbo-portal`,
-  its own Node/HTML app) that Distribution was modeled on; not part of the workspaces or the
-  build. What it is and what was taken from it: `docs/philbo-portal-integration.md`.
-  **Do not run or deploy the Philbo app.** It is a specification plus a bag of pure-logic
-  helpers; sort out rights before lifting anything more from it.
 
 ## Setup & build
 
