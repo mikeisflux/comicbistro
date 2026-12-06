@@ -95,11 +95,6 @@ async function main() {
   } else {
     console.log('Distribution settings already saved; left as they are.');
   }
-
-  // Every manager works the Email section as well as Distribution. Managers made before that rule get it here.
-  const behind = await prisma.user.findMany({ where: { isManager: true, role: 'STAFF', NOT: { permissions: { has: 'email' } } }, select: { id: true, permissions: true } });
-  for (const u of behind) await prisma.user.update({ where: { id: u.id }, data: { permissions: [...new Set([...u.permissions, 'email'])] } });
-  if (behind.length) console.log(`Email access given to ${behind.length} manager(s).`);
 }
 
 main()

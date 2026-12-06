@@ -124,8 +124,7 @@ router.get('/people', async (_req, res) => {
 
 const managerId = z.object({ managerId: z.string().min(1).max(40).nullable() });
 /** What a manager needs to do the job: a staff account with Distribution. Never Accounting or Users. */
-// What every manager can open: Distribution (with the CRM) and Email (the inbox, campaigns, templates).
-export const MANAGER_PERMISSIONS = ['pod', 'email'];
+export const MANAGER_PERMISSIONS = ['pod'];
 
 /**
  * Give an account what a manager needs. A plain customer account becomes
@@ -200,7 +199,7 @@ router.post('/managers', async (req, res) => {
   let invited = false; let inviteError: string | null = null;
   if (user) user = await prisma.user.findUnique({ where: { id: await grantManagerAccess(user.id, req.session?.email ?? null) } });
   if (!user) {
-    user = await prisma.user.create({ data: { email: body.email, firstName: body.firstName || null, lastName: body.lastName || null, role: 'STAFF', permissions: MANAGER_PERMISSIONS, passwordHash: await hashPassword(randomBytes(24).toString('base64url')), passwordSetAt: null, createdBy: req.session?.email ?? null } });
+    user = await prisma.user.create({ data: { email: body.email, firstName: body.firstName || null, lastName: body.lastName || null, role: 'STAFF', permissions: ['pod'], passwordHash: await hashPassword(randomBytes(24).toString('base64url')), passwordSetAt: null, createdBy: req.session?.email ?? null } });
     await prisma.userEvent.create({ data: { userId: user.id, actorEmail: req.session?.email ?? null, action: 'created', details: { as: 'manager' } } }).catch(() => undefined);
     const mail = await sendActivationEmail(user);
     invited = mail.sent; inviteError = mail.sent ? null : mail.error ?? 'not sent';
