@@ -9,6 +9,7 @@
  * in the thread with the Message-ID we stamp on them (lib/sendgrid.ts), which is what the contact's mail
  * program puts in In-Reply-To when they answer.
  */
+import { mailboxFor, noteCrmEmail } from './mailbox.js';
 import { prisma } from '../db.js';
 
 /** "Re: RE: Fwd: Order PC-1" → "order pc-1" */
@@ -39,7 +40,7 @@ function idVariants(ids: (string | null | undefined)[]): string[] {
 }
 
 /** The thread an incoming message belongs to, if one exists. */
-export async function findThreadFor(args: { fromEmail: string; subject: string; inReplyTo?: string | null; references?: string | null }): Promise<string | null> {
+export async function findThreadFor(args: { fromEmail: string; subject: string; inReplyTo?: string | null; references?: string | null; ownerId?: string | null }): Promise<string | null> {
   const ids = idVariants([args.inReplyTo, args.references]);
   if (ids.length > 0) {
     const hit = await prisma.inboundEmail.findFirst({
@@ -53,7 +54,8 @@ export async function findThreadFor(args: { fromEmail: string; subject: string; 
   const key = normalizeSubject(args.subject);
   const since = new Date(Date.now() - 60 * 24 * 3600 * 1000);
   const recent = await prisma.emailThread.findMany({
-    where: { contactEmail: args.fromEmail.toLowerCase(), lastMessageAt: { gte: since } },
+    // Same subject is only the same conversation inside one inbox: a shop writing to support and to its manager stays two threads.
+    where: { contactEmail: args.fromEmail.toLowerCase(), lastMessageAt: { gte: since }, ...(args.ownerId !== undefined ? { ownerId: args.ownerId } : {}) },
     orderBy: { lastMessageAt: 'desc' },
     take: 25,
     select: { id: true, subject: true },
@@ -70,7 +72,10 @@ export async function attachInbound(messageRowId: string): Promise<string> {
   const m = await prisma.inboundEmail.findUnique({ where: { id: messageRowId } });
   if (!m) throw new Error('message not found');
   const contactEmail = m.fromEmail.toLowerCase();
-  let threadId = m.threadId ?? (await findThreadFor({ fromEmail: contactEmail, subject: m.subject, inReplyTo: m.inReplyTo, references: m.references }));
+  // Sent to somebody's own mailbox? Then the conversation is theirs.
+  const box = await mailboxFor([m.toEmail]);
+  let threadId = m.threadId ?? (await findThreadFor({ fromEmail: contactEmail, subject: m.subject, inReplyTo: m.inReplyTo, references: m.references, ownerId: box?.id ?? null }));
+  if (box && m.kind !== 'bounce') await noteCrmEmail(box.id, contactEmail, m.subject).catch(() => undefined);
   const snippet = snippetOf(m.strippedText ?? m.textBody, m.htmlBody);
   if (!threadId) {
     const created = await prisma.emailThread.create({
@@ -78,6 +83,7 @@ export async function attachInbound(messageRowId: string): Promise<string> {
         subject: m.subject.replace(/^(\s*(re|fwd?|fw)\s*:\s*)+/i, '').trim() || '(no subject)',
         contactEmail,
         contactName: m.fromName,
+        ownerId: box?.id ?? null,
         status: m.handled ? 'closed' : 'open',
         unreadCount: m.handled ? 0 : 1,
         lastMessageAt: m.receivedAt,

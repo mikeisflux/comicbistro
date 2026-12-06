@@ -232,6 +232,8 @@ function AccessTab({ user, isMe, canManage, onSave, onDelete, onReload }: { user
   const [role, setRole] = useState(user.role);
   const [perms, setPerms] = useState<string[]>(user.grantedPermissions ?? []);
   useEffect(() => { setRole(user.role); setPerms(user.grantedPermissions ?? []); }, [user]);
+  const [box, setBox] = useState(user.mailbox ?? '');
+  useEffect(() => { setBox(user.mailbox ?? ''); }, [user.mailbox]);
   const dirty = role !== user.role || JSON.stringify([...perms].sort()) !== JSON.stringify([...(user.grantedPermissions ?? [])].sort());
 
   const save = async () => {
@@ -280,6 +282,17 @@ function AccessTab({ user, isMe, canManage, onSave, onDelete, onReload }: { user
             <button type="button" className="btn secondary" onClick={() => void signOut()} data-testid="sign-out-everywhere" data-tip="Ends every open session on every device. They can sign in again right away.">Sign out everywhere</button>
           </div>
           <p className="muted" style={{ fontSize: '.85rem', marginBottom: 0 }}>Disabling keeps the account and its orders but refuses sign-in. "Sign out everywhere" ends every open session on every device; they can sign in again normally.{isMe ? ' You cannot disable your own account.' : ''}</p>
+        </div>
+      )}
+
+      {canManage && user.role !== 'CUSTOMER' && (
+        <div className="admin-card" data-testid="mailbox-card">
+          <h3 style={{ marginTop: 0 }}>Their own mailbox <Help tip="An address at the site's domain. Mail sent to it lands in a private inbox only they and admins can open, and their replies and CRM invitations go out from it." /></h3>
+          <p className="muted" style={{ fontSize: '.85rem' }}>{user.mailbox ? 'Change the address, or clear it to take the mailbox away. Their past conversations stay on file.' : user.isManager ? 'Not approved yet. They are asked to approve an address (first initial and last name) the next time they open the admin, or you can set one here.' : 'None. Set one to give this person a private inbox.'}</p>
+          <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input value={box} onChange={(e) => setBox(e.target.value)} placeholder="jsmith" aria-label="Mailbox address" style={{ maxWidth: 320 }} data-testid="mailbox-input" />
+            <button type="button" className="btn" disabled={box.trim() === (user.mailbox ?? '')} onClick={() => void onSave({ mailbox: box.trim() || null }, box.trim() ? 'Mailbox saved.' : 'Mailbox removed.')} data-testid="mailbox-save">Save mailbox</button>
+          </div>
         </div>
       )}
 

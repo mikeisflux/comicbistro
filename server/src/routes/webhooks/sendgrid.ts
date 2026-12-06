@@ -8,6 +8,7 @@
  * the timestamp plus the raw body). Inbound Parse is not signed by SendGrid,
  * so its URL carries a secret we check instead.
  */
+import { mailboxFor } from '../../lib/mailbox.js';
 import { Router } from 'express';
 import { createPublicKey, createVerify, timingSafeEqual } from 'node:crypto';
 import multer from 'multer';
@@ -108,7 +109,8 @@ router.post('/inbound', upload.any(), async (req, res) => {
   let envelope: { to?: string[]; from?: string } = {};
   try { envelope = JSON.parse(f.envelope ?? '{}'); } catch { /* leave empty */ }
   const from = f.from ?? envelope.from ?? '';
-  const recipient = envelope.to?.[0] ?? f.to ?? '';
+  // Several recipients: the one that is a personal mailbox decides whose inbox it lands in.
+  const recipient = (await mailboxFor(envelope.to ?? []))?.email ?? envelope.to?.[0] ?? f.to ?? '';
   const subject = f.subject ?? '';
 
   // Crude name parse from "Jane Doe <jane@x.com>"

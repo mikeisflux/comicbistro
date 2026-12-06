@@ -779,3 +779,18 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
 .tip-help { display: inline-flex; align-items: center; vertical-align: middle; margin-left: .3rem; color: inherit; opacity: .55; cursor: help; border-radius: 50%; }
 .tip-help:hover, .tip-help:focus-visible { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .tipbox { animation: none; } }
+
+/* Manager mailbox approval (components/admin/MailboxGate.tsx) */
+.mailbox-gate { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 1rem; background: rgba(20, 12, 6, .72); backdrop-filter: blur(3px); }
+.mailbox-gate-card { width: min(520px, 100%); background: #fffaf0; border-radius: 18px; padding: 2rem; box-shadow: 0 30px 80px rgba(0,0,0,.4); text-align: center; }
+.mailbox-gate-card h2 { margin: .8rem 0 .3rem; }
+.mailbox-gate-card ul { text-align: left; margin: 1rem 0 1.2rem; padding-left: 1.2rem; font-size: .92rem; line-height: 1.5; }
+.mailbox-gate-card .muted { font-size: .8rem; margin: .9rem 0 0; }
+.mailbox-gate-icon { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #f2b23a; color: #2a170b; }
+.mailbox-gate-address { font: 700 1.35rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; background: #2a170b; color: #f8d37a; border-radius: 12px; padding: .9rem 1rem; margin-top: .6rem; overflow-wrap: anywhere; }
+.mailbox-gate-err { color: #b91c1c; font-weight: 600; }
+.mailbox-switch { display: flex; background: rgba(0,0,0,.05); border-radius: 10px; padding: 3px; gap: 2px; max-width: 100%; flex-wrap: wrap; }
+.mailbox-switch button { flex: 1 1 0; min-width: 0; overflow: hidden; border: 0; background: transparent; padding: .45rem .8rem; border-radius: 8px; font: 600 .85rem inherit; font-family: inherit; cursor: pointer; color: inherit; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+.mailbox-switch button small { font-weight: 500; opacity: .7; font-size: .74rem; }
+.mailbox-switch button.on { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.14); }
+.mailbox-switch select { border: 0; background: transparent; font: 600 .85rem inherit; font-family: inherit; padding: 0 .5rem; cursor: pointer; }

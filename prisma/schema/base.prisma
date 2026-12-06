@@ -62,6 +62,9 @@ model User {
   // When the owner proved the address is theirs: by the confirmation link, or by
   // signing in or resetting a password from any link we emailed. Null = not yet.
   emailVerifiedAt DateTime?
+  // A staff member's own address at our domain (lib/mailbox.ts). Mail sent to it lands in their private inbox.
+  // Kept unique in code (checkMailbox), not by the database, so a deploy's schema sync never stops to ask.
+  mailbox         String?
   // Charges staff have excused this account from (see server/src/lib/exemptions.ts),
   // and why. Set only from the admin.
   exemptions     String[] @default([])
@@ -107,6 +110,7 @@ model User {
   events                 UserEvent[]
   listingsCreated        Listing[]            @relation("ListingCreator")
 
+  @@index([mailbox])
   @@index([retailerId])
   @@index([role, active])
 }

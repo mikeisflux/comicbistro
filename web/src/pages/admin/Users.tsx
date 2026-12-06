@@ -16,7 +16,7 @@ import { PERMISSIONS, STAFF_GRANTABLE, can, type PermissionKey } from '../../lib
 export interface UserRow {
   id: string; email: string; firstName?: string | null; lastName?: string | null; phone?: string | null;
   role: 'CUSTOMER' | 'STAFF' | 'ADMIN'; permissions: string[]; grantedPermissions: string[]; active: boolean; hasPassword: boolean; emailVerifiedAt?: string | null;
-  lastLoginAt?: string | null; createdAt: string; orderCount: number;
+  lastLoginAt?: string | null; createdAt: string; orderCount: number; mailbox?: string | null;
   partner?: { id: string; slug: string; name: string; color?: string | null } | null;
 }
 interface Meta {

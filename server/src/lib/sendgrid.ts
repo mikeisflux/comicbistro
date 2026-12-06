@@ -23,6 +23,8 @@ export interface SendEmailInput {
    * browser blocks the customer before they ever reach the page.
    */
   trackClicks?: boolean;
+  /** Send as this address instead of the company one (a staff member's own mailbox). Replies go back to it. */
+  from?: { email: string; name?: string };
 }
 
 export interface SendEmailResult {
@@ -70,7 +72,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
 
   const body: Record<string, unknown> = {
     personalizations: [{ to: [input.to.name ? { email: input.to.email, name: input.to.name } : { email: input.to.email }], custom_args: customArgs }],
-    from: cfg.fromName ? { email: cfg.fromEmail, name: cfg.fromName } : { email: cfg.fromEmail },
+    from: input.from ? (input.from.name ? { email: input.from.email, name: input.from.name } : { email: input.from.email }) : cfg.fromName ? { email: cfg.fromEmail, name: cfg.fromName } : { email: cfg.fromEmail },
     subject: input.subject,
     // text/plain has to come first when both are sent.
     content: [...(input.text ? [{ type: 'text/plain', value: input.text }] : []), { type: 'text/html', value: input.html }],
@@ -82,7 +84,8 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       click_tracking: { enable: input.trackClicks !== false, enable_text: false },
     },
   };
-  if (cfg.replyTo) body.reply_to = { email: cfg.replyTo };
+  if (input.from) body.reply_to = { email: input.from.email };
+  else if (cfg.replyTo) body.reply_to = { email: cfg.replyTo };
   // Categories are SendGrid's tags: at most ten, each unique and under 255 characters.
   const categories = [...new Set((input.tags ?? []).map((t) => t.slice(0, 255)))].slice(0, 10);
   if (categories.length) body.categories = categories;

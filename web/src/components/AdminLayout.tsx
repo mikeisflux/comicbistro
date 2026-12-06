@@ -1,3 +1,4 @@
+import { MailboxGate } from './admin/MailboxGate';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type CurrentUser } from '../store/auth';
@@ -78,6 +79,7 @@ export function AdminLayout() {
           <Sidebar user={user} onLogout={async () => { await logout(); navigate('/login'); }} />
           <main className="admin-main">
             <AreaGuard user={user}><Outlet /></AreaGuard>
+            <MailboxGate />
           </main>
         </div>
       </DialogProvider>

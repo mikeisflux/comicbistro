@@ -3,6 +3,7 @@
  * lib/permissions.ts). Distribution is the heart of the site; the rest is
  * the shared machinery around it (users, email, media, settings, backups).
  */
+import mailbox from './mailbox.js';
 import { Router } from 'express';
 import users from './users.js';
 import settings from './settings.js';
@@ -26,7 +27,9 @@ router.use(requireAdmin);
 
 router.use('/users', users);
 router.use('/settings', requirePermission('settings'), settings);
-router.use('/email', requirePermission('email'), email);
+// Email checks its own access (routes/admin/email.ts): the Email permission, or a mailbox of one's own for the inbox only.
+router.use('/email', email);
+router.use('/mailbox', mailbox);
 router.use('/security', requirePermission('settings'), security);
 router.use('/sentinel', requirePermission('settings'), sentinel);
 router.use('/backup', requirePermission('settings'), backup);

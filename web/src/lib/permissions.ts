@@ -17,9 +17,11 @@ export const PERMISSIONS = [
 export type PermissionKey = (typeof PERMISSIONS)[number]['key'];
 export const STAFF_GRANTABLE: PermissionKey[] = PERMISSIONS.map((p) => p.key).filter((k) => k !== 'users');
 
-export function can(user: { role: string; permissions?: string[] } | null | undefined, key: PermissionKey): boolean {
+export function can(user: { role: string; permissions?: string[]; mailbox?: string | null } | null | undefined, key: PermissionKey): boolean {
   if (!user) return false;
   if (user.role === 'ADMIN') return true;
+  // A mailbox of one's own opens the Email inbox; the page itself hides campaigns and lists.
+  if (key === 'email' && user.role === 'STAFF' && user.mailbox) return true;
   if (user.role === 'STAFF') return key !== 'users' && (user.permissions ?? []).includes(key);
   return false;
 }
@@ -53,7 +55,7 @@ export function podOnly(user: { role: string; permissions?: string[] } | null | 
 }
 
 /** May this account open this admin path? Preflight is also open to Distribution holders. */
-export function canPath(user: { role: string; permissions?: string[] } | null | undefined, path: string): boolean {
+export function canPath(user: { role: string; permissions?: string[]; mailbox?: string | null } | null | undefined, path: string): boolean {
   const needed = permissionForPath(path);
   if (!needed) {
     // /admin itself is the Distribution overview, open to every staff account.

@@ -185,7 +185,7 @@ router.get('/me', requireAuth, async (req: Request, res: Response) => {
   const user = await prisma.user.findUnique({
     where: { id: req.session!.sub },
     select: {
-      id: true, email: true, role: true, firstName: true, lastName: true, phone: true, passwordSetAt: true, emailVerifiedAt: true, permissions: true, active: true,
+      id: true, email: true, role: true, firstName: true, lastName: true, phone: true, passwordSetAt: true, emailVerifiedAt: true, permissions: true, active: true, mailbox: true,
       partnerId: true, retailerId: true, partner: { select: { name: true, status: true } }, retailer: { select: { name: true, status: true } },
     },
   });

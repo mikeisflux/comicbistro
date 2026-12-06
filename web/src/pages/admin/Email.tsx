@@ -6,8 +6,13 @@ import { Help } from '../../components/Tips';
 
 type Tab = 'inbox' | 'campaigns' | 'templates' | 'subscribers' | 'sends';
 
+/** What this person has in Email: everything, or the inbox only (their own mailbox and the shared one). */
+interface MailMe { full: boolean; mailbox: string | null; shared: string; boxes: { id: string; email: string; name: string }[] }
+
 export function AdminEmail() {
   const [tab, setTab] = useState<Tab>('inbox');
+  const [me, setMe] = useState<MailMe | null>(null);
+  useEffect(() => { void api.get<MailMe>('/admin/email/me').then(setMe).catch(() => setMe({ full: true, mailbox: null, shared: '', boxes: [] })); }, []);
 
   return (
     <div>
@@ -17,7 +22,7 @@ export function AdminEmail() {
       </div>
       <div className="admin-card" style={{ padding: 0, marginBottom: '1rem' }}>
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', padding: '0 .5rem', overflowX: 'auto' }}>
-          {(['inbox', 'campaigns', 'templates', 'subscribers', 'sends'] as Tab[]).map((t) => (
+          {((me && !me.full ? ['inbox'] : ['inbox', 'campaigns', 'templates', 'subscribers', 'sends']) as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -39,7 +44,7 @@ export function AdminEmail() {
           ))}
         </div>
       </div>
-      {tab === 'inbox' && <InboxTab />}
+      {tab === 'inbox' && me && <InboxTab me={me} />}
       {tab === 'campaigns' && <CampaignsTab />}
       {tab === 'templates' && <TemplatesTab />}
       {tab === 'subscribers' && <SubscribersTab />}
@@ -58,7 +63,7 @@ export function AdminEmail() {
 interface ThreadRow {
   id: string; subject: string; contactEmail: string; contactName?: string | null;
   status: 'open' | 'closed'; unreadCount: number; lastMessageAt: string; lastDirection: 'in' | 'out';
-  lastSnippet?: string | null; messageCount: number; orderCount: number; hasBounce: boolean;
+  lastSnippet?: string | null; messageCount: number; orderCount: number; hasBounce: boolean; ownerName?: string | null;
 }
 interface ThreadMessage {
   id: string; direction: 'in' | 'out'; sentBy?: string | null; fromEmail: string; fromName?: string | null; toEmail: string;
@@ -81,8 +86,10 @@ const when = (iso: string) => {
   return sameDay ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + (d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : '');
 };
 
-function InboxTab() {
+function InboxTab({ me }: { me: MailMe }) {
   const toast = useToast(); const confirm = useConfirm();
+  // Which inbox is open: their own mailbox first when they have one, else the shared inbox.
+  const [box, setBox] = useState<string>(me.mailbox ? 'mine' : me.full ? 'all' : 'shared');
   const [status, setStatus] = useState<'open' | 'closed' | 'all'>('open');
   const [q, setQ] = useState('');
   const [threads, setThreads] = useState<ThreadRow[]>([]);
@@ -93,7 +100,7 @@ function InboxTab() {
   const [composing, setComposing] = useState(false);
 
   const load = useCallback(async (keep?: string | null) => {
-    const params = new URLSearchParams({ status });
+    const params = new URLSearchParams({ status, box });
     if (q.trim()) params.set('q', q.trim());
     const r = await api.get<{ threads: ThreadRow[]; counts: { open: number; closed: number } }>(`/admin/email/threads?${params}`);
     setThreads(r.threads);
@@ -103,9 +110,9 @@ function InboxTab() {
     if (want && r.threads.some((t) => t.id === want)) return;
     // The selected conversation left this list (closed, filtered) — keep showing it; only pick another when nothing is open.
     if (!want && r.threads[0]) setSelectedId(r.threads[0].id);
-  }, [status, q, selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [status, q, selectedId, box]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { void load(null); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(null); }, [status, box]); // eslint-disable-line react-hooks/exhaustive-deps
   // New mail shows up without a reload.
   useEffect(() => { const t = setInterval(() => { void load(); }, 60_000); return () => clearInterval(t); }, [load]);
 
@@ -146,6 +153,21 @@ function InboxTab() {
   return (
     <div className="inbox">
       <div className="inbox-list admin-card">
+        {(me.mailbox || me.full) && (
+          <div style={{ padding: '.6rem .75rem 0' }}>
+            <div className="mailbox-switch" role="tablist" aria-label="Which inbox" data-testid="mailbox-switch">
+              {me.mailbox && <button type="button" role="tab" aria-selected={box === 'mine'} className={box === 'mine' ? 'on' : ''} onClick={() => { setSelectedId(null); setBox('mine'); }} data-testid="box-mine" data-tip="Your private mailbox. Only you and admins can read it."><span>My mailbox</span><small>{me.mailbox}</small></button>}
+              <button type="button" role="tab" aria-selected={box === 'shared'} className={box === 'shared' ? 'on' : ''} onClick={() => { setSelectedId(null); setBox('shared'); }} data-testid="box-shared" data-tip="The shared company inbox. Everyone with Email or a mailbox can read and answer it."><span>Support</span><small>{me.shared || 'shared inbox'}</small></button>
+              {me.full && (
+                <select value={box !== 'mine' && box !== 'shared' ? box : ''} onChange={(e) => { if (e.target.value) { setSelectedId(null); setBox(e.target.value); } }} aria-label="Other mailboxes" data-testid="box-other" data-tip="Admins can open every mailbox.">
+                  <option value="">More…</option>
+                  <option value="all">All mail</option>
+                  {me.boxes.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.email})</option>)}
+                </select>
+              )}
+            </div>
+          </div>
+        )}
         <div className="inbox-toolbar">
           <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap' }}>
             {([['open', `Open${counts.open ? ` (${counts.open})` : ''}`], ['closed', 'Closed'], ['all', 'All']] as const).map(([k, label]) => (
@@ -168,6 +190,7 @@ function InboxTab() {
                   <span className="inbox-row-when">{when(t.lastMessageAt)}</span>
                 </div>
                 <div className="inbox-row-subject">
+                  {box === 'all' && t.ownerName && <span className="inbox-pill" data-tip="This conversation is in this person's own mailbox.">{t.ownerName}</span>}
                   {t.hasBounce && <span className="inbox-pill bounce" data-tip="An email in this conversation could not be delivered.">bounce</span>}
                   {t.status === 'closed' && status !== 'closed' && <span className="inbox-pill" data-tip="Marked done. It reopens if they write again.">closed</span>}
                   {t.subject || '(no subject)'}
@@ -186,6 +209,7 @@ function InboxTab() {
 
       {composing ? (
         <ComposeCard
+          from={{ mine: box === 'mine', address: box === 'mine' && me.mailbox ? me.mailbox : me.shared }}
           onCancel={() => setComposing(false)}
           onSent={async (t) => { setComposing(false); setSelectedId(t.id); setDetail(t); await load(t.id); }}
         />
@@ -210,7 +234,7 @@ function InboxTab() {
   );
 }
 
-function ComposeCard({ onCancel, onSent }: { onCancel: () => void; onSent: (thread: ThreadDetail) => void | Promise<void> }) {
+function ComposeCard({ onCancel, onSent, from }: { onCancel: () => void; onSent: (thread: ThreadDetail) => void | Promise<void>; from?: { mine: boolean; address: string } }) {
   const toast = useToast();
   const [to, setTo] = useState('');
   const [name, setName] = useState('');
@@ -226,11 +250,11 @@ function ComposeCard({ onCancel, onSent }: { onCancel: () => void; onSent: (thre
       let r: { thread: ThreadDetail };
       if (files.length > 0) {
         const form = new FormData();
-        form.set('to', to.trim()); if (name.trim()) form.set('name', name.trim()); form.set('subject', subject.trim()); form.set('text', text);
+        form.set('to', to.trim()); if (from?.mine) form.set('from', 'mine'); if (name.trim()) form.set('name', name.trim()); form.set('subject', subject.trim()); form.set('text', text);
         for (const f of files) form.append('files', f, f.name);
         r = await api.postForm<{ thread: ThreadDetail }>('/admin/email/threads', form);
       } else {
-        r = await api.post<{ thread: ThreadDetail }>('/admin/email/threads', { to: to.trim(), name: name.trim() || undefined, subject: subject.trim(), text });
+        r = await api.post<{ thread: ThreadDetail }>('/admin/email/threads', { to: to.trim(), name: name.trim() || undefined, subject: subject.trim(), text, from: from?.mine ? 'mine' : undefined });
       }
       toast.success(`Sent to ${to.trim()}${files.length ? ` with ${files.length} attachment${files.length === 1 ? '' : 's'}` : ''}.`);
       await onSent(r.thread);
@@ -240,7 +264,7 @@ function ComposeCard({ onCancel, onSent }: { onCancel: () => void; onSent: (thre
   return (
     <div className="admin-card inbox-main">
       <div className="spread"><h3 style={{ margin: 0 }}>New email</h3><button type="button" className="btn secondary sm" onClick={onCancel}>Cancel</button></div>
-      <p className="muted" style={{ fontSize: '.85rem' }}>Sent from your Comic Bistro address with your signature. It starts a conversation here, so their answer lands in this inbox.</p>
+      <p className="muted" style={{ fontSize: '.85rem' }} data-testid="compose-from">Sent from <b>{from?.address || 'the company address'}</b>{from?.mine ? ', signed with your name' : ' with the company signature'}. It starts a conversation here, so their answer lands in this inbox.</p>
       <div className="grid-2">
         <div><label htmlFor="compose-to">To (email)</label><input id="compose-to" type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="customer@example.com" /></div>
         <div><label htmlFor="compose-name">Name (optional)</label><input id="compose-name" value={name} onChange={(e) => setName(e.target.value)} /></div>

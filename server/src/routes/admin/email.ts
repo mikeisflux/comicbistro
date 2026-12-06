@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
+import { hasPermission } from '../../lib/permissions.js';
+import { allMailboxes, mailboxOf, type Mailbox } from '../../lib/mailbox.js';
 import { z } from 'zod';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -43,6 +45,45 @@ const withFiles = (req: any, res: any, next: any) => emailFiles.array('files', 1
 });
 
 const router = Router();
+
+/**
+ * Two kinds of people open Email. Someone with the Email permission (and every admin) has all of it.
+ * A staff member with a mailbox of their own, and nothing more, has the inbox only: their own
+ * conversations and the shared company inbox, never another person's mailbox, campaigns or lists.
+ */
+interface MailScope { full: boolean; me: string; box: Mailbox | null }
+const scopeOf = (req: Request): MailScope => (req as Request & { mail: MailScope }).mail;
+router.use(async (req, res, next) => {
+  try {
+    const s = req.session!;
+    const full = hasPermission(s, 'email');
+    const box = await mailboxOf(s.sub);
+    if (!full && !box) { res.status(403).json({ error: 'Your account does not have access to Email. Ask an admin to grant it under Users & access.', permission: 'email' }); return; }
+    if (!full && !/^\/(me|inbox\/unread|threads(\/.*)?)$/.test(req.path)) { res.status(403).json({ error: 'Your account has the inbox only.' }); return; }
+    (req as Request & { mail: MailScope }).mail = { full, me: s.sub, box };
+    next();
+  } catch (e) { next(e); }
+});
+/** Which conversations this person may see: all for full access, else their own and the shared inbox. */
+const visible = (m: MailScope) => (m.full ? {} : { OR: [{ ownerId: m.me }, { ownerId: null }] });
+/** Narrow to the inbox picked on screen: "mine", "shared", a person's id (full access only), or everything allowed. */
+function boxWhere(m: MailScope, pick: string): Record<string, unknown> {
+  if (pick === 'mine') return { ownerId: m.me };
+  if (pick === 'shared') return { ownerId: null };
+  if (pick && pick !== 'all' && m.full) return { ownerId: pick };
+  return visible(m);
+}
+async function mayOpen(req: Request, id: string): Promise<void> {
+  const m = scopeOf(req);
+  if (m.full) return;
+  const t = await prisma.emailThread.findUnique({ where: { id }, select: { ownerId: true } });
+  if (!t || (t.ownerId !== null && t.ownerId !== m.me)) throw new HttpError(404, 'Conversation not found');
+}
+router.get('/me', async (req, res) => {
+  const m = scopeOf(req);
+  const cfg = await getSendgridConfig();
+  res.json({ full: m.full, mailbox: m.box?.email ?? null, shared: cfg.fromEmail, boxes: m.full ? (await allMailboxes()).filter((b) => b.id !== m.me) : [] });
+});
 
 const UPLOADS_DIR = path.resolve(process.env.UPLOADS_DIR ?? './uploads');
 await fs.mkdir(UPLOADS_DIR, { recursive: true }).catch(() => undefined);
@@ -358,16 +399,17 @@ function withSignature(text: string, signature: string): string {
  * Send one email and keep it as a conversation: a thread with our message
  * in it, so the inbox shows it and the customer's answer threads back.
  */
-async function startThread(args: { to: string; name?: string | null; subject: string; text: string; html?: string; sentBy?: string | null; signature?: boolean; stored?: StoredAttachment[]; outbound?: { filename: string; contentBase64: string; contentType: string }[] }) {
+async function startThread(args: { to: string; name?: string | null; subject: string; text: string; html?: string; sentBy?: string | null; signature?: boolean; stored?: StoredAttachment[]; outbound?: { filename: string; contentBase64: string; contentType: string }[] ; owner?: Mailbox | null }) {
   const cfg = await getSendgridConfig();
-  const text = args.signature === false ? args.text : withSignature(args.text, cfg.signature);
+  const own = args.owner ?? null;
+  const text = args.signature === false ? args.text : withSignature(args.text, own ? [own.name, cfg.fromName].filter(Boolean).join('\n') : cfg.signature);
   const html = args.html ?? textToHtml(text);
-  const { providerRef } = await sendEmail({ to: { email: args.to, name: args.name ?? undefined }, subject: args.subject, html, text, tags: ['admin-compose'], trackClicks: false, attachments: args.outbound?.length ? args.outbound : undefined });
+  const { providerRef } = await sendEmail({ to: { email: args.to, name: args.name ?? undefined }, subject: args.subject, html, text, tags: ['admin-compose'], trackClicks: false, from: own ? { email: own.email, name: own.name } : undefined, attachments: args.outbound?.length ? args.outbound : undefined });
   const send = await prisma.emailSend.create({ data: { toEmail: args.to, subject: args.subject, status: 'SENT', providerRef } });
   const thread = await prisma.emailThread.create({
-    data: { subject: args.subject, contactEmail: args.to.toLowerCase(), contactName: args.name ?? null, status: 'closed', unreadCount: 0, lastDirection: 'out', lastSnippet: snippetOf(text, html) },
+    data: { subject: args.subject, contactEmail: args.to.toLowerCase(), contactName: args.name ?? null, ownerId: own?.id ?? null, status: 'closed', unreadCount: 0, lastDirection: 'out', lastSnippet: snippetOf(text, html) },
   });
-  await recordOutbound({ threadId: thread.id, toEmail: args.to, toName: args.name, fromEmail: cfg.fromEmail, subject: args.subject, text, html, providerRef, sentBy: args.sentBy, linkedSendId: send.id, attachments: args.stored });
+  await recordOutbound({ threadId: thread.id, toEmail: args.to, toName: args.name, fromEmail: own?.email ?? cfg.fromEmail, subject: args.subject, text, html, providerRef, sentBy: args.sentBy, linkedSendId: send.id, attachments: args.stored });
   return { thread, providerRef };
 }
 
@@ -416,21 +458,23 @@ router.all('/webhooks/brevo', (_req, res) => {
 //   DELETE /threads/:id
 
 const threadListSelect = {
-  id: true, subject: true, contactEmail: true, contactName: true, status: true, unreadCount: true,
+  id: true, subject: true, contactEmail: true, contactName: true, status: true, unreadCount: true, ownerId: true,
   lastMessageAt: true, lastDirection: true, lastSnippet: true, updatedAt: true,
   _count: { select: { messages: true } },
 } as const;
 
 // Badge for the admin sidebar: open threads holding unread inbound mail.
-router.get('/inbox/unread', async (_req, res) => {
-  const unread = await prisma.emailThread.count({ where: { status: 'open', unreadCount: { gt: 0 } } });
+router.get('/inbox/unread', async (req, res) => {
+  // The badge counts what is yours to answer: your own mailbox and the shared inbox, not other people's mail.
+  const unread = await prisma.emailThread.count({ where: { status: 'open', unreadCount: { gt: 0 }, OR: [{ ownerId: scopeOf(req).me }, { ownerId: null }] } });
   res.json({ unread });
 });
 
 router.get('/threads', async (req, res) => {
   const status = String(req.query.status ?? 'open');
   const q = (req.query.q as string | undefined)?.trim();
-  const where: any = {};
+  const scope = boxWhere(scopeOf(req), String(req.query.box ?? ''));
+  const where: any = { AND: [scope] };
   if (status === 'open' || status === 'closed') where.status = status;
   if (req.query.bounces) where.messages = { some: { kind: 'bounce' } };
   if (q) where.OR = [
@@ -445,9 +489,10 @@ router.get('/threads', async (req, res) => {
   const orders = emails.length ? await prisma.order.groupBy({ by: ['email'], where: { email: { in: emails } }, _count: { _all: true } }) : [];
   const bounced = threads.length ? await prisma.inboundEmail.findMany({ where: { threadId: { in: threads.map((t) => t.id) }, kind: 'bounce' }, select: { threadId: true }, distinct: ['threadId'] }) : [];
   const bounceSet = new Set(bounced.map((b) => b.threadId));
-  const counts = await prisma.emailThread.groupBy({ by: ['status'], _count: { _all: true } });
+  const counts = await prisma.emailThread.groupBy({ by: ['status'], where: scope, _count: { _all: true } });
+  const owners = await allMailboxes();
   res.json({
-    threads: threads.map((t) => ({ ...t, messageCount: t._count.messages, orderCount: orders.find((o) => o.email === t.contactEmail)?._count._all ?? 0, hasBounce: bounceSet.has(t.id) })),
+    threads: threads.map((t) => ({ ...t, ownerName: t.ownerId ? owners.find((o) => o.id === t.ownerId)?.name ?? 'Former staff' : null, messageCount: t._count.messages, orderCount: orders.find((o) => o.email === t.contactEmail)?._count._all ?? 0, hasBounce: bounceSet.has(t.id) })),
     counts: { open: counts.find((c) => c.status === 'open')?._count._all ?? 0, closed: counts.find((c) => c.status === 'closed')?._count._all ?? 0 },
   });
 });
@@ -482,6 +527,7 @@ async function threadDetail(id: string) {
 
 router.get('/threads/:id', async (req, res) => {
   const id = String(req.params.id);
+  await mayOpen(req, id);
   const detail = await threadDetail(id);
   if (!detail) throw new HttpError(404, 'Conversation not found');
   // Opening a conversation reads it.
@@ -498,17 +544,21 @@ const composeSchema = z.object({
   name: z.string().max(120).optional(),
   subject: z.string().min(1).max(300),
   text: z.string().min(1),
+  // "mine" sends from the writer's own mailbox; anything else from the company address.
+  from: z.string().max(20).optional(),
 });
 // JSON, or multipart with `files` for attachments.
 router.post('/threads', withFiles, async (req, res) => {
   const data = composeSchema.parse(req.body);
   const { stored, outbound } = await takeUploads(req);
-  const { thread } = await startThread({ to: data.to, name: data.name || undefined, subject: data.subject, text: data.text, sentBy: req.session?.email ?? null, stored, outbound });
+  const m = scopeOf(req);
+  const { thread } = await startThread({ to: data.to, name: data.name || undefined, subject: data.subject, text: data.text, sentBy: req.session?.email ?? null, stored, outbound, owner: data.from === 'mine' ? m.box : null });
   res.json({ thread: await threadDetail(thread.id) });
 });
 
 /** A stored attachment of a message in this conversation, opened or downloaded by staff. */
 router.get('/threads/:id/attachments/:messageId/:index', async (req, res) => {
+  await mayOpen(req, String(req.params.id));
   const m = await prisma.inboundEmail.findFirst({ where: { id: String(req.params.messageId), threadId: String(req.params.id) }, select: { attachments: true } });
   const a = m ? attachmentsOf(m.attachments)[Number(req.params.index)] : undefined;
   if (!a) throw new HttpError(404, 'Attachment not found');
@@ -522,6 +572,7 @@ const threadReplySchema = z.object({
 // JSON, or multipart with `files` for attachments.
 router.post('/threads/:id/reply', withFiles, async (req, res) => {
   const id = String(req.params.id);
+  await mayOpen(req, id);
   const thread = await prisma.emailThread.findUnique({ where: { id }, include: { messages: { orderBy: { receivedAt: 'asc' } } } });
   if (!thread) throw new HttpError(404, 'Conversation not found');
   const data = threadReplySchema.parse(req.body);
@@ -536,18 +587,21 @@ router.post('/threads/:id/reply', withFiles, async (req, res) => {
   if (theirs?.messageId) headers['In-Reply-To'] = theirs.messageId;
   if (chain.length) headers['References'] = chain.join(' ');
 
-  const text = withSignature(data.text, cfg.signature);
+  // A conversation in somebody's own mailbox is answered from that address, signed with their name.
+  const from = await mailboxOf(thread.ownerId);
+  const text = from ? withSignature(data.text, [from.name, cfg.fromName].filter(Boolean).join('\n')) : withSignature(data.text, cfg.signature);
   const html = textToHtml(text);
   const subject = /^re:/i.test(thread.subject) ? thread.subject : `Re: ${thread.subject}`;
   const { providerRef } = await sendEmail({
     to: { email: thread.contactEmail, name: thread.contactName ?? undefined },
     subject, html, text, headers, trackClicks: false,
+    from: from ? { email: from.email, name: from.name } : undefined,
     tags: ['admin-reply'],
     attachments: outbound.length ? outbound : undefined,
   });
   const send = await prisma.emailSend.create({ data: { toEmail: thread.contactEmail, subject, status: 'SENT', providerRef } });
   await recordOutbound({
-    threadId: id, toEmail: thread.contactEmail, toName: thread.contactName, fromEmail: cfg.fromEmail, subject, text, html, providerRef,
+    threadId: id, toEmail: thread.contactEmail, toName: thread.contactName, fromEmail: from?.email ?? cfg.fromEmail, subject, text, html, providerRef,
     sentBy: req.session?.email ?? null, inReplyTo: headers['In-Reply-To'] ?? null, references: headers['References'] ?? null, linkedSendId: send.id, attachments: stored,
   });
   await prisma.inboundEmail.updateMany({ where: { threadId: id, direction: 'in' }, data: { handled: true, readAt: new Date() } });
@@ -562,6 +616,7 @@ const threadPatchSchema = z.object({
 });
 router.patch('/threads/:id', async (req, res) => {
   const id = String(req.params.id);
+  await mayOpen(req, id);
   const data = threadPatchSchema.parse(req.body);
   const patch: any = {};
   if (data.status) patch.status = data.status;
@@ -577,6 +632,7 @@ router.patch('/threads/:id', async (req, res) => {
 });
 
 router.delete('/threads/:id', async (req, res) => {
+  await mayOpen(req, String(req.params.id));
   await prisma.emailThread.delete({ where: { id: String(req.params.id) } }).catch(() => undefined);
   res.json({ ok: true });
 });

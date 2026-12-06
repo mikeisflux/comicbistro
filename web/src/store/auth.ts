@@ -13,6 +13,8 @@ export interface CurrentUser {
   emailVerified?: boolean;
   /** Admin areas this account may use (every area for an admin). */
   permissions?: string[];
+  /** Their own address at our domain, once approved: opens the Email inbox (their mail and the shared inbox). */
+  mailbox?: string | null;
   /** Distribution: the publisher this account belongs to, if any. */
   partner?: { name: string; status: string } | null;
   /** Distribution: the comic shop this account belongs to, if any. */

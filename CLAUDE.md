@@ -17,6 +17,10 @@ No code file over 1,500 lines. Over the limit, split it into smaller linked file
 
 Three layers, in `server/src/index.ts` and the routes: reCAPTCHA v3 (`lib/recaptcha.ts`; OFF until both keys are saved and the switch is on in Admin → Settings → Spam protection), a random-letter-name check that works with or without reCAPTCHA (`lib/signup-guard.ts`, used by register and `/pod/request-info`), and rate limits (five sign-ups an hour per address). Admin → Users shows a banner counting robot sign-ups already on file (`GET /admin/users/meta/junk`) with one-click removal. Every new public form gets all three.
 
+## Mailboxes
+
+One shared company inbox (the SendGrid "from" address) plus a private mailbox per staff member (`User.mailbox`, `EmailThread.ownerId`; null owner = shared). `lib/mailbox.ts` holds the rules. SendGrid Inbound Parse receives every address at the domain; the webhook files a message under the mailbox it was sent to. A manager without a mailbox is stopped by `components/admin/MailboxGate.tsx` on their next visit to the admin and must approve first initial + last name at the domain (`/api/admin/mailbox`). A mailbox opens the Email inbox ONLY (own conversations and the shared inbox, switched at the top of the list); campaigns, templates, subscribers and other people's mailboxes need the Email permission or an admin. Replies and new mail in a mailbox, and that manager's CRM invitations, go out from the mailbox address. Mail from one of a manager's CRM contacts is logged on the contact. `User.mailbox` is unique in code, not in the database, because the deploy's `db push` stops on a new unique constraint: never add `@unique` to an existing table.
+
 ## Repo layout
 
 Run `npm` commands from the repo root unless noted.

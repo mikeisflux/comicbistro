@@ -211,6 +211,8 @@ model EmailThread {
   lastSnippet   String?
   // Staff-only notes about the conversation (not emailed).
   notes         String?
+  // Whose mailbox this conversation belongs to (User.id). Null = the shared company inbox.
+  ownerId       String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -218,6 +220,7 @@ model EmailThread {
 
   @@index([status, lastMessageAt])
   @@index([contactEmail])
+  @@index([ownerId, status, lastMessageAt])
 }
 
 // A message in a thread: delivered by SendGrid Inbound Parse → /api/webhooks/sendgrid/inbound

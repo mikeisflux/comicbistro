@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { prisma } from '../db.js';
 import { HttpError } from '../middleware/error.js';
 import { sendEmail } from './sendgrid.js';
+import { mailboxOf } from './mailbox.js';
 import { baseUrl, btn, esc, storeName, wrap } from './email-html.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
@@ -202,8 +203,10 @@ export async function inviteContact(contactId: string, who: Who & { email?: stri
       : `${esc(name)} puts independent comics in front of comic shops in one juried quarterly catalog. We print to the count shops order, ship, collect and pay you each cycle.`;
     const note = opts.message?.trim() ? `<p style="white-space:pre-wrap;border-left:3px solid #F2B23A;padding-left:.8rem;margin:1rem 0">${esc(opts.message.trim())}</p>` : '';
     const html = wrap(`<h2 style="margin:0 0 .5rem">${c.kind === 'shop' ? 'Your invitation to open a wholesale account' : 'Your invitation to apply as a publisher'}</h2><p>${first ? `Hi ${esc(first)},` : 'Hello,'}</p>${note}<p>${pitch}</p>${btn(link, c.kind === 'shop' ? 'Open your account' : 'Start your application')}<p style="color:#6B5A45;font-size:.9rem">The form is already filled in with what I have for ${esc(c.company)}; change anything that is wrong. ${c.kind === 'publisher' ? 'The catalog is juried, so have a PDF of a finished issue ready. ' : ''}Reply to this email and it comes straight to me.</p><p>${esc(who.name)}<br><span style="color:#6B5A45">${esc(name)}</span></p>`, name);
+    // From the manager's own mailbox when they have one, so the answer comes back to them.
+    const box = await mailboxOf(who.id);
     try {
-      await sendEmail({ to: { email: c.email!, name: c.contactName ?? undefined }, subject: c.kind === 'shop' ? `${c.company}: your ${name} wholesale invitation` : `${c.company}: your invitation to ${name}`, html, trackClicks: false, tags: ['crm-invite'], headers: who.email ? { 'Reply-To': who.email } : undefined });
+      await sendEmail({ to: { email: c.email!, name: c.contactName ?? undefined }, subject: c.kind === 'shop' ? `${c.company}: your ${name} wholesale invitation` : `${c.company}: your invitation to ${name}`, html, trackClicks: false, tags: ['crm-invite'], ...(box ? { from: { email: box.email, name: box.name } } : { headers: who.email ? { 'Reply-To': who.email } : undefined }) });
       mail = { sent: true };
     } catch (e: any) { mail = { sent: false, error: e?.message ?? String(e) }; }
   }

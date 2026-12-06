@@ -18,6 +18,7 @@
  * Users & access (admins). Nobody can lock themselves out or remove the
  * last admin.
  */
+import { checkMailbox } from '../../lib/mailbox.js';
 import { robotNames } from '../../lib/signup-guard.js';
 import { EXEMPTIONS, isExemptionKey } from '../../lib/exemptions.js';
 import { sendActivationEmail, sendVerificationEmail } from '../../lib/email-verification.js';
@@ -50,7 +51,7 @@ async function logEvent(req: Request, userId: string, action: string, details?: 
 
 const listSelect = {
   id: true, email: true, firstName: true, lastName: true, phone: true, role: true, permissions: true, active: true,
-  passwordSetAt: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true, exemptions: true, exemptionNote: true, isManager: true,
+  passwordSetAt: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true, mailbox: true, exemptions: true, exemptionNote: true, isManager: true,
   partner: { select: { id: true, slug: true, name: true, color: true } },
   _count: { select: { orders: true } },
 } as const;
@@ -228,6 +229,8 @@ const updateSchema = z.object({
   active: z.boolean().optional(),
   partnerId: z.string().nullable().optional(),
   notes: z.string().max(5000).nullable().optional(),
+  // Their own address at our domain; null takes it away.
+  mailbox: z.string().max(120).nullable().optional(),
 });
 
 /** Refuse a change that would leave the admin with no way in. */
@@ -259,6 +262,7 @@ router.patch('/:id', async (req, res) => {
   if (data.role !== undefined) patch.role = data.role;
   if (data.permissions !== undefined || data.role !== undefined) patch.permissions = role === 'STAFF' ? (data.permissions ?? target.permissions) : [];
   if (data.active !== undefined) patch.active = data.active;
+  if (data.mailbox !== undefined) patch.mailbox = data.mailbox?.trim() ? await checkMailbox(data.mailbox, id) : null;
   if (data.partnerId !== undefined) patch.partnerId = data.partnerId;
   if (data.notes !== undefined) patch.notes = data.notes?.trim() || null;
   const user = await prisma.user.update({ where: { id }, data: patch });
