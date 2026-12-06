@@ -309,3 +309,5 @@
 .crm .crm-note.free { background: #FFF6DF; border: 1px solid rgba(200,135,26,.35); color: var(--p-text); margin: 0 0 1.2rem; }
 .crm .crm-card-owner { display: inline-flex; align-items: center; gap: .25rem; color: var(--p-text-dim); }
 .crm .crm-card-owner.theirs .avatar { opacity: .75; }
+.crm .crm-panel-tools { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.crm .crm-panel-tools select.crm-select { width: auto; background: #fff; }

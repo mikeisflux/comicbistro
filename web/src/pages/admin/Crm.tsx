@@ -32,7 +32,7 @@ interface Task { id: string; title: string; dueAt: string | null; doneAt: string
 interface Detail extends Contact { inviteLink: string | null; account: { type: Kind; name: string; status: string; at: string; href: string; managerName: string | null } | null; activities: Activity[]; tasks: Task[] }
 interface Person { id: string; name: string; email: string; isManager: boolean; admin: boolean }
 interface Board {
-  contacts: Contact[]; people: Person[]; me: string; admin: boolean; tags: string[]; states: string[];
+  contacts: Contact[]; people: Person[]; me: string; admin: boolean; tags: string[]; states: string[]; regions: { key: string; states: string[] }[];
   stages: { key: Stage; label: string; manual: boolean }[];
   stats: { total: number; mine: number; open: number; leads: number; unclaimed: number; due: number; applied: number; confirmed: number; confirmedRecently: number; myConfirmed: number };
 }
@@ -83,12 +83,15 @@ export function AdminCrm() {
   const [owner, setOwner] = useState<string>(() => localStorage.getItem('crm.owner') || 'all');
   const [tag, setTag] = useState('');
   const [stateF, setStateF] = useState('');
+  const [area, setArea] = useState('');
+  const [letter, setLetter] = useState('');
+  const [has, setHas] = useState('');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => { const t = window.setTimeout(() => setQuery(q.trim()), 250); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => { localStorage.setItem('crm.view', view); localStorage.setItem('crm.owner', owner); }, [view, owner]);
 
-  const path = useMemo(() => { const p = new URLSearchParams(); if (kind) p.set('kind', kind); if (owner !== 'all') p.set('owner', owner); if (tag) p.set('tag', tag); if (stateF) p.set('state', stateF); if (query) p.set('q', query); return `/admin/crm?${p}`; }, [kind, owner, tag, stateF, query]);
+  const path = useMemo(() => { const p = new URLSearchParams(); if (kind) p.set('kind', kind); if (owner !== 'all') p.set('owner', owner); if (tag) p.set('tag', tag); if (stateF) p.set('state', stateF); if (area) p.set('region', area); if (letter) p.set('letter', letter); if (has) p.set('has', has); if (query) p.set('q', query); return `/admin/crm?${p}`; }, [kind, owner, tag, stateF, area, letter, has, query]);
   const { data, error, loading, reload } = useLoad<Board>(path);
   const flash = useFlash();
   const openId = params.get('contact');
@@ -160,11 +163,30 @@ export function AdminCrm() {
           </select>
         )}
         {(data?.states.length ?? 0) > 1 && (
-          <select className="inp crm-select" value={stateF} onChange={(e) => setStateF(e.target.value)} aria-label="State" data-testid="crm-state">
-            <option value="">Any state</option>
-            {data!.states.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          <>
+            <select className="inp crm-select" value={area} onChange={(e) => { setArea(e.target.value); setStateF(''); }} aria-label="Region" data-testid="crm-region">
+              <option value="">Any region</option>
+              {data!.regions.map((r) => <option key={r.key} value={r.key}>{r.key === 'other' ? 'Outside these' : r.key}</option>)}
+            </select>
+            <select className="inp crm-select" value={stateF} onChange={(e) => setStateF(e.target.value)} aria-label="State" data-testid="crm-state">
+              <option value="">Any state</option>
+              {data!.states.filter((t) => { const r = data!.regions.find((x) => x.key === area); return !r || (r.states.length ? r.states.includes(t) : !data!.regions.some((x) => x.states.includes(t))); }).map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </>
         )}
+        <select className="inp crm-select" value={letter} onChange={(e) => setLetter(e.target.value)} aria-label="Name starts with" data-testid="crm-letter">
+          <option value="">Any name</option>
+          {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => <option key={l} value={l}>Name: {l}</option>)}
+          <option value="0">Name: 0–9</option>
+        </select>
+        <select className="inp crm-select" value={has} onChange={(e) => setHas(e.target.value)} aria-label="Contact details" data-testid="crm-has">
+          <option value="">Any contact details</option>
+          <option value="email">Has an email</option>
+          <option value="phone">Has a phone number</option>
+          <option value="noemail">No email</option>
+          <option value="none">No email or phone</option>
+        </select>
+        {(kind || owner !== 'all' || tag || stateF || area || letter || has || q) && <button className="crm-linkish" onClick={() => { setKind(''); setOwner('all'); setTag(''); setStateF(''); setArea(''); setLetter(''); setHas(''); setQ(''); }} data-testid="crm-clear">Clear filters</button>}
         <div className="seg crm-views">
           <button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')} data-testid="view-board"><LayoutGrid size={14} /> Board</button>
           <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} data-testid="view-list"><ListIcon size={14} /> List</button>
@@ -263,10 +285,11 @@ function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Con
   const [over, setOver] = useState<Stage | null>(null);
   const [tab, setTab] = useState<Stage>(() => TABS.find((t) => (byStage.get(t.key) ?? []).length)?.key ?? 'lead');
   const [more, setMore] = useState<Record<string, number>>({});
+  const [sort, setSort] = useState<'follow' | 'name' | 'place' | 'recent'>('follow');
   const all = useMemo(() => [...byStage.values()].flat(), [byStage]);
   const drop = (to: Stage) => (e: DragEvent) => { e.preventDefault(); setOver(null); const c = all.find((x) => x.id === e.dataTransfer.getData('text/crm')); if (c && c.stage !== to) onMove(c, to); };
   const allow = (to: Stage) => (e: DragEvent) => { if (e.dataTransfer.types.includes('text/crm')) { e.preventDefault(); setOver(to); } };
-  const rows = useMemo(() => [...(byStage.get(tab) ?? [])].sort((a, b) => Number(b.due) - Number(a.due) || (a.nextFollowUpAt ?? '9').localeCompare(b.nextFollowUpAt ?? '9') || b.updatedAt.localeCompare(a.updatedAt)), [byStage, tab]);
+  const rows = useMemo(() => [...(byStage.get(tab) ?? [])].sort((a, b) => sort === 'name' ? a.company.localeCompare(b.company) : sort === 'place' ? (a.region ?? '~').localeCompare(b.region ?? '~') || (a.city ?? '~').localeCompare(b.city ?? '~') || a.company.localeCompare(b.company) : sort === 'recent' ? b.updatedAt.localeCompare(a.updatedAt) : Number(b.due) - Number(a.due) || (a.nextFollowUpAt ?? '9').localeCompare(b.nextFollowUpAt ?? '9') || b.updatedAt.localeCompare(a.updatedAt)), [byStage, tab, sort]);
   const now = TABS.find((t) => t.key === tab)!;
   const cap = more[tab] ?? TAB_PAGE;
   return (
@@ -282,7 +305,15 @@ function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Con
       <section className={`crm-panel s-${tab}`} role="tabpanel" data-stage={tab}>
         <header>
           <div><h3>{now.label} <span className="mono">{rows.length.toLocaleString()}</span></h3><p>{now.hint}{AUTO.has(tab) ? '. This stage follows the real application; cards arrive here on their own.' : '. Drag a card onto a tab above to move it.'}</p></div>
-          {!AUTO.has(tab) && tab !== 'invited' && tab !== 'lost' && <button className="pbtn soft sm" onClick={() => onAdd(tab)}><Plus size={14} /> Add to {now.label}</button>}
+          <div className="crm-panel-tools">
+            <select className="inp crm-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort the cards" data-testid="crm-sort">
+              <option value="follow">Sort: follow-up due first</option>
+              <option value="name">Sort: name A to Z</option>
+              <option value="place">Sort: state, then city</option>
+              <option value="recent">Sort: recently changed</option>
+            </select>
+            {!AUTO.has(tab) && tab !== 'invited' && tab !== 'lost' && <button className="pbtn soft sm" onClick={() => onAdd(tab)}><Plus size={14} /> Add to {now.label}</button>}
+          </div>
         </header>
         {rows.length ? (
           <div className="crm-panel-cards">

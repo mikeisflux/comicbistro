@@ -89,6 +89,16 @@ function present(req: Request, c: Contact & { _count?: { tasks: number } }, name
 // Lists
 // ---------------------------------------------------------------------------
 
+/** Sales regions, worked out from the state so every contact has one, however it got here. */
+const REGIONS: Record<string, string[]> = {
+  Northeast: ['CT', 'DE', 'MA', 'MD', 'ME', 'NH', 'NJ', 'NY', 'PA', 'RI', 'VT', 'DC'],
+  Southeast: ['AL', 'AR', 'FL', 'GA', 'KY', 'LA', 'MS', 'NC', 'SC', 'TN', 'VA', 'WV', 'PR'],
+  Midwest: ['IA', 'IL', 'IN', 'KS', 'MI', 'MN', 'MO', 'ND', 'NE', 'OH', 'SD', 'WI'],
+  Southwest: ['AZ', 'NM', 'OK', 'TX'],
+  West: ['AK', 'CA', 'CO', 'HI', 'ID', 'MT', 'NV', 'OR', 'UT', 'WA', 'WY'],
+};
+const IN_REGION = Object.values(REGIONS).flat();
+
 function listWhere(req: Request): Prisma.CrmContactWhereInput {
   const q = String(req.query.q ?? '').trim();
   const kind = String(req.query.kind ?? '');
@@ -102,6 +112,19 @@ function listWhere(req: Request): Prisma.CrmContactWhereInput {
   if (owner === 'me') where.ownerId = req.session!.sub; else if (owner === 'none') where.ownerId = null; else if (owner && owner !== 'all') where.ownerId = owner;
   if (tag) where.tags = { has: tag };
   if (state) where.region = { equals: state, mode: 'insensitive' };
+  const and: Prisma.CrmContactWhereInput[] = [];
+  const area = String(req.query.region ?? '');
+  if (REGIONS[area]) and.push({ region: { in: REGIONS[area].flatMap((x) => [x, x.toLowerCase()]) } });
+  else if (area === 'other') and.push({ OR: [{ region: null }, { region: { notIn: IN_REGION.flatMap((x) => [x, x.toLowerCase()]) } }] });
+  const letter = String(req.query.letter ?? '');
+  if (/^[a-z]$/i.test(letter)) and.push({ company: { startsWith: letter, mode: 'insensitive' } });
+  else if (letter === '0') and.push({ NOT: 'abcdefghijklmnopqrstuvwxyz'.split('').map((l) => ({ company: { startsWith: l, mode: 'insensitive' as const } })) });
+  const has = String(req.query.has ?? '');
+  if (has === 'email') and.push({ email: { not: null } });
+  else if (has === 'phone') and.push({ phone: { not: null } });
+  else if (has === 'noemail') and.push({ email: null });
+  else if (has === 'none') and.push({ email: null, phone: null });
+  if (and.length) where.AND = and;
   if (q) where.OR = ['company', 'contactName', 'email', 'phone', 'city', 'region', 'notes'].map((f) => ({ [f]: { contains: q, mode: 'insensitive' } }));
   return where;
 }
@@ -124,6 +147,7 @@ router.get('/', async (req, res) => {
     people, me, admin: isAdmin(req),
     stages: CRM_STAGES.map((key) => ({ key, label: STAGE_LABELS[key], manual: MANUAL_STAGES.has(key) })),
     tags: [...new Set(all.flatMap((c) => c.tags))].sort((a, b) => a.localeCompare(b)),
+    regions: [...Object.keys(REGIONS), 'other'].map((key) => ({ key, states: REGIONS[key] ?? [] })),
     states: [...new Set(all.map((c) => (c.region ?? '').trim().toUpperCase()).filter(Boolean))].sort(),
     stats: {
       total: all.length, mine: mine.length,

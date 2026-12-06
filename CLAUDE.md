@@ -298,7 +298,7 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   holder; a lost lead can be reopened by anyone and becomes theirs; someone else's live lead cannot be added a second
   time. A manager may hold at most 100 leads they have not contacted (`UNTOUCHED_LIMIT`) and change at most 100 at a
   time in bulk (`BULK_LIMIT`); admins are not limited and are the only ones who hand leads out. The list view is built
-  for a long lead sheet (stage chips, tick boxes, `POST /bulk`, 50 a page); the board is one stage at a time behind manila-folder tabs (60 cards, "Show more"); a card is dragged onto a TAB to change its stage. Import
+  for a long lead sheet (stage chips, tick boxes, `POST /bulk`, 50 a page); the board is one stage at a time behind manila-folder tabs (60 cards, "Show more"); a card is dragged onto a TAB to change its stage. Import Filters: type, owner, tag, region (worked out from the state by `REGIONS` in routes/admin/crm.ts, not from the imported tag), state, first letter of the name, contact details (`has`), plus a sort menu on the board.
   (`POST /import`, up to 10,000 rows, `createMany`) reads name, address, city, state, zip, region (a tag) and status
   (Closed → lost, anything else a tag); a row with the same name at the same street address is skipped.
   CRM tables are real-world only: they are not in `DEMO_MODELS` and are never read from inside the demo.
