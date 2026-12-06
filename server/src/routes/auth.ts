@@ -1,3 +1,5 @@
+import { robotNames } from '../lib/signup-guard.js';
+import { recordSuspiciousActivity } from '../lib/bot-blocker.js';
 import { Router, type Request, type Response } from 'express';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -32,6 +34,10 @@ const registerSchema = z.object({
 
 router.post('/register', async (req: Request, res: Response) => {
   const data = registerSchema.parse(req.body);
+  if (robotNames(data.firstName, data.lastName)) {
+    void recordSuspiciousActivity(req.ip ?? '', 'Sign-up with a random-letter name', { path: req.originalUrl, userAgent: req.get('user-agent') ?? undefined });
+    throw new HttpError(400, 'We could not create that account. If you are a person, write to support@comicbistro.com.');
+  }
   const email = data.email.toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {

@@ -18,6 +18,7 @@ const ACTIONS: [RegExp, string][] = [
   [/^\/pod\/apply\/publisher$/, 'apply_publisher'],
   [/^\/pod\/apply\/retailer$/, 'apply_retailer'],
   [/^\/contact$/, 'contact'],
+  [/^\/pod\/request-info$/, 'request_info'],
 ];
 
 export function captchaActionFor(path: string): string | null {

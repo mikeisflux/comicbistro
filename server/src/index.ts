@@ -83,11 +83,13 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, now: new Date().toISO
 const authLimiter = rateLimit({ windowMs: 60_000, limit: 20 });
 // reCAPTCHA on the public forms (lib/recaptcha.ts); a no-op until keys are saved in Admin → Settings.
 app.post('/api/auth/login', requireCaptcha('login'));
-app.post('/api/auth/register', requireCaptcha('register'));
+// Nobody opens more than a handful of accounts from one address in an hour.
+app.post('/api/auth/register', rateLimit({ windowMs: 60 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-ups from this connection. Try again in an hour.' } }), requireCaptcha('register'));
 app.post('/api/auth/forgot-password', requireCaptcha('forgot_password'));
 app.post('/api/pod/apply/publisher', requireCaptcha('apply_publisher'));
 app.post('/api/pod/apply/retailer', requireCaptcha('apply_retailer'));
 app.post('/api/contact', requireCaptcha('contact'));
+app.post('/api/pod/request-info', requireCaptcha('request_info'));
 app.use('/api/auth', (req, res, next) => (req.method === 'GET' && req.path === '/me' ? next() : authLimiter(req, res, next)), authRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/previews', previewRoutes);

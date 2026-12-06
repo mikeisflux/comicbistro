@@ -131,6 +131,9 @@ export function AdminUserEdit() {
             {user.partner && <> · <Link to={`/admin/pod/publishers/${user.partner.id}`}>Publisher: {user.partner.name}</Link></>}
             {' · '}{activated ? <span style={{ color: '#15803d' }}>✓ activated</span> : <span style={{ color: '#b45309' }}>{user.hasPassword ? 'email not confirmed' : 'not activated yet'}</span>}
           </div>
+          {me?.role === 'ADMIN' && !isMe && (
+            <div style={{ marginTop: '.6rem' }}><button type="button" className="btn secondary danger sm" onClick={() => void remove()} data-testid="delete-user-top" title="Removes the account for good. Orders stay on file under the email address.">Delete this account</button></div>
+          )}
           {me?.role === 'ADMIN' && user.active && !user.partner && (
             <div style={{ marginTop: '.6rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }} data-testid="manager-row">
               {user.isManager

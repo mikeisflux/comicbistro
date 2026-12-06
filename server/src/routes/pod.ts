@@ -7,6 +7,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { promises as fs } from 'node:fs';
 import { crmApplicationChanged, crmInfoRequest, inviteView, invitingManager } from '../lib/crm.js';
+import { robotNames } from '../lib/signup-guard.js';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
@@ -189,7 +190,7 @@ router.post('/apply/publisher', applyLimiter, async (req, res) => {
 router.post('/request-info', applyLimiter, async (req, res) => {
   const body = z.object({ as: z.enum(['retailer', 'publisher']), company: str(160).min(1), contactName: str(120).min(1), email: z.string().trim().email().max(200), phone: opt(40), website: opt(300), city: opt(100), region: opt(100), message: opt(2000), hp: z.string().max(200).optional() }).parse(req.body);
   // A filled-in hidden field is a robot. It gets the same answer and nothing is saved.
-  if (!body.hp) await crmInfoRequest({ kind: body.as === 'retailer' ? 'shop' : 'publisher', company: body.company, contactName: body.contactName, email: body.email, phone: body.phone, website: body.website, city: body.city, region: body.region, message: body.message });
+  if (!body.hp && !robotNames(body.company, body.contactName)) await crmInfoRequest({ kind: body.as === 'retailer' ? 'shop' : 'publisher', company: body.company, contactName: body.contactName, email: body.email, phone: body.phone, website: body.website, city: body.city, region: body.region, message: body.message });
   res.status(201).json({ ok: true });
 });
 

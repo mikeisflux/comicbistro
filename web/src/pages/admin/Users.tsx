@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
-import { PageHeader, TableState, errorMessage, rowClick, useDebounced, useToast } from '../../components/admin/ui';
+import { PageHeader, TableState, errorMessage, rowClick, useConfirm, useDebounced, useToast } from '../../components/admin/ui';
 import { useAuth } from '../../store/auth';
 import { PERMISSIONS, STAFF_GRANTABLE, can, type PermissionKey } from '../../lib/permissions';
 
@@ -70,6 +70,14 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => { void api.get<Meta>('/admin/users/meta').then(setMeta).catch(() => undefined); }, [tick]);
+  // Robot sign-ups (random letters for a name, never confirmed, never ordered): counted here, removed in one click.
+  const confirm = useConfirm();
+  const [junk, setJunk] = useState<{ count: number; sample: { email: string; name: string }[] } | null>(null);
+  useEffect(() => { if (me?.role === 'ADMIN') void api.get<{ count: number; sample: { email: string; name: string }[] }>('/admin/users/meta/junk').then(setJunk).catch(() => undefined); }, [tick, me?.role]);
+  const clearJunk = async () => {
+    if (!junk || !(await confirm({ title: `Remove ${junk.count} robot sign-up${junk.count === 1 ? '' : 's'}?`, body: `These accounts have random letters for a name, never confirmed their email, never ordered and belong to no shop or publisher. For example: ${junk.sample.slice(0, 3).map((u) => u.name).join(', ')}. This cannot be undone.`, confirmLabel: 'Remove them', danger: true }))) return;
+    try { const r = await api.post<{ deleted: number }>('/admin/users/meta/junk/delete', {}); toast.success(`Removed ${r.deleted} robot sign-up${r.deleted === 1 ? '' : 's'}.`); setTick((t) => t + 1); } catch (e) { toast.error(errorMessage(e, 'Could not remove them')); }
+  };
   useEffect(() => { setPage(1); }, [query, roleTab, status, partner, sort]);
   useEffect(() => {
     let alive = true;
@@ -104,6 +112,13 @@ export function AdminUsers({ mode = 'all' }: { mode?: 'all' | 'customers' }) {
         subtitle={!loading && !error ? `${total.toLocaleString()} account${total === 1 ? '' : 's'}${meta?.counts.disabled ? ` · ${meta.counts.disabled} disabled` : ''}${meta?.counts.noPassword ? ` · ${meta.counts.noPassword} never set a password` : ''}` : undefined}
         actions={canManage ? <button type="button" className="btn" onClick={() => setCreating((v) => !v)} data-testid="user-new">{creating ? 'Cancel' : '+ New account'}</button> : undefined}
       />
+
+      {!!junk?.count && (
+        <div className="admin-card" style={{ borderColor: '#fecaca', display: 'flex', gap: '1rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }} data-testid="junk-banner">
+          <div><b>{junk.count} account{junk.count === 1 ? ' looks' : 's look'} like robot sign-ups.</b><div className="muted" style={{ fontSize: '.85rem' }}>Random letters for a name, email never confirmed, no orders.</div></div>
+          <button type="button" className="btn secondary danger" onClick={() => void clearJunk()} data-testid="junk-remove">Remove them</button>
+        </div>
+      )}
 
       {creating && canManage && (
         <CreateUserCard

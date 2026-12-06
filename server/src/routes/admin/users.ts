@@ -18,6 +18,7 @@
  * Users & access (admins). Nobody can lock themselves out or remove the
  * last admin.
  */
+import { robotNames } from '../../lib/signup-guard.js';
 import { EXEMPTIONS, isExemptionKey } from '../../lib/exemptions.js';
 import { sendActivationEmail, sendVerificationEmail } from '../../lib/email-verification.js';
 import { Router, type Request } from 'express';
@@ -156,6 +157,20 @@ router.use(requirePermission('users'));
 router.use((req, _res, next) => {
   if (req.session?.role !== 'ADMIN') return next(new HttpError(403, 'Only an admin can create or change accounts, roles and permission levels.'));
   next();
+});
+
+/** Robot sign-ups: a customer account that never confirmed its email, never ordered, belongs to no shop or publisher, and has random letters for a name. */
+async function junkAccounts() {
+  const rows = await prisma.user.findMany({ where: { role: 'CUSTOMER', emailVerifiedAt: null, partnerId: null, retailerId: null, isManager: false, orders: { none: {} } }, select: { id: true, email: true, firstName: true, lastName: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 5000 });
+  return rows.filter((u) => robotNames(u.firstName, u.lastName));
+}
+router.get('/meta/junk', async (_req, res) => { const rows = await junkAccounts(); res.json({ count: rows.length, sample: rows.slice(0, 8).map((u) => ({ email: u.email, name: [u.firstName, u.lastName].filter(Boolean).join(' ') })) }); });
+router.post('/meta/junk/delete', async (req, res) => {
+  const rows = (await junkAccounts()).filter((u) => u.id !== req.session!.sub);
+  await prisma.user.deleteMany({ where: { id: { in: rows.map((u) => u.id) } } });
+  for (const u of rows) forgetAuthState(u.id);
+  console.info(`[users] ${actor(req) ?? 'someone'} removed ${rows.length} robot sign-up(s)`);
+  res.json({ deleted: rows.length });
 });
 
 const permissionsSchema = z.array(z.string()).max(50).transform((arr) => [...new Set(arr.filter((k) => (STAFF_GRANTABLE as readonly string[]).includes(k)))]);

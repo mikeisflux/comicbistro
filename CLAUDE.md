@@ -13,6 +13,10 @@ Express API + React 19/Vite SPA + Prisma + PostgreSQL, as an npm-workspaces mono
 
 No code file over 1,500 lines. Over the limit, split it into smaller linked files. Details in `.claude/rules/file-size.md`.
 
+## Robots on the public forms
+
+Three layers, in `server/src/index.ts` and the routes: reCAPTCHA v3 (`lib/recaptcha.ts`; OFF until both keys are saved and the switch is on in Admin → Settings → Spam protection), a random-letter-name check that works with or without reCAPTCHA (`lib/signup-guard.ts`, used by register and `/pod/request-info`), and rate limits (five sign-ups an hour per address). Admin → Users shows a banner counting robot sign-ups already on file (`GET /admin/users/meta/junk`) with one-click removal. Every new public form gets all three.
+
 ## Repo layout
 
 Run `npm` commands from the repo root unless noted.
@@ -297,7 +301,7 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   holder; a lost lead can be reopened by anyone and becomes theirs; someone else's live lead cannot be added a second
   time. A manager may hold at most 100 leads they have not contacted (`UNTOUCHED_LIMIT`) and change at most 100 at a
   time in bulk (`BULK_LIMIT`); admins are not limited and are the only ones who hand leads out. The list view is built
-  for a long lead sheet (stage chips, tick boxes, `POST /bulk`, 50 a page); the board is one stage at a time behind manila-folder tabs (60 cards, "Show more"); a card is dragged onto a TAB to change its stage. Import Filters: type, owner, tag, region (worked out from the state by `REGIONS` in routes/admin/crm.ts, not from the imported tag), state, first letter of the name, contact details (`has`), plus a sort menu on the board.
+  for a long lead sheet (stage chips, tick boxes, `POST /bulk`, 50 a page); the board is one stage at a time behind manila-folder tabs (60 cards, "Show more"); a card is dragged onto a TAB to change its stage. Import Filters: type, owner, tag, region (worked out from the state by `REGIONS` in routes/admin/crm.ts, not from the imported tag), state, first letter of the name, contact details (`has`), plus a sort menu on the board. Each board tab has Comic shops / Publishers buttons (both types are fetched together and narrowed in the browser; `kind` only goes to the export). Import asks "What is in this file?" and will not run until shops or publishers is chosen. PUBLIC "tell me more": `/info` (`pages/pod/RequestInfo.tsx`) posts `POST /api/pod/request-info` -> `crmInfoRequest()` in lib/crm.ts: a new contact is created Interested, priority high, tag "requested info", unclaimed, and every CRM user is emailed; a contact already on file (same email, or same type and name) is warmed up in place, keeps its manager, and only that manager is emailed. A hidden field catches robots.
   (`POST /import`, up to 10,000 rows, `createMany`) reads name, address, city, state, zip, region (a tag) and status
   (Closed → lost, anything else a tag); a row with the same name at the same street address is skipped.
   CRM tables are real-world only: they are not in `DEMO_MODELS` and are never read from inside the demo.
