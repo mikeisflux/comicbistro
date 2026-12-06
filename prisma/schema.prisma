@@ -1537,6 +1537,8 @@ model CrmContact {
   email       String?
   phone       String?
   website     String?
+  address         String?
+  postalCode      String?
   city        String?
   region      String?
   country     String?
@@ -1572,6 +1574,7 @@ model CrmContact {
   @@index([kind, stage])
   @@index([nextFollowUpAt])
   @@index([email])
+  @@index([region])
 }
 
 model CrmActivity {

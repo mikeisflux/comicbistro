@@ -45,7 +45,7 @@ export function PodApply() {
 }
 
 /** What a manager's invitation link (?invite=…) carries: enough to fill the form in. */
-interface Invite { kind: string; company: string; contactName: string | null; email: string | null; phone: string | null; website: string | null; city: string | null; region: string | null; posSystem: string | null; invitedBy: string | null }
+interface Invite { kind: string; company: string; contactName: string | null; email: string | null; phone: string | null; website: string | null; address?: string | null; postalCode?: string | null; city: string | null; region: string | null; posSystem: string | null; invitedBy: string | null }
 function useInvite(kind: 'shop' | 'publisher', apply: (i: Invite) => void): { token: string | null; invite: Invite | null } {
   const [params] = useSearchParams();
   const token = params.get('invite');
@@ -171,7 +171,7 @@ function RetailerForm() {
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const { token: inviteToken, invite } = useInvite('shop', (i) => setF((x) => ({ ...x, name: x.name || i.company, contactName: x.contactName || i.contactName || '', contactEmail: x.contactEmail || i.email || '', phone: x.phone || i.phone || '', website: x.website || i.website || '', city: x.city || i.city || '', region: x.region || (i.region && i.region.length === 2 ? i.region.toUpperCase() : '') })));
+  const { token: inviteToken, invite } = useInvite('shop', (i) => setF((x) => ({ ...x, name: x.name || i.company, contactName: x.contactName || i.contactName || '', contactEmail: x.contactEmail || i.email || '', phone: x.phone || i.phone || '', website: x.website || i.website || '', line1: x.line1 || i.address || '', postalCode: x.postalCode || i.postalCode || '', city: x.city || i.city || '', region: x.region || (i.region && i.region.length === 2 ? i.region.toUpperCase() : '') })));
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {

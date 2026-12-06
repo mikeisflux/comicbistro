@@ -292,6 +292,15 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   failing that by email. A shop that applies through a manager's link is that manager's shop from the start
   (`Retailer.managerSource = "crm"`, agreement 5.3), so rotation skips it; an email-only match credits nobody. Every
   manager sees every contact; only the owner or an admin changes one, and an unowned contact goes to whoever works it
-  first. CRM tables are real-world only: they are not in `DEMO_MODELS` and are never read from inside the demo.
+  first. ONE LEAD, ONE MANAGER: a lead belongs to whoever begins contact (logs a touch, moves it, invites) until it is
+  filled (confirmed) or given up (marked lost, or released). Taking a free lead is one conditional write (`claim` in
+  `routes/admin/crm.ts`), so of two managers reaching at once exactly one wins and the other gets a 409 naming the
+  holder; a lost lead can be reopened by anyone and becomes theirs; someone else's live lead cannot be added a second
+  time. A manager may hold at most 100 leads they have not contacted (`UNTOUCHED_LIMIT`) and change at most 100 at a
+  time in bulk (`BULK_LIMIT`); admins are not limited and are the only ones who hand leads out. The list view is built
+  for a long lead sheet (stage chips, tick boxes, `POST /bulk`, 50 a page); the board shows 25 cards a column. Import
+  (`POST /import`, up to 10,000 rows, `createMany`) reads name, address, city, state, zip, region (a tag) and status
+  (Closed → lost, anything else a tag); a row with the same name at the same street address is skipped.
+  CRM tables are real-world only: they are not in `DEMO_MODELS` and are never read from inside the demo.
 - Never name the card processor anywhere a person can see; say "card processor". The default card fee is 2.9% + 30¢.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

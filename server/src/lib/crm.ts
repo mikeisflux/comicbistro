@@ -54,20 +54,28 @@ async function linksFor(contacts: Contact[]): Promise<Map<string, Link>> {
   const shops = contacts.filter((c) => c.kind === 'shop');
   const pubs = contacts.filter((c) => c.kind === 'publisher');
   if (shops.length) {
-    const ids = shops.map((c) => c.retailerId).filter((x): x is string => !!x);
-    const emails = [...new Set(shops.filter((c) => !c.retailerId).map((c) => lower(c.email)).filter(Boolean))];
-    const rows = await prisma.retailer.findMany({ where: { OR: [{ id: { in: ids } }, ...(emails.length ? [{ contactEmail: { in: emails, mode: 'insensitive' as const } }] : [])] }, select: { id: true, name: true, status: true, contactEmail: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
+    // The accounts are few and the lead list can be thousands long, so read the accounts once and match in memory.
+    const rows = await prisma.retailer.findMany({ select: { id: true, name: true, status: true, contactEmail: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
+    // A chain's stores can share one address, so an account found by email goes to one contact only: the one with its name, else the first.
+    const byEmail = new Map<string, Contact[]>();
+    for (const c of shops) if (!c.retailerId && c.email) byEmail.set(lower(c.email), [...(byEmail.get(lower(c.email)) ?? []), c]);
+    const emailPick = new Map<string, string>();
+    for (const x of rows) {
+      if (x.status === 'ARCHIVED' || shops.some((c) => c.retailerId === x.id)) continue;
+      const group = byEmail.get(lower(x.contactEmail));
+      if (!group || [...emailPick.values()].includes(x.id)) continue;
+      const pick = group.find((c) => !emailPick.has(c.id) && lower(c.company) === lower(x.name)) ?? group.find((c) => !emailPick.has(c.id));
+      if (pick) emailPick.set(pick.id, x.id);
+    }
     for (const c of shops) {
-      const r = (c.retailerId && rows.find((x) => x.id === c.retailerId)) || (!c.retailerId && c.email ? rows.find((x) => lower(x.contactEmail) === lower(c.email) && x.status !== 'ARCHIVED') : undefined);
+      const r = c.retailerId ? rows.find((x) => x.id === c.retailerId) : emailPick.has(c.id) ? rows.find((x) => x.id === emailPick.get(c.id)) : undefined;
       if (r) out.set(c.id, { stage: r.status === 'ACTIVE' ? 'confirmed' : r.status === 'PENDING' ? 'applied' : 'lost', retailerId: r.id, at: r.createdAt, name: r.name });
     }
   }
   if (pubs.length) {
-    const ids = pubs.map((c) => c.applicationId).filter((x): x is string => !!x);
-    const emails = [...new Set(pubs.map((c) => lower(c.email)).filter(Boolean))];
     const [apps, partners] = await Promise.all([
-      prisma.partnerApplication.findMany({ where: { OR: [{ id: { in: ids } }, ...(emails.length ? [{ contactEmail: { in: emails, mode: 'insensitive' as const } }] : [])] }, select: { id: true, name: true, status: true, contactEmail: true, partnerId: true, createdAt: true }, orderBy: { createdAt: 'desc' } }),
-      emails.length ? prisma.partner.findMany({ where: { contactEmail: { in: emails, mode: 'insensitive' }, status: { not: 'ARCHIVED' } }, select: { id: true, name: true, contactEmail: true, createdAt: true } }) : [],
+      prisma.partnerApplication.findMany({ select: { id: true, name: true, status: true, contactEmail: true, partnerId: true, createdAt: true }, orderBy: { createdAt: 'desc' } }),
+      prisma.partner.findMany({ where: { status: { not: 'ARCHIVED' } }, select: { id: true, name: true, contactEmail: true, createdAt: true } }),
     ]);
     for (const c of pubs) {
       const a = (c.applicationId && apps.find((x) => x.id === c.applicationId)) || (!c.applicationId && c.email ? apps.find((x) => lower(x.contactEmail) === lower(c.email)) : undefined);
@@ -215,5 +223,5 @@ export async function inviteView(token: string) {
   const c = await prisma.crmContact.findUnique({ where: { inviteToken: token } });
   if (!c || c.stage === 'confirmed') return null;
   const owner = c.ownerId ? await prisma.user.findUnique({ where: { id: c.ownerId }, select: { firstName: true, lastName: true } }) : null;
-  return { kind: c.kind, company: c.company, contactName: c.contactName, email: c.email, phone: c.phone, website: c.website, city: c.city, region: c.region, posSystem: c.posSystem, invitedBy: owner ? [owner.firstName, owner.lastName].filter(Boolean).join(' ') || null : null };
+  return { kind: c.kind, company: c.company, contactName: c.contactName, email: c.email, phone: c.phone, website: c.website, address: c.address, postalCode: c.postalCode, city: c.city, region: c.region, posSystem: c.posSystem, invitedBy: owner ? [owner.firstName, owner.lastName].filter(Boolean).join(' ') || null : null };
 }

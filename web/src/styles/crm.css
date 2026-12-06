@@ -279,3 +279,34 @@
   .crm .crm-kind-pick { grid-template-columns: 1fr; }
   .crm .crm-figures { gap: 1rem 1.5rem; }
 }
+
+/* --- Working a long lead list: stage filter, selection, bulk bar, paging ---- */
+.crm .crm-list-stages { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.crm .crm-list-stages button { border: 1px solid var(--p-line); background: var(--crm-card); border-radius: 999px; padding: .38rem .8rem; font: 600 .82rem var(--p-font); color: var(--p-text-dim); cursor: pointer; display: inline-flex; align-items: center; gap: .45rem; transition: all .15s; }
+.crm .crm-list-stages button[class*="s-"]::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: var(--s); }
+.crm .crm-list-stages button span { font-size: .74rem; opacity: .8; }
+.crm .crm-list-stages button:hover { color: var(--p-text); border-color: rgba(42,23,11,.25); }
+.crm .crm-list-stages button.on { background: var(--p-text); border-color: var(--p-text); color: #fff; }
+.crm .crm-bulk { position: sticky; top: 62px; z-index: 5; display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: .8rem; border-radius: 14px; background: var(--p-ink); color: var(--p-text-inv); box-shadow: 0 18px 40px -22px rgba(26,18,8,.9); animation: pod-pop .2s ease both; }
+.crm .crm-bulk b { font-family: var(--p-font-display); font-size: .98rem; }
+.crm .crm-bulk .dim { color: var(--p-text-inv-dim); font-size: .8rem; }
+.crm .crm-bulk .crm-linkish { color: var(--p-honey); margin-left: .2rem; font-size: .84rem; }
+.crm .crm-bulk-sep { width: 1px; height: 22px; background: rgba(255,255,255,.16); margin: 0 .3rem; }
+.crm .crm-bulk .pbtn[class*="s-"] { background: color-mix(in srgb, var(--s) 78%, #1A1208); color: #fff; }
+.crm .crm-bulk .pbtn.soft { background: rgba(242,178,58,.2); color: var(--p-honey); }
+.crm .crm-bulk .pbtn.ghost { color: #fff; border-color: rgba(255,255,255,.3); }
+.crm .crm-bulk .pbtn.danger { background: rgba(255,120,110,.16); color: #FFB199; }
+.crm .crm-bulk select.inp { width: auto; padding: .4rem 1.8rem .4rem .7rem; font-size: .84rem; font-weight: 600; border-radius: 999px; }
+.crm .crm-bulk .crm-x { color: #fff; margin-left: auto; }
+.crm .crm-tick { width: 38px; padding-right: 0 !important; }
+.crm .crm-tick input { width: 17px; height: 17px; accent-color: var(--p-violet); cursor: pointer; }
+.crm .ptable tbody tr.picked { background: rgba(242,178,58,.13); }
+.crm .ptable td a { text-decoration: none; }
+.crm .ptable td a:hover { text-decoration: underline; }
+.crm .crm-pager { display: flex; align-items: center; justify-content: flex-end; gap: .7rem; padding: .7rem 1rem; border-top: 1px solid var(--p-line); font-size: .84rem; }
+.crm .crm-pager span:first-child { margin-right: auto; }
+.crm .crm-more { border: 1.5px dashed var(--p-line); background: none; border-radius: 12px; padding: .6rem; font: 600 .8rem var(--p-font); color: var(--p-text-dim); cursor: pointer; }
+.crm .crm-more:hover { color: var(--p-text); border-color: rgba(42,23,11,.3); background: #fff; }
+.crm .crm-note.free { background: #FFF6DF; border: 1px solid rgba(200,135,26,.35); color: var(--p-text); margin: 0 0 1.2rem; }
+.crm .crm-card-owner { display: inline-flex; align-items: center; gap: .25rem; color: var(--p-text-dim); }
+.crm .crm-card-owner.theirs .avatar { opacity: .75; }
