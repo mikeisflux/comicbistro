@@ -143,7 +143,8 @@ app.use('/uploads', (req, res, next) => {
 app.use('/uploads/pod', async (req, res, next) => {
   const filename = path.basename(req.path);
   const { prisma: db } = await import('./db.js');
-  const media = await db.mediaFile.findUnique({ where: { filename }, select: { tags: true, partnerId: true, mimeType: true } });
+  const { runAcrossWorlds } = await import('./lib/demo-context.js');
+  const media = await runAcrossWorlds(() => db.mediaFile.findUnique({ where: { filename }, select: { tags: true, partnerId: true, mimeType: true, demo: true } }));
   if (!media) return res.status(404).json({ error: 'Not found' });
   if (!podFileInline(media.mimeType)) res.locals.attachment = true;
   const verdict = await podFileAccess(media, req.session);

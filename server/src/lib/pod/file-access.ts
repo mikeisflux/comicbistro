@@ -9,7 +9,7 @@
  */
 import { prisma } from '../../db.js';
 
-export interface PodFileMedia { tags: string[]; partnerId: string | null; mimeType: string }
+export interface PodFileMedia { tags: string[]; partnerId: string | null; mimeType: string; demo?: boolean }
 export interface PodFileSession { sub: string; role: string }
 
 export type PodFileVerdict = 'public' | 'allow' | 'sign-in' | 'deny';
@@ -21,6 +21,8 @@ export function podFileInline(mimeType: string): boolean {
 
 export async function podFileAccess(media: PodFileMedia, session: PodFileSession | null | undefined): Promise<PodFileVerdict> {
   if (session?.role === 'ADMIN' || session?.role === 'STAFF') return 'allow';
+  // A file of the demo sandbox is for staff only, cover images included.
+  if (media.demo) return session ? 'deny' : 'sign-in';
   const kind = media.tags.find((t) => t.startsWith('kind:'))?.slice(5) ?? '';
   const isCatalog = media.tags.includes('pod-catalog');
   const isAsset = media.tags.includes('pod-asset');

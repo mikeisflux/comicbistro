@@ -38,7 +38,8 @@ router.get(/^\/(.+)$/, async (req, res) => {
   // Distribution files: the same rules as /uploads/pod, whether the bytes are
   // on local disk or on R2.
   if (key.startsWith('pod/')) {
-    const media = await prisma.mediaFile.findUnique({ where: { filename }, select: { tags: true, partnerId: true, mimeType: true } });
+    const { runAcrossWorlds } = await import('../lib/demo-context.js');
+    const media = await runAcrossWorlds(() => prisma.mediaFile.findUnique({ where: { filename }, select: { tags: true, partnerId: true, mimeType: true, demo: true } }));
     if (!media) return res.status(404).json({ error: 'File not found' });
     const verdict = await podFileAccess(media, req.session);
     if (verdict === 'sign-in') return res.status(403).json({ error: 'Sign in to open this file' });

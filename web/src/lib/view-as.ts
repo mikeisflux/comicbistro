@@ -51,3 +51,12 @@ export function withViewAs(url: string, kind: ViewAsKind): string {
   if (!v) return url;
   return `${url}${url.includes('?') ? '&' : '?'}viewAs=${encodeURIComponent(v.id)}`;
 }
+
+/** The id that names the demo sandbox instead of a real publisher or shop (the server builds it on first use). */
+export const DEMO_VIEW = 'demo';
+
+/** Step into the demo in both portals at once, so moving between them stays in it. */
+export function enterDemo(): void {
+  setViewAs('partner', { id: DEMO_VIEW, name: 'Demo Press' });
+  setViewAs('retailer', { id: DEMO_VIEW, name: 'Demo Comic Shop' });
+}

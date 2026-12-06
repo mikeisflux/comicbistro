@@ -5,9 +5,10 @@
  */
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, LogOut, Repeat, Search } from 'lucide-react';
+import { Eye, FlaskConical, LogOut, Repeat, RotateCcw, Search } from 'lucide-react';
+import { api } from '../../api/client';
 import { Avatar, Empty, Pill, useLoad } from './ui';
-import { setViewAs, type ViewAsKind } from '../../lib/view-as';
+import { DEMO_VIEW, enterDemo, getViewAs, setViewAs, type ViewAsKind } from '../../lib/view-as';
 import { statusWord } from '../../lib/pod';
 
 interface Lists {
@@ -42,6 +43,11 @@ export function ViewAsPicker({ kind, notice }: { kind: ViewAsKind; notice?: stri
         <label className="row" style={{ flex: 1, gap: '.5rem' }}><Search size={16} className="dim" /><input className="inp" style={{ flex: 1 }} autoFocus placeholder={`Find a ${w.one}…`} value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <Link to="/admin/pod" className="pbtn ghost">Back to admin</Link>
       </div>
+      <div className="panel" data-testid="demo-card" style={{ marginBottom: '1rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', borderColor: 'var(--p-gold, #c8862b)' }}>
+        <FlaskConical size={22} />
+        <span style={{ flex: 1, minWidth: 240 }}><b>{kind === 'partner' ? 'Demo publisher' : 'Demo comic shop'}</b><div className="dim" style={{ fontSize: '.85rem' }}>A made-up {w.one} with sample titles, orders, boxes and statements on every page. Click anything: nothing in the demo reaches a real publisher, shop, email or dollar.</div></span>
+        <button type="button" className="pbtn primary sm" data-testid="open-demo" onClick={() => enterDemo()}><Eye size={14} /> Open the demo</button>
+      </div>
       {data && rows.length === 0 ? (
         <Empty title={q ? `No ${w.many} match "${q}"` : `No ${w.many} yet`} action={<Link to={w.adminList} className="pbtn primary sm">Manage {w.many}</Link>} />
       ) : (
@@ -63,6 +69,27 @@ export function ViewAsPicker({ kind, notice }: { kind: ViewAsKind; notice?: stri
 export function ViewAsBanner({ kind, name }: { kind: ViewAsKind; name: string }) {
   const navigate = useNavigate();
   const w = WORDS[kind];
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (getViewAs(kind)?.id === DEMO_VIEW) {
+    const other = kind === 'partner' ? { to: '/retailer', label: 'Open the demo shop' } : { to: '/publisher', label: 'Open the demo publisher' };
+    const reset = async () => {
+      if (!window.confirm('Reset the demo? Everything done in it is thrown away and the sample data is built again. Nothing real is touched.')) return;
+      setBusy(true); setErr(null);
+      try { await api.post('/pod/staff/demo/reset', {}); window.location.reload(); } catch (e) { setErr((e as Error).message); setBusy(false); }
+    };
+    return (
+      <div className="notice warn" data-testid="demo-banner" style={{ marginBottom: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <FlaskConical size={16} />
+        <span style={{ flex: 1, minWidth: 260 }}><b>Demo.</b> You are in the {w.portal} as <b>{name}</b>, a made-up {w.one}. Try anything: it stays in the demo. No real publisher or shop sees it, no email is sent and no money moves.{err && <span> {err}</span>}</span>
+        <span className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
+          <Link to={other.to} className="pbtn ghost xs" data-testid="demo-other"><Repeat size={13} /> {other.label}</Link>
+          <button type="button" className="pbtn ghost xs" data-testid="demo-reset" disabled={busy} onClick={reset}><RotateCcw size={13} /> {busy ? 'Resetting…' : 'Reset the demo'}</button>
+          <button type="button" className="pbtn ghost xs" data-testid="demo-leave" onClick={() => { setViewAs('partner', null); setViewAs('retailer', null); navigate('/admin/pod'); }}><LogOut size={13} /> Leave the demo</button>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="notice info" data-testid="view-as-banner" style={{ marginBottom: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
       <Eye size={16} />

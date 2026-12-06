@@ -33,6 +33,7 @@ import { pickTier, wholesaleUnit } from '../lib/pod/wholesale.js';
 import { ledgerSummary } from '../lib/pod/payouts.js';
 import { notifyStaff, notifyStaffListingSubmitted, notifyStaffPublisherApplied, notifyStaffRetailerApplied, sendPublisherApplicationReceivedEmail, sendRetailerOrderCancelledEmail, sendRetailerOrderEmail } from '../lib/pod/emails.js';
 import { newOrderNumber } from '../lib/checkout-order.js';
+import { inDemo, runAcrossWorlds, runInDemo } from '../lib/demo-context.js';
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { orderPayLink, orderPayable } from '../lib/manual-order.js';
@@ -214,6 +215,7 @@ export function isPodStaff(req: Request): boolean {
   const s = req.session;
   return !!s && (s.role === 'ADMIN' || (s.role === 'STAFF' && (s.permissions ?? []).includes('pod')));
 }
+const DEMO_VIEW = 'demo';
 const viewAsId = (req: Request, kind: 'partner' | 'retailer') => (isPodStaff(req) ? (String(req.header(`x-view-as-${kind}`) ?? '').trim() || String(req.query.viewAs ?? '').trim() || null) : null);
 
 router.get('/staff/view-as', requireAuth, async (req, res) => {
@@ -228,9 +230,24 @@ router.get('/staff/view-as', requireAuth, async (req, res) => {
   });
 });
 
+// The demo sandbox: staff name "demo" instead of a publisher or shop and the
+// rest of the request runs inside it (lib/demo-context.ts, lib/pod/demo.ts).
+router.post('/staff/demo/reset', requireAuth, async (req, res) => {
+  if (!isPodStaff(req)) throw new HttpError(403, 'Staff only');
+  const { resetDemo } = await import('../lib/pod/demo.js');
+  res.json(await resetDemo());
+});
+
 async function requirePartner(req: Request, res: Response, next: NextFunction) {
   if (!req.session) return res.status(401).json({ error: 'Not authenticated' });
   const asId = viewAsId(req, 'partner');
+  if (asId === DEMO_VIEW) {
+    const { ensureDemo } = await import('../lib/pod/demo.js');
+    const d = await ensureDemo();
+    (req as Request & { partnerId: string; viewingAs: boolean }).partnerId = d.partnerId;
+    (req as Request & { viewingAs: boolean }).viewingAs = true;
+    return runInDemo(() => next());
+  }
   if (asId) {
     const p = await prisma.partner.findUnique({ where: { id: asId }, select: { id: true, status: true } });
     if (!p || p.status === 'ARCHIVED') return res.status(404).json({ error: 'That publisher is not available to view.', staff: true });
@@ -646,6 +663,15 @@ router.use('/partner', partner);
 async function requireRetailer(req: Request, res: Response, next: NextFunction) {
   if (!req.session) return res.status(401).json({ error: 'Not authenticated' });
   const asId = viewAsId(req, 'retailer');
+  if (asId === DEMO_VIEW) {
+    const { ensureDemo } = await import('../lib/pod/demo.js');
+    const d = await ensureDemo();
+    const r = await runInDemo(() => prisma.retailer.findUnique({ where: { id: d.retailerId } }));
+    if (!r) return res.status(404).json({ error: 'The demo shop is not available. Reset the demo and try again.', staff: true });
+    (req as Request & { retailer: typeof r; viewingAs: boolean }).retailer = r;
+    (req as Request & { viewingAs: boolean }).viewingAs = true;
+    return runInDemo(() => next());
+  }
   if (asId) {
     const r = await prisma.retailer.findUnique({ where: { id: asId } });
     if (!r || r.status === 'ARCHIVED') return res.status(404).json({ error: 'That shop is not available to view.', staff: true });
@@ -687,11 +713,12 @@ function integrationKeyOf(req: Request): string | null {
 async function retailerAuth(req: Request, res: Response, next: NextFunction) {
   const key = integrationKeyOf(req);
   if (key) {
-    const r = await retailerForKey(key);
+    // The demo shop's key works too, and keeps the request inside the sandbox.
+    const r = await runAcrossWorlds(() => retailerForKey(key));
     if (!r) return res.status(401).json({ error: 'That integration key is not valid. Make a new one on the POS & integrations page of the retailer portal.' });
     (req as Request & { retailer: typeof r; integration: boolean }).retailer = r;
     (req as Request & { integration: boolean }).integration = true;
-    return next();
+    return (r as { demo?: boolean }).demo ? runInDemo(() => next()) : next();
   }
   return requireAuth(req, res, (err?: unknown) => (err ? next(err) : void requireRetailer(req, res, next)));
 }
@@ -939,7 +966,7 @@ retailer.get('/orders/:number', async (req, res) => {
   if (!o) throw new HttpError(404, 'Order not found');
   const editable = o.cycle ? cycleOrderingOpen(o.cycle) && o.paymentStatus === 'PENDING' && o.status === 'PENDING' : false;
   // Once invoiced the shop pays through the same link staff can email.
-  const payLink = (!o.cycle || !cycleOrderingOpen(o.cycle)) && (await orderPayable(o)) ? await orderPayLink(o.id, o.number) : null;
+  const payLink = (!o.cycle || !cycleOrderingOpen(o.cycle)) && !inDemo() && (await orderPayable(o)) ? await orderPayLink(o.id, o.number) : null;
   res.json({ order: o, editable, payLink });
 });
 

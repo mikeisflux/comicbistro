@@ -3,6 +3,7 @@
  */
 import type { Request } from 'express';
 import { prisma } from '../../db.js';
+import { inDemo } from '../demo-context.js';
 
 export type PodSubject = 'listing' | 'cycle' | 'retailer' | 'production' | 'purchase_order' | 'statement' | 'partner' | 'barcode';
 
@@ -24,12 +25,14 @@ export async function podEvents(subjectType: PodSubject, subjectId: string, take
 
 /** PRD-000123 style numbers: readable, sequential, unique on retry. */
 export async function nextNumber(prefix: 'PRD' | 'PO' | 'PS', count: () => Promise<number>, exists: (n: string) => Promise<boolean>): Promise<string> {
+  // Sandbox documents are numbered apart, so they can never take a real number.
+  const p = inDemo() ? `DEMO-${prefix}` : prefix;
   let n = (await count()) + 1;
   for (let i = 0; i < 20; i++, n++) {
-    const candidate = `${prefix}-${String(n).padStart(6, '0')}`;
+    const candidate = `${p}-${String(n).padStart(6, '0')}`;
     if (!(await exists(candidate))) return candidate;
   }
-  return `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+  return `${p}-${Date.now().toString(36).toUpperCase()}`;
 }
 
 export const numbering = {

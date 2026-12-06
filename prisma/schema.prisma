@@ -146,6 +146,8 @@ model PasswordReset {
 // visible by another option's selected value.
 // A specific variant SKU (e.g. page count 48, soft cover).
 model Order {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id              String        @id @default(cuid())
   number          String        @unique
   user            User?         @relation(fields: [userId], references: [id])
@@ -205,11 +207,14 @@ model Order {
   @@index([status])
   @@index([retailerId])
   @@index([cycleId])
+  @@index([demo])
 }
 
 // A publisher: the Partner model keeps its name from the shared origin of
 // this code, but every row here is a publisher listing books with us.
 model Partner {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   payoutAccount PayoutAccount?
   id           String        @id @default(cuid())
   slug         String        @unique
@@ -257,6 +262,7 @@ model Partner {
 
   @@index([status])
   @@index([platform])
+  @@index([demo])
 }
 
 // A publisher application from the public site; approval creates the Partner and invites the contact.
@@ -403,6 +409,8 @@ model ShopVariant {
 // A box that left for a shop, from us or from the publisher: carrier,
 // tracking and which lines were in it.
 model Shipment {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id               String   @id @default(cuid())
   order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   orderId          String
@@ -433,6 +441,7 @@ model Shipment {
 
   @@index([orderId])
   @@index([trackingCode])
+  @@index([demo])
 }
 
 // Which OrderItems (and how many of each) went into a given Shipment.
@@ -503,6 +512,8 @@ model Setting {
 // ============================================================
 
 model MediaFile {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id           String   @id @default(cuid())
   filename     String   @unique // storage key on disk (randomized)
   originalName String
@@ -539,6 +550,7 @@ model MediaFile {
   @@index([mimeType])
   @@index([createdAt])
   @@index([contentHash])
+  @@index([demo])
 }
 
 // ============================================================
@@ -828,6 +840,8 @@ enum LedgerKind {
 /// One catalog = one set of dates: catalog (solicitation) date, final order
 /// cutoff, in-store date. Publishers pick a cycle; they never type the dates.
 model CatalogCycle {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id              String             @id @default(cuid())
   slug            String             @unique
   name            String
@@ -861,12 +875,15 @@ model CatalogCycle {
 
   @@index([status])
   @@index([catalogDate])
+  @@index([demo])
 }
 
 /// A sellable book (one row per cover / SKU) a publisher partner lists with
 /// us. Approved listings become storefront Products; the cycle snapshot is
 /// what retailers order from.
 model Listing {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id                String             @id @default(cuid())
   partner           Partner            @relation(fields: [partnerId], references: [id])
   partnerId         String
@@ -936,6 +953,7 @@ model Listing {
 
   @@index([cycleId])
   @@index([status])
+  @@index([demo])
 }
 
 /// A versioned file on a listing: the cover PDF, interior PDF, the web cover
@@ -985,6 +1003,8 @@ model CatalogCycleItem {
 /// A comic shop in the wholesale programme. Its people log in with ordinary
 /// User accounts that carry `retailerId`.
 model Retailer {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id                 String         @id @default(cuid())
   slug               String         @unique
   name               String
@@ -1044,6 +1064,7 @@ model Retailer {
   @@index([status])
   @@index([contactEmail])
   @@index([integrationKeyHash])
+  @@index([demo])
 }
 
 /// A live link to the shop's point of sale (Shopify, Lightspeed): what we
@@ -1114,6 +1135,8 @@ model RetailerWebhookDelivery {
 /// A print run we owe for a PRINTED_BY_US listing after FOC: retailer copies
 /// plus whatever the publisher added on. Preflight sees this without prices.
 model ProductionOrder {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id              String                @id @default(cuid())
   number          String                @unique
   cycle           CatalogCycle?         @relation(fields: [cycleId], references: [id], onDelete: SetNull)
@@ -1139,12 +1162,15 @@ model ProductionOrder {
   @@index([cycleId])
   @@index([listingId])
   @@index([status])
+  @@index([demo])
 }
 
 /// What a PARTNER_SHIPS publisher owes retailers after FOC. Lines carry
 /// quantities per listing and ship-to addresses; retailer identities are
 /// left off the publisher-facing copy.
 model PurchaseOrder {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id              String              @id @default(cuid())
   number          String              @unique
   cycle           CatalogCycle        @relation(fields: [cycleId], references: [id])
@@ -1165,11 +1191,14 @@ model PurchaseOrder {
   updatedAt       DateTime            @updatedAt
 
   @@index([cycleId])
+  @@index([demo])
 }
 
 /// Money owed to or by a publisher, one row per event. A statement sweeps the
 /// unassigned rows for a partner into an immutable snapshot.
 model PartnerLedgerEntry {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id          String           @id @default(cuid())
   partner     Partner          @relation(fields: [partnerId], references: [id])
   partnerId   String
@@ -1194,9 +1223,12 @@ model PartnerLedgerEntry {
   @@index([partnerId, statementId])
   @@index([cycleId])
   @@index([ref])
+  @@index([demo])
 }
 
 model PayoutStatement {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id              String                @id @default(cuid())
   number          String                @unique
   partner         Partner               @relation(fields: [partnerId], references: [id])
@@ -1224,12 +1256,15 @@ model PayoutStatement {
   entries PartnerLedgerEntry[]
 
   @@index([status])
+  @@index([demo])
 }
 
 /// What happened in Distribution: listing reviews, cycle
 /// publishes and locks, retailer approvals, production and purchase order
 /// status changes. One table, keyed by subject.
 model PodEvent {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id          String   @id @default(cuid())
   subjectType String   // listing | cycle | retailer | production | purchase_order | statement
   subjectId   String
@@ -1240,6 +1275,7 @@ model PodEvent {
   createdAt   DateTime @default(now())
 
   @@index([subjectType, subjectId, createdAt])
+  @@index([demo])
 }
 
 enum ReturnStatus {
@@ -1260,6 +1296,8 @@ enum BarcodeStatus {
 /// A shop's return or damage claim on a wholesale order. Approval credits the
 /// shop (store credit on the next order) and charges the publisher's ledger.
 model RetailerReturn {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id          String       @id @default(cuid())
   number      String       @unique
   retailer    Retailer     @relation(fields: [retailerId], references: [id])
@@ -1283,6 +1321,7 @@ model RetailerReturn {
   @@index([retailerId])
   @@index([orderId])
   @@index([status])
+  @@index([demo])
 }
 
 /// A publisher's logo, marketing images, press kit and other non-print files.
@@ -1302,6 +1341,8 @@ model PublisherAsset {
 /// One barcode from a block we bought. Loaded in blocks, reserved for a
 /// publisher, assigned to one listing (which takes it as its UPC).
 model Barcode {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id          String        @id @default(cuid())
   code        String        @unique   // 12 digits (UPC-A) or 13 (EAN-13), with check digit
   symbology   String        @default("UPC-A")
@@ -1318,12 +1359,15 @@ model Barcode {
   @@index([status])
   @@index([partnerId, status])
   @@index([block])
+  @@index([demo])
 }
 
 /// The one-time fee a publisher pays to list a series. Raised when staff approve
 /// the first listing of a series; its listings wait for a catalog until it is
 /// PAID or WAIVED. One row per publisher and series.
 model ListingFee {
+  /// True for rows of the demo sandbox (lib/demo-context.ts): never seen outside it.
+  demo Boolean @default(false)
   id          String    @id @default(cuid())
   partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   partnerId   String
@@ -1340,6 +1384,7 @@ model ListingFee {
 
   @@unique([partnerId, seriesKey])
   @@index([status])
+  @@index([demo])
 }
 
 /// Sentinel: one row per distinct bug, counted each time it happens. Server

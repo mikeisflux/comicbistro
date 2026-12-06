@@ -1,11 +1,14 @@
-import { Link } from 'react-router-dom';
-import { ArrowRight, Plus, BookOpen, Users, Store, Lock, Truck, FileText } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { enterDemo } from '../../../lib/view-as';
+import { ArrowRight, FlaskConical, Plus, BookOpen, Users, Store, Lock, Truck, FileText } from 'lucide-react';
 import { money, dateShort, CYCLE_STATUS } from '../../../lib/pod';
 import { CycleTimeline, DaysLeft, Empty, Events, Kpi, TonePill } from '../../../components/pod/ui';
 import { useOverview } from './PodLayout';
 
 export function PodDashboard() {
   const { overview } = useOverview();
+  const navigate = useNavigate();
+  const demo = (to: string) => { enterDemo(); navigate(to); };
   const c = overview?.counts;
   const cycles = overview?.cycles ?? [];
   const current = cycles.find((x) => x.status === 'PUBLISHED') ?? cycles.find((x) => x.status === 'OPEN') ?? cycles[0];
@@ -19,6 +22,14 @@ export function PodDashboard() {
         <Link to="/admin/pod/fulfillment" className="pbtn ghost sm"><Truck size={14} /> Ship orders{c?.toShip ? ` (${c.toShip})` : ''}</Link>
         <Link to="/admin/pod/cycles" className="pbtn ghost sm"><Lock size={14} /> Lock a cycle</Link>
         <Link to="/admin/pod/purchase-orders?status=open" className="pbtn ghost sm"><FileText size={14} /> Send purchase orders{c?.purchaseOrdersOpen ? ` (${c.purchaseOrdersOpen})` : ''}</Link>
+      </div>
+      <div className="notice info" data-testid="demo-entry" style={{ marginBottom: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <FlaskConical size={16} />
+        <span style={{ flex: 1, minWidth: 260 }}><b>Demo portals.</b> Walk through everything a publisher or a comic shop sees, with sample titles, orders and statements. Nothing in the demo is real, so it is safe to click anything and to show on a call.</span>
+        <span className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
+          <button type="button" className="pbtn soft sm" data-testid="demo-publisher" onClick={() => demo('/publisher')}>Publisher demo</button>
+          <button type="button" className="pbtn soft sm" data-testid="demo-shop" onClick={() => demo('/retailer')}>Comic shop demo</button>
+        </span>
       </div>
       <div className="grid cols-4" style={{ marginBottom: '1.25rem' }}>
         <Kpi label="Listings to review" value={c?.toReview ?? '—'} sub={c?.changes ? `${c.changes} back with publishers for changes` : 'Nothing sent back'} to="/admin/pod/listings?status=queue" tone={c?.toReview ? 'hot' : undefined} />

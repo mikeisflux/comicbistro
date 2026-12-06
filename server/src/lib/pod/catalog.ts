@@ -4,6 +4,7 @@
  * locks at FOC (production orders for the books we print, purchase orders
  * for the books the publisher ships, ledger entries for the money).
  */
+import { inDemo } from '../demo-context.js';
 import { chargeRates, getBookSchedule } from '../book-terms.js';
 import { partnerExempt } from '../exemptions.js';
 import { prisma } from '../../db.js';
@@ -40,6 +41,8 @@ export function deriveCatalogKey(input: { seriesCode?: string | null; upc?: stri
 }
 
 export async function uniqueCatalogKey(wanted: string, exceptId?: string, skip = 0): Promise<string> {
+  // A sandbox title cannot see real catalog ids, so it keeps to its own prefix and never takes one.
+  if (inDemo() && !wanted.startsWith('DEMO-')) wanted = `DEMO-${wanted}`;
   let key = wanted;
   let seen = 0;
   for (let i = 2; i < 100; i++) {

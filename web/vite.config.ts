@@ -10,6 +10,11 @@ export default defineConfig({
         target: 'http://localhost:4100',
         changeOrigin: true,
       },
+      // Uploaded files (covers, catalog art) are served by the API, as nginx does in production.
+      '/uploads': {
+        target: 'http://localhost:4100',
+        changeOrigin: true,
+      },
     },
   },
 });

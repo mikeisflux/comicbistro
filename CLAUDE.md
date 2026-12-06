@@ -271,5 +271,16 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   three days. A retry skips titles an earlier attempt already received (`RetailerPosSync.detail`), so nothing is
   counted twice. The shop application asks which POS the shop runs (`Retailer.posSystem`, `posSystemOther`), and
   Distribution settings shows the tally (`posSystemTally`) for deciding what to connect next.
+- The demo (`lib/demo-context.ts`, `lib/pod/demo.ts`, the Demo portals strip on `/admin/pod`, the demo card in the
+  view-as picker): staff holding `pod` open either portal as a made-up publisher (Demo Press) and shop (Demo Comic Shop)
+  by naming `demo` as the view-as id. It is a second world in the same database: the flagged tables in `DEMO_MODELS`
+  carry `demo`, their children are reached through `DEMO_VIA`, and the client extension in `db.ts` narrows every query
+  to the world of the request (an AsyncLocalStorage context set by `requirePartner` / `requireRetailer`), flagging
+  whatever is created inside. So admin, accounting, the public catalog and the hourly jobs never see a demo row, and
+  `sendEmail` sends nothing from inside. Sample data is made by running the real workflow (`build` in `demo.ts`) on
+  first use; "Reset the demo" (`POST /api/pod/staff/demo/reset`) wipes and rebuilds it. Demo documents are numbered
+  `DEMO-…` and catalog ids start `DEMO-`. A NEW TABLE THAT HOLDS BUSINESS DATA MUST GO IN `DEMO_MODELS` (with a `demo`
+  column) OR `DEMO_VIA`, or its rows will show in both worlds; raw SQL is not narrowed, so do not use it on those
+  tables. A database call is lazy, so wrap with `runInDemo` / `runAcrossWorlds`, never `store.run` directly.
 - Never name the card processor anywhere a person can see; say "card processor". The default card fee is 2.9% + 30¢.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

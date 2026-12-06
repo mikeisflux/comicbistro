@@ -16,6 +16,14 @@ import { previewInfo, previewPage } from '../lib/pdf-preview.js';
 
 const router = Router();
 
+// Staff may preview files of the demo sandbox too; everyone else only ever sees real ones.
+router.use(async (req, _res, next) => {
+  const role = req.session?.role;
+  if (role !== 'ADMIN' && role !== 'STAFF') return next();
+  const { runAcrossWorlds } = await import('../lib/demo-context.js');
+  runAcrossWorlds(() => next());
+});
+
 async function allowed(req: Request, mediaId: string): Promise<boolean> {
   const role = req.session?.role;
   if (role === 'ADMIN' || role === 'STAFF') return true;

@@ -1,3 +1,4 @@
+import { inDemo } from './demo-context.js';
 import { randomBytes } from 'node:crypto';
 import { getSendgridConfig } from './settings.js';
 import { HttpError } from '../middleware/error.js';
@@ -44,6 +45,8 @@ const RESERVED = new Set(['x-sg-id', 'x-sg-eid', 'received', 'dkim-signature', '
  * callbacks to /api/webhooks/sendgrid (routes/webhooks/sendgrid.ts).
  */
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
+  // The demo sandbox never writes to anyone: the screen says it sent, nothing leaves.
+  if (inDemo()) return { providerRef: `demo_${Date.now()}` };
   const cfg = await getSendgridConfig();
   if (!cfg.apiKey) throw new HttpError(400, 'SendGrid API key is not configured. Set it in Admin → Settings → Email.');
   if (!cfg.fromEmail) throw new HttpError(400, 'The "from" email address is not configured. Set it in Admin → Settings → Email.');
