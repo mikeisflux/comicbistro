@@ -19,7 +19,7 @@ export function PodCatalogPrint() {
   return (
     <div className="pod" style={{ background: '#fff', minHeight: '100vh' }}>
       <style>{`@media print { .no-print { display: none !important; } .pod .cat-item { break-inside: avoid; } .admin-side, .deck { display: none !important; } .admin-main { padding: 0 !important; } }`}</style>
-      <div className="no-print between" style={{ padding: '1rem 1.5rem', borderBottom: '1px solid var(--p-line)' }}><b>Printable catalog · {live.length} titles</b><button className="pbtn primary sm" onClick={() => window.print()}>Print / save as PDF</button></div>
+      <div className="no-print between" style={{ padding: '1rem 1.5rem', borderBottom: '1px solid var(--p-line)' }}><b data-tip="Only live titles are included. Approved titles that are not yet published are left out.">Printable catalog · {live.length} titles</b><button data-tip="Opens the print dialog. Choose Save as PDF to get a file you can upload to the cycle as its catalog." className="pbtn primary sm" onClick={() => window.print()}>Print / save as PDF</button></div>
       <div style={{ padding: '2rem 1.5rem', maxWidth: 1000, margin: '0 auto' }}>
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}><div className="eyebrow">Comic Bistro · Distribution</div><h1 className="display-lg">{data.cycle.name}</h1><p className="dim">Catalog {dateShort(data.cycle.catalogDate)} · Final order cutoff {dateShort(data.cycle.focDate)} · In store {dateShort(data.cycle.inStoreDate)}</p></div>
         {[...byPub.entries()].map(([pub, ls]) => (
