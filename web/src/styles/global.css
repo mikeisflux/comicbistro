@@ -769,3 +769,13 @@ nav[aria-label="Related"] li a, .link-cta { display: inline-block; padding: .4re
 .lm-rate-price { font-weight: 700; }
 .lm-check { display: flex; align-items: center; gap: .45rem; margin: .4rem 0 0; font-weight: 400; font-size: .86rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
 .lm-check input { width: auto; margin: 0; }
+
+/* Hover help (components/Tips.tsx) */
+.tipbox { position: fixed; z-index: 10000; transform: translate(-50%, -100%); max-width: 290px; padding: .5rem .7rem; border-radius: 9px; background: #1f140c; color: #fdf6e7; font: 500 .8rem/1.4 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; box-shadow: 0 8px 24px rgba(0,0,0,.28); pointer-events: none; animation: tipbox-in .12s ease-out; }
+.tipbox.below { transform: translate(-50%, 0); }
+.tipbox::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: #1f140c; }
+.tipbox.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #1f140c; }
+@keyframes tipbox-in { from { opacity: 0; } to { opacity: 1; } }
+.tip-help { display: inline-flex; align-items: center; vertical-align: middle; margin-left: .3rem; color: inherit; opacity: .55; cursor: help; border-radius: 50%; }
+.tip-help:hover, .tip-help:focus-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tipbox { animation: none; } }
