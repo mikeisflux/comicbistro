@@ -10,6 +10,7 @@ import { Plug, Copy, Download, KeyRound, Webhook, Send, Trash2, CheckCircle2, XC
 import { api } from '../../api/client';
 import { withViewAs } from '../../lib/view-as';
 import { dateTime } from '../../lib/pod';
+import { Help } from '../../components/Tips';
 import { Empty, Pill, errText, useFlash, useLoad } from '../../components/pod/ui';
 
 interface View {
@@ -77,7 +78,7 @@ export function RetailerIntegrations() {
             <div className="panel accent">
               <h3><Plug size={18} style={{ verticalAlign: '-3px' }} /> Which system does your shop run?</h3>
               <div className="row" style={{ marginTop: '.6rem', flexWrap: 'wrap' }}>
-                <select className="inp" style={{ width: 'auto', maxWidth: '100%' }} value={pos} disabled={busy === 'patch'} onChange={(e) => void patch({ posSystem: e.target.value || null }, 'Saved')}>
+                <select className="inp" style={{ width: 'auto', maxWidth: '100%' }} data-tip="Saved as soon as you pick. It sets the import steps shown here and the starting file layout below." value={pos} disabled={busy === 'patch'} onChange={(e) => void patch({ posSystem: e.target.value || null }, 'Saved')}>
                   <option value="">— pick your POS —</option>
                   {data.posSystems.map((k) => <option key={k} value={k}>{POS_LABELS[k] ?? k}</option>)}
                 </select>
@@ -94,12 +95,12 @@ export function RetailerIntegrations() {
               <h3><Download size={18} style={{ verticalAlign: '-3px' }} /> Files for your POS</h3>
               <p className="dim" style={{ fontSize: '.88rem', margin: '.3rem 0 .75rem' }}>Every file is built from your orders at your wholesale price. The layout follows your POS; change it here if your importer wants another.</p>
               <div className="form-grid">
-                <div className="field span-2"><label>Layout</label><select className="inp" value={fmt} onChange={(e) => setFormat(e.target.value)}>{data.formats.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</select></div>
+                <div className="field span-2"><label>Layout<Help tip="The column layout of the files below. It starts as the one your POS imports; a change here applies to this visit only." /></label><select className="inp" value={fmt} onChange={(e) => setFormat(e.target.value)}>{data.formats.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</select></div>
               </div>
               <div className="stack" style={{ marginTop: '.75rem', gap: '.5rem' }}>
-                <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}><div><b>Shipments, last 30 days</b><div className="dim" style={{ fontSize: '.8rem' }}>One file, one invoice per order, only the copies that shipped.</div></div><a className="pbtn primary sm" href={dl(`/pod/retailer/exports/shipments.csv?format=${fmt}&since=30d`)}><Download size={14} /> Download</a></div>
-                <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}><div><b>Shipments, last 7 days</b><div className="dim" style={{ fontSize: '.8rem' }}>This week's boxes.</div></div><a className="pbtn soft sm" href={dl(`/pod/retailer/exports/shipments.csv?format=${fmt}&since=7d`)}><Download size={14} /> Download</a></div>
-                <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}><div><b>Catalog (pre-order file)</b><div className="dim" style={{ fontSize: '.8rem' }}>Every title in a catalog at your price, quantity blank, so your POS can take pre-orders.</div></div><span className="row"><select className="inp" style={{ width: 'auto' }} value={selectedCycle} onChange={(e) => setCycleId(e.target.value)}>{data.cycles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>{selectedCycle && <a className="pbtn soft sm" href={dl(`/pod/retailer/exports/catalog/${selectedCycle}.csv?format=${fmt}`)}><Download size={14} /> Download</a>}</span></div>
+                <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}><div><b>Shipments, last 30 days</b><div className="dim" style={{ fontSize: '.8rem' }}>One file, one invoice per order, only the copies that shipped.</div></div><a className="pbtn primary sm" href={dl(`/pod/retailer/exports/shipments.csv?format=${fmt}&since=30d`)} data-tip="Downloads one CSV in the layout picked above."><Download size={14} /> Download</a></div>
+                <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}><div><b>Shipments, last 7 days</b><div className="dim" style={{ fontSize: '.8rem' }}>This week's boxes.</div></div><a className="pbtn soft sm" href={dl(`/pod/retailer/exports/shipments.csv?format=${fmt}&since=7d`)} data-tip="Downloads one CSV in the layout picked above."><Download size={14} /> Download</a></div>
+                <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}><div><b>Catalog (pre-order file)</b><div className="dim" style={{ fontSize: '.8rem' }}>Every title in a catalog at your price, quantity blank, so your POS can take pre-orders.</div></div><span className="row"><select className="inp" style={{ width: 'auto' }} data-tip="Which catalog to build the pre-order file from." value={selectedCycle} onChange={(e) => setCycleId(e.target.value)}>{data.cycles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>{selectedCycle && <a className="pbtn soft sm" href={dl(`/pod/retailer/exports/catalog/${selectedCycle}.csv?format=${fmt}`)} data-tip="Downloads that catalog as one CSV in the layout picked above, quantities blank."><Download size={14} /> Download</a>}</span></div>
                 <p className="dim" style={{ fontSize: '.8rem', margin: 0 }}>A single order's invoice is on its page under <Link to="/retailer/orders">My orders</Link>.</p>
               </div>
             </div>
@@ -108,17 +109,17 @@ export function RetailerIntegrations() {
               <h3><Webhook size={18} style={{ verticalAlign: '-3px' }} /> Webhook</h3>
               <p className="dim" style={{ fontSize: '.88rem', margin: '.3rem 0 .75rem' }}>We POST JSON to your URL when an order is placed, updated or canceled, when an invoice is ready, when it is paid, and when boxes ship (with tracking). With a secret, every call carries an HMAC signature in <code>X-PC-Signature</code>.</p>
               <div className="form-grid">
-                <div className="field span-2"><label>Endpoint URL (https)</label><input className="inp" placeholder="https://pos.example.com/hooks/comicbistro" value={url ?? data.webhook.url ?? ''} onChange={(e) => setUrl(e.target.value)} /></div>
-                <div className="field span-2"><label>Signing secret <span className="dim">optional, at least 16 characters{data.webhook.hasSecret ? ' · one is set' : ''}</span></label><input className="inp mono" placeholder={data.webhook.hasSecret ? '•••••••• (leave blank to keep)' : 'a long random string you also keep on your side'} value={secret} onChange={(e) => setSecret(e.target.value)} /></div>
+                <div className="field span-2"><label>Endpoint URL (https)<Help tip="A full web address on your system that accepts JSON by POST. Leave blank for no webhook." /></label><input className="inp" placeholder="https://pos.example.com/hooks/comicbistro" value={url ?? data.webhook.url ?? ''} onChange={(e) => setUrl(e.target.value)} /></div>
+                <div className="field span-2"><label>Signing secret <span className="dim">optional, at least 16 characters{data.webhook.hasSecret ? ' · one is set' : ''}</span><Help tip="We sign every call with it so your system can check the call came from us. Leave blank to keep the current one." /></label><input className="inp mono" placeholder={data.webhook.hasSecret ? '•••••••• (leave blank to keep)' : 'a long random string you also keep on your side'} value={secret} onChange={(e) => setSecret(e.target.value)} /></div>
               </div>
               <div className="row" style={{ marginTop: '.6rem', flexWrap: 'wrap' }}>
-                <button className="pbtn primary sm" disabled={busy === 'patch'} onClick={() => void patch({ webhookUrl: (url ?? data.webhook.url ?? '').trim() || null, ...(secret.trim() ? { webhookSecret: secret.trim() } : {}) }, 'Webhook saved').then(() => setSecret(''))}>Save</button>
-                {data.webhook.url && <button className="pbtn soft sm" disabled={busy === 'test'} onClick={() => void test()}><Send size={14} /> Send a test ping</button>}
-                {data.webhook.url && <button className="pbtn ghost sm" disabled={busy === 'patch'} onClick={() => { if (confirm('Remove the webhook?')) void patch({ webhookUrl: null, webhookSecret: null }, 'Webhook removed').then(() => setUrl('')); }}><Trash2 size={14} /> Remove</button>}
+                <button className="pbtn primary sm" disabled={busy === 'patch'} onClick={() => void patch({ webhookUrl: (url ?? data.webhook.url ?? '').trim() || null, ...(secret.trim() ? { webhookSecret: secret.trim() } : {}) }, 'Webhook saved').then(() => setSecret(''))} data-tip="Saves the URL, and the secret if you typed one.">Save</button>
+                {data.webhook.url && <button className="pbtn soft sm" disabled={busy === 'test'} data-tip="Sends a test event to your saved URL now and shows how it answered." onClick={() => void test()}><Send size={14} /> Send a test ping</button>}
+                {data.webhook.url && <button className="pbtn ghost sm" disabled={busy === 'patch'} data-tip="Deletes the webhook URL and its secret. We stop sending events to your system." onClick={() => { if (confirm('Remove the webhook?')) void patch({ webhookUrl: null, webhookSecret: null }, 'Webhook removed').then(() => setUrl('')); }}><Trash2 size={14} /> Remove</button>}
               </div>
               {data.deliveries.length > 0 && (
                 <div className="scroll-x" style={{ marginTop: '.75rem' }}>
-                  <table className="ptable"><thead><tr><th>When</th><th>Event</th><th>Result</th></tr></thead><tbody>
+                  <table className="ptable"><thead><tr><th>When</th><th data-tip="What happened: an order, invoice, payment or shipment event, or a test.">Event</th><th data-tip="The status code your endpoint answered with, or the error if the call failed.">Result</th></tr></thead><tbody>
                     {data.deliveries.map((d) => <tr key={d.id}><td className="dim" style={{ whiteSpace: 'nowrap' }}>{dateTime(d.createdAt)}</td><td className="mono">{d.event}</td><td>{d.succeeded ? <span className="row" style={{ gap: '.3rem', color: 'var(--p-green)' }}><CheckCircle2 size={14} /> {d.statusCode}</span> : <span className="row" style={{ gap: '.3rem', color: 'var(--p-magenta)' }}><XCircle size={14} /> {d.error ?? d.statusCode}</span>}</td></tr>)}
                   </tbody></table>
                 </div>
@@ -133,14 +134,14 @@ export function RetailerIntegrations() {
               {newKey ? (
                 <div className="notice info" style={{ display: 'block' }}>
                   <b>Copy it now — it is shown once.</b>
-                  <div className="row" style={{ marginTop: '.4rem' }}><code className="mono" style={{ wordBreak: 'break-all', fontSize: '.82rem' }}>{newKey}</code><button className="pbtn soft xs" onClick={() => void copy(newKey, 'Key')}><Copy size={12} /></button></div>
+                  <div className="row" style={{ marginTop: '.4rem' }}><code className="mono" style={{ wordBreak: 'break-all', fontSize: '.82rem' }}>{newKey}</code><button className="pbtn soft xs" data-tip="Copy the key. It will not be shown again after you leave this page." onClick={() => void copy(newKey, 'Key')}><Copy size={12} /></button></div>
                 </div>
               ) : data.key ? (
-                <p style={{ margin: '.25rem 0 .5rem' }}><span className="mono">{data.key.prefix}…</span> <Pill tone="teal">active</Pill><div className="dim" style={{ fontSize: '.78rem' }}>issued {dateTime(data.key.createdAt)}</div></p>
+                <p style={{ margin: '.25rem 0 .5rem' }}><span className="mono">{data.key.prefix}…</span> <Pill tone="teal" title="This key works now. Only its first characters are shown here.">active</Pill><div className="dim" style={{ fontSize: '.78rem' }}>issued {dateTime(data.key.createdAt)}</div></p>
               ) : <p className="dim" style={{ fontSize: '.86rem' }}>No key yet.</p>}
               <div className="row" style={{ flexWrap: 'wrap' }}>
-                <button className="pbtn primary sm" disabled={busy === 'key'} onClick={() => void mint()}><KeyRound size={14} /> {data.key ? 'Make a new key' : 'Make a key'}</button>
-                {data.key && <button className="pbtn ghost sm" disabled={busy === 'key'} onClick={() => void revoke()}><Trash2 size={14} /> Revoke</button>}
+                <button className="pbtn primary sm" disabled={busy === 'key'} data-tip={data.key ? 'Issues a new key, shown once. The current key stops working at once.' : 'Creates a key. It is shown once, so copy it right away.'} onClick={() => void mint()}><KeyRound size={14} /> {data.key ? 'Make a new key' : 'Make a key'}</button>
+                {data.key && <button className="pbtn ghost sm" disabled={busy === 'key'} data-tip="Turns the key off for good. Anything using it stops working." onClick={() => void revoke()}><Trash2 size={14} /> Revoke</button>}
               </div>
             </div>
 
@@ -148,14 +149,14 @@ export function RetailerIntegrations() {
               <h3>Feed URLs</h3>
               <p className="dim" style={{ fontSize: '.84rem', margin: '.3rem 0 .6rem' }}>For tools that fetch a URL on a schedule. Put your key where it says <code>YOUR_KEY</code>; change <code>format=</code> to any layout above.</p>
               {[['Shipments (last 30 days)', data.feeds.shipments], ['One invoice', data.feeds.invoice], ['Catalog', data.feeds.catalog]].map(([label, u]) => (
-                <div key={label} style={{ marginBottom: '.6rem' }}><div className="between"><b style={{ fontSize: '.84rem' }}>{label}</b><button className="pbtn ghost xs" onClick={() => void copy(keyed(u!), 'URL')}><Copy size={12} /></button></div><code className="mono dim" style={{ fontSize: '.72rem', wordBreak: 'break-all' }}>{keyed(u!)}</code></div>
+                <div key={label} style={{ marginBottom: '.6rem' }}><div className="between"><b style={{ fontSize: '.84rem' }}>{label}</b><button className="pbtn ghost xs" data-tip="Copy this URL. Unless you just made a key, put your full key in place of the shortened one." onClick={() => void copy(keyed(u!), 'URL')}><Copy size={12} /></button></div><code className="mono dim" style={{ fontSize: '.72rem', wordBreak: 'break-all' }}>{keyed(u!)}</code></div>
               ))}
             </div>
 
             <div className="panel">
               <h3>API</h3>
               <p className="dim" style={{ fontSize: '.84rem', margin: '.3rem 0 .6rem' }}>JSON at <code className="mono">{data.apiBase}</code> with <code>Authorization: Bearer YOUR_KEY</code>: catalogs, your orders and invoices, shipments, and placing or replacing an order while a catalog is open.</p>
-              <Link to="/pos#api" className="pbtn soft sm">API reference</Link>
+              <Link to="/pos#api" className="pbtn soft sm" data-tip="Opens the API section of the public point-of-sale guide.">API reference</Link>
             </div>
             {data.deliveries.length === 0 && !data.webhook.url && !data.key && <Empty title="Nothing connected yet" body="Pick your POS above and start with a downloaded invoice; add a key or webhook when you want it automatic." />}
           </aside>
@@ -201,32 +202,32 @@ function LiveConnection({ pos, show }: { pos: string; show: (m: string, bad?: bo
   void pos;
   return (
     <div className="panel" style={{ borderColor: c ? 'var(--p-green)' : undefined }}>
-      <h3><Link2 size={18} style={{ verticalAlign: '-3px' }} /> Live connection {c ? <Pill tone={c.status === 'connected' ? 'green' : 'red'}>{c.status === 'connected' ? 'connected' : 'needs attention'}</Pill> : <Pill tone="slate">none</Pill>}</h3>
+      <h3><Link2 size={18} style={{ verticalAlign: '-3px' }} /> Live connection {c ? <Pill tone={c.status === 'connected' ? 'green' : 'red'} title={c.status === 'connected' ? 'Your store is linked. Use Test connection to check it now.' : 'The last attempt to reach your store failed. Read the message below, then test or reconnect.'}>{c.status === 'connected' ? 'connected' : 'needs attention'}</Pill> : <Pill tone="slate" title="No store is connected, so nothing is pushed. The import files below still work.">none</Pill>}</h3>
       {c ? (
         <>
           <p className="dim" style={{ fontSize: '.88rem', margin: '.3rem 0 .6rem' }}><b>{data.kinds.find((k) => k.key === c.kind)?.label ?? c.kind}</b> · {c.shop} · stock lands at <b>{c.locationName ?? 'no location picked'}</b>{c.lastSyncAt ? ` · last push ${dateTime(c.lastSyncAt)}` : ''}</p>
           {c.lastError && <div className="notice bad" style={{ marginBottom: '.6rem' }}>{c.lastError}</div>}
           <div className="row" style={{ flexWrap: 'wrap', gap: '.6rem' }}>
-            <label className="switch"><input type="checkbox" checked={c.syncShipments} disabled={busy !== null} onChange={(e) => void patch({ syncShipments: e.target.checked })} /> Receive shipped copies into stock</label>
-            <label className="switch"><input type="checkbox" checked={c.syncOrders} disabled={busy !== null} onChange={(e) => void patch({ syncOrders: e.target.checked })} /> Create titles when I order them (zero stock, for pre-orders)</label>
+            <label className="switch" data-tip="When a box ships, its copies are added to your store's stock automatically. Saved as soon as you switch it."><input type="checkbox" checked={c.syncShipments} disabled={busy !== null} onChange={(e) => void patch({ syncShipments: e.target.checked })} /> Receive shipped copies into stock</label>
+            <label className="switch" data-tip="When you place an order, its titles are created in your store with zero stock. Saved as soon as you switch it."><input type="checkbox" checked={c.syncOrders} disabled={busy !== null} onChange={(e) => void patch({ syncOrders: e.target.checked })} /> Create titles when I order them (zero stock, for pre-orders)</label>
           </div>
-          {locations.length > 1 && <div className="field" style={{ marginTop: '.6rem' }}><label>Where stock lands</label><select className="inp" value={c.locationId ?? ''} onChange={(e) => void patch({ locationId: e.target.value })}>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>}
+          {locations.length > 1 && <div className="field" style={{ marginTop: '.6rem' }}><label>Where stock lands<Help tip="The store location that receives the copies. Saved as soon as you pick." /></label><select className="inp" value={c.locationId ?? ''} onChange={(e) => void patch({ locationId: e.target.value })}>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>}
           <div className="row" style={{ marginTop: '.6rem', flexWrap: 'wrap' }}>
-            <button className="pbtn soft sm" disabled={busy !== null} onClick={() => void test()}><RefreshCw size={14} /> Test connection{locations.length ? '' : ' / list locations'}</button>
-            <button className="pbtn ghost sm" disabled={busy !== null} onClick={() => disconnect()}><Trash2 size={14} /> Disconnect</button>
+            <button className="pbtn soft sm" disabled={busy !== null} data-tip="Checks that your store still answers and refreshes its list of locations." onClick={() => void test()}><RefreshCw size={14} /> Test connection{locations.length ? '' : ' / list locations'}</button>
+            <button className="pbtn ghost sm" disabled={busy !== null} data-tip="Stops pushing to your store. Nothing already in the store is removed." onClick={() => disconnect()}><Trash2 size={14} /> Disconnect</button>
           </div>
         </>
       ) : (
         <>
           <p className="dim" style={{ fontSize: '.88rem', margin: '.3rem 0 .6rem' }}>Connect Lightspeed (or Shopify) and every shipment is received into your inventory on its own: product created if new (SKU = our catalog id, barcode = UPC, cost = your wholesale price), copies added when the box ships.</p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <select className="inp" style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{data.kinds.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select>
+            <select className="inp" style={{ width: 'auto' }} data-tip="Which system to connect. The steps below change with your choice." value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{data.kinds.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select>
           </div>
           {kind === 'shopify' && (
             <div style={{ marginTop: '.6rem' }}>
               <div className="field"><label>Store address</label><input className="inp" placeholder="my-shop.myshopify.com" value={f.shop} onChange={(e) => setF((x) => ({ ...x, shop: e.target.value }))} /></div>
-              {data.oauth.shopify && <div className="row" style={{ marginTop: '.6rem' }}><button className="pbtn primary sm" disabled={busy !== null || !f.shop.trim()} onClick={() => void oauth('shopify')}><Link2 size={14} /> Connect with Shopify</button><span className="dim" style={{ fontSize: '.8rem' }}>Approve our app in your Shopify admin; nothing to paste.</span></div>}
-              <div className="seg" style={{ marginTop: '.75rem' }}><button className={f.way === 'app' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, way: 'app' }))}>{data.oauth.shopify ? 'Or: an app you made' : 'An app you made'}</button><button className={f.way === 'token' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, way: 'token' }))}>Legacy access token</button></div>
+              {data.oauth.shopify && <div className="row" style={{ marginTop: '.6rem' }}><button className="pbtn primary sm" disabled={busy !== null || !f.shop.trim()} data-tip={!f.shop.trim() ? 'Enter your store address first.' : 'Sends you to your store admin to approve the connection, then back here.'} onClick={() => void oauth('shopify')}><Link2 size={14} /> Connect with Shopify</button><span className="dim" style={{ fontSize: '.8rem' }}>Approve our app in your Shopify admin; nothing to paste.</span></div>}
+              <div className="seg" style={{ marginTop: '.75rem' }}><button className={f.way === 'app' ? 'on' : ''} data-tip="Connect with the client id and secret of an app you created for your store." onClick={() => setF((x) => ({ ...x, way: 'app' }))}>{data.oauth.shopify ? 'Or: an app you made' : 'An app you made'}</button><button className={f.way === 'token' ? 'on' : ''} data-tip="Connect with an access token from an older custom app." onClick={() => setF((x) => ({ ...x, way: 'token' }))}>Legacy access token</button></div>
               {f.way === 'app' ? (
                 <>
                   <p className="dim" style={{ fontSize: '.8rem', margin: '.5rem 0' }}>In your Shopify Dev Dashboard create an app with scopes <code>write_products</code>, <code>write_inventory</code>, <code>read_locations</code>, install it on your store, then paste its client id and secret. We fetch 24-hour tokens from them as needed.</p>
@@ -238,27 +239,27 @@ function LiveConnection({ pos, show }: { pos: string; show: (m: string, bad?: bo
                   <div className="field"><label>Admin API access token</label><input className="inp mono" type="password" value={f.token} onChange={(e) => setF((x) => ({ ...x, token: e.target.value }))} /></div>
                 </>
               )}
-              <button className="pbtn primary sm" style={{ marginTop: '.6rem' }} disabled={busy !== null || !f.shop.trim() || (f.way === 'token' ? !f.token.trim() : !f.clientId.trim() || !f.clientSecret.trim())} onClick={() => void connect()}>Connect</button>
+              <button className="pbtn primary sm" style={{ marginTop: '.6rem' }} disabled={busy !== null || !f.shop.trim() || (f.way === 'token' ? !f.token.trim() : !f.clientId.trim() || !f.clientSecret.trim())} data-tip={!f.shop.trim() || (f.way === 'token' ? !f.token.trim() : !f.clientId.trim() || !f.clientSecret.trim()) ? 'Fill in every field above first.' : 'Checks the details with your store and saves the connection if it answers.'} onClick={() => void connect()}>Connect</button>
             </div>
           )}
           {kind === 'lightspeed_x' && (
             <div style={{ marginTop: '.6rem' }}>
               <p className="dim" style={{ fontSize: '.8rem', margin: '.3rem 0 .5rem' }}>In Lightspeed Retail (X-Series) go to Setup → Personal tokens (an admin, on the Plus plan) and make a token. Received copies go in as a supplier stock order marked received, with your cost.</p>
               <div className="form-grid"><div className="field"><label>Store address</label><input className="inp" placeholder="my-shop.retail.lightspeed.app" value={f.shop} onChange={(e) => setF((x) => ({ ...x, shop: e.target.value }))} /></div><div className="field"><label>Personal token</label><input className="inp mono" type="password" value={f.token} onChange={(e) => setF((x) => ({ ...x, token: e.target.value }))} /></div></div>
-              <button className="pbtn primary sm" style={{ marginTop: '.6rem' }} disabled={busy !== null || !f.shop.trim() || !f.token.trim()} onClick={() => void connect()}>Connect</button>
+              <button className="pbtn primary sm" style={{ marginTop: '.6rem' }} disabled={busy !== null || !f.shop.trim() || !f.token.trim()} data-tip={!f.shop.trim() || !f.token.trim() ? 'Enter the store address and token first.' : 'Checks the details with your store and saves the connection if it answers.'} onClick={() => void connect()}>Connect</button>
             </div>
           )}
           {kind === 'lightspeed_r' && (
             <div style={{ marginTop: '.6rem' }}>
-              {data.oauth.lightspeed_r ? <><p className="dim" style={{ fontSize: '.8rem', margin: '.3rem 0 .5rem' }}>Lightspeed R-Series only connects through an approved app: click, sign in to Lightspeed, allow inventory access.</p><button className="pbtn primary sm" disabled={busy !== null} onClick={() => void oauth('lightspeed_r')}><Link2 size={14} /> Connect with Lightspeed</button></> : <p className="dim" style={{ fontSize: '.84rem' }}>R-Series connects through an app we register with Lightspeed; it is not switched on yet. Use the Lightspeed item-import file meanwhile, or write to us.</p>}
+              {data.oauth.lightspeed_r ? <><p className="dim" style={{ fontSize: '.8rem', margin: '.3rem 0 .5rem' }}>Lightspeed R-Series only connects through an approved app: click, sign in to Lightspeed, allow inventory access.</p><button className="pbtn primary sm" disabled={busy !== null} data-tip="Sends you to your point-of-sale account to sign in and allow inventory access, then back here." onClick={() => void oauth('lightspeed_r')}><Link2 size={14} /> Connect with Lightspeed</button></> : <p className="dim" style={{ fontSize: '.84rem' }}>R-Series connects through an app we register with Lightspeed; it is not switched on yet. Use the Lightspeed item-import file meanwhile, or write to us.</p>}
             </div>
           )}
         </>
       )}
       {data.syncs.length > 0 && (
         <div className="scroll-x" style={{ marginTop: '.75rem' }}>
-          <table className="ptable"><thead><tr><th>When</th><th>What</th><th>Result</th></tr></thead><tbody>
-            {data.syncs.map((s) => <tr key={s.id}><td className="dim" style={{ whiteSpace: 'nowrap' }}>{dateTime(s.createdAt)}</td><td>{SYNC_WORDS[s.kind] ?? s.kind}{s.orderNumber ? <div className="mono dim" style={{ fontSize: '.74rem' }}>{s.orderNumber}</div> : null}</td><td>{s.succeeded ? <span className="row" style={{ gap: '.3rem', color: 'var(--p-green)' }}><CheckCircle2 size={14} /> {s.summary}</span> : <span className="row" style={{ gap: '.3rem', color: 'var(--p-magenta)' }}><XCircle size={14} /> {s.summary}</span>}{s.open && s.orderNumber && <div style={{ marginTop: '.3rem' }}><button className="pbtn soft xs" data-testid="pos-send-again" disabled={busy !== null} onClick={() => void again(s.orderNumber!)}><RefreshCw size={12} /> Send again</button> <span className="dim" style={{ fontSize: '.76rem' }}>We also try again every hour for three days. Nothing is counted twice.</span></div>}</td></tr>)}
+          <table className="ptable"><thead><tr><th>When</th><th data-tip="What was pushed: a shipped box, an order's titles or a connection test.">What</th><th data-tip="What your store answered. A failed push can be sent again from here.">Result</th></tr></thead><tbody>
+            {data.syncs.map((s) => <tr key={s.id}><td className="dim" style={{ whiteSpace: 'nowrap' }}>{dateTime(s.createdAt)}</td><td>{SYNC_WORDS[s.kind] ?? s.kind}{s.orderNumber ? <div className="mono dim" style={{ fontSize: '.74rem' }}>{s.orderNumber}</div> : null}</td><td>{s.succeeded ? <span className="row" style={{ gap: '.3rem', color: 'var(--p-green)' }}><CheckCircle2 size={14} /> {s.summary}</span> : <span className="row" style={{ gap: '.3rem', color: 'var(--p-magenta)' }}><XCircle size={14} /> {s.summary}</span>}{s.open && s.orderNumber && <div style={{ marginTop: '.3rem' }}><button className="pbtn soft xs" data-testid="pos-send-again" disabled={busy !== null} data-tip="Pushes this order to your point of sale again now. Titles already received are skipped." onClick={() => void again(s.orderNumber!)}><RefreshCw size={12} /> Send again</button> <span className="dim" style={{ fontSize: '.76rem' }}>We also try again every hour for three days. Nothing is counted twice.</span></div>}</td></tr>)}
           </tbody></table>
         </div>
       )}

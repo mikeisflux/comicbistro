@@ -12,6 +12,7 @@ import { api } from '../../api/client';
 import { withViewAs } from '../../lib/view-as';
 import { money, dateShort, FORMAT_LABELS, type PublicSettings } from '../../lib/pod';
 import { priceBasket } from '../../lib/wholesale';
+import { Help } from '../../components/Tips';
 import { CoverArt, DaysLeft, Drawer, Empty, Meter, Pill, Thumb, errText, useFlash, useLoad } from '../../components/pod/ui';
 
 interface Me { retailer: { id: string; name: string; tierOverride: number | null; creditCents: number; followedPartnerIds: string[] }; settings: PublicSettings; cycle: { id: string } | null; openCycles: { id: string; slug: string; name: string; catalogDate: string; focDate: string; inStoreDate: string }[] }
@@ -115,7 +116,7 @@ export function RetailerCatalog() {
       <div className="panel rise" style={{ textAlign: 'center', padding: '3rem 2rem', maxWidth: 640, margin: '2rem auto' }}>
         <CheckCircle2 size={48} style={{ color: 'var(--p-green)' }} /><h1 className="display-md" style={{ marginTop: '.75rem' }}>{placed.replaced ? 'Order updated' : 'Order placed'}</h1>
         <p className="dim" style={{ margin: '.5rem auto 1.5rem', maxWidth: '46ch' }}>{placed.number} · {basket.units} copies · {money(basket.subtotalCents)} at {basket.tier.tier.name}{placed.creditApplied ? ` · ${money(placed.creditApplied)} store credit applied` : ''}. Change it until final order cutoff; we invoice and print after that.</p>
-        <div className="row" style={{ justifyContent: 'center' }}><Link to={`/retailer/orders/${placed.number}`} className="pbtn primary">View the order</Link><button className="pbtn ghost" onClick={() => setPlaced(null)}>Keep editing</button></div>
+        <div className="row" style={{ justifyContent: 'center' }}><Link to={`/retailer/orders/${placed.number}`} className="pbtn primary">View the order</Link><button className="pbtn ghost" data-tip="Back to the catalog with your quantities. Saving again replaces the order." onClick={() => setPlaced(null)}>Keep editing</button></div>
       </div>
     );
   }
@@ -124,53 +125,53 @@ export function RetailerCatalog() {
     <>
       {node}
       <div className="ptop">
-        <div><div className="eyebrow">Order the catalog</div><h1>{c?.name ?? 'Catalog'}</h1>{c && <div className="row" style={{ marginTop: '.4rem' }}>{c.orderingOpen ? <Pill tone="green" live>Ordering open</Pill> : <Pill tone="amber">Ordering closed</Pill>}<DaysLeft to={c.focDate} /><span className="dim" style={{ fontSize: '.88rem' }}>FOC {dateShort(c.focDate)} · in store {dateShort(c.inStoreDate)} · {titles.length} titles</span>{data?.openOrder && <Pill tone="violet">your order {data.openOrder.number}</Pill>}</div>}</div>
+        <div><div className="eyebrow">Order the catalog</div><h1>{c?.name ?? 'Catalog'}</h1>{c && <div className="row" style={{ marginTop: '.4rem' }}>{c.orderingOpen ? <Pill tone="green" live title="You can place or change your order through the final order cutoff date.">Ordering open</Pill> : <Pill tone="amber" title="The final order cutoff has passed. Quantities can no longer be changed here.">Ordering closed</Pill>}<DaysLeft to={c.focDate} /><span className="dim" style={{ fontSize: '.88rem' }} data-tip="FOC is the final order cutoff, the last day to place or change an order. In store is when the books are due on shelves.">FOC {dateShort(c.focDate)} · in store {dateShort(c.inStoreDate)} · {titles.length} titles</span>{data?.openOrder && <Pill tone="violet" title="You already have an order for this catalog. Saving here replaces it.">your order {data.openOrder.number}</Pill>}</div>}</div>
         <div className="row">
-          {openCycles.length > 1 && <div className="seg">{openCycles.map((oc) => <button key={oc.id} className={(c?.id ?? '') === oc.id ? 'on' : ''} onClick={() => setParams({ cycle: oc.id })}>{oc.name}</button>)}</div>}
-          <button className="pbtn soft sm" onClick={() => setFast(true)}><Zap size={14} /> Fast entry</button>
-          <a href={withViewAs(c ? `/api/pod/retailer/catalog/${c.id}.csv` : '/api/pod/retailer/catalog.csv', 'retailer')} className="pbtn ghost sm"><Download size={14} /> Order sheet</a>
-          <label className="pbtn ghost sm" style={{ cursor: 'pointer' }}><Upload size={14} /> Upload sheet<input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.currentTarget.value = ''; }} /></label>
+          {openCycles.length > 1 && <div className="seg">{openCycles.map((oc) => <button key={oc.id} className={(c?.id ?? '') === oc.id ? 'on' : ''} data-tip="Switch to this catalog. Each catalog has its own order; quantities you have not saved are lost." onClick={() => setParams({ cycle: oc.id })}>{oc.name}</button>)}</div>}
+          <button className="pbtn soft sm" data-tip="Type or paste catalog ids or UPCs with quantities to fill your order quickly." onClick={() => setFast(true)}><Zap size={14} /> Fast entry</button>
+          <a href={withViewAs(c ? `/api/pod/retailer/catalog/${c.id}.csv` : '/api/pod/retailer/catalog.csv', 'retailer')} className="pbtn ghost sm" data-tip="Downloads this catalog as a spreadsheet with your prices. Fill in the Quantity column and upload it back."><Download size={14} /> Order sheet</a>
+          <label className="pbtn ghost sm" style={{ cursor: 'pointer' }} data-tip="Loads a filled order sheet (CSV). Its quantities replace those on screen; nothing is sent until you place the order."><Upload size={14} /> Upload sheet<input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.currentTarget.value = ''; }} /></label>
         </div>
       </div>
       {openCycles.length > 0 && (() => { const now = Date.now(); const within = (d: number) => openCycles.filter((oc) => { const t = new Date(oc.inStoreDate).getTime(); return t >= now && t <= now + d * 86_400_000; }).length; return (
         <div className="panel tight" style={{ marginBottom: '.75rem' }}>
-          <div className="between" style={{ marginBottom: '.4rem' }}><b style={{ fontSize: '.84rem' }}>Release planning</b><span className="dim" style={{ fontSize: '.78rem' }}>Catalogs by in-store date, so you can match how often you place orders.</span></div>
+          <div className="between" style={{ marginBottom: '.4rem' }}><b style={{ fontSize: '.84rem' }}>Release planning<Help tip="Counts of the catalogs open for ordering, grouped by how soon their books are due in store." /></b><span className="dim" style={{ fontSize: '.78rem' }}>Catalogs by in-store date, so you can match how often you place orders.</span></div>
           <div className="grid cols-4" style={{ gap: '.5rem' }}>
             {[['Open catalogs', openCycles.length, 'orderable now'], ['Landing this week', within(7), 'in store within 7 days'], ['Within a month', within(30), 'in store within 30 days'], ['All upcoming', openCycles.filter((oc) => new Date(oc.inStoreDate).getTime() >= now).length, 'every future release']].map(([l, n, h]) => <div key={l as string} style={{ padding: '.5rem .7rem', borderRadius: 10, background: 'var(--p-paper)', border: '1px solid var(--p-line)' }}><div className="dim" style={{ fontSize: '.7rem', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase' }}>{l}</div><div className="display-md mono">{n}</div><div className="dim" style={{ fontSize: '.74rem' }}>{h}</div></div>)}
           </div>
         </div>
       ); })()}
-      {!c ? <Empty title="No catalog is open" body="You'll get an email when the next one opens for ordering." action={<Link to="/retailer/downloads" className="pbtn ghost sm">Past catalogs</Link>} /> : (
+      {!c ? <Empty title="No catalog is open" body="You'll get an email when the next one opens for ordering." action={<Link to="/retailer/downloads" className="pbtn ghost sm" data-tip="Opens Downloads, where earlier catalogs and order sheets are kept.">Past catalogs</Link>} /> : (
         <div className="split" style={{ gridTemplateColumns: 'minmax(0, 1fr) 340px' }}>
           <div>
             <div className="panel tight" style={{ marginBottom: '.75rem' }}>
               <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <div style={{ position: 'relative', flex: '1 1 260px' }}><Search size={16} style={{ position: 'absolute', left: '.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--p-text-dim)' }} /><input className="inp" style={{ paddingLeft: '2.2rem' }} placeholder="Title, creator, catalog id, UPC…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+                <div style={{ position: 'relative', flex: '1 1 260px' }}><Search size={16} style={{ position: 'absolute', left: '.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--p-text-dim)' }} /><input className="inp" style={{ paddingLeft: '2.2rem' }} placeholder="Title, creator, catalog id, UPC…" data-tip="Searches title, series, writer, artist, cover artist, publisher, catalog id and UPC." value={q} onChange={(e) => setQ(e.target.value)} /></div>
                 <select className="inp" style={{ width: 'auto' }} value={publisher} onChange={(e) => setPublisher(e.target.value)}><option value="">All publishers</option>{publishers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
                 <select className="inp" style={{ width: 'auto' }} value={format} onChange={(e) => setFormat(e.target.value)}><option value="">All product types</option>{formats.map((f) => <option key={f} value={f}>{FORMAT_LABELS[f] ?? f}</option>)}</select>
-                <select className="inp" style={{ width: 'auto' }} value={released} onChange={(e) => setReleased(e.target.value)}><option value="">Released & upcoming</option><option value="upcoming">Upcoming</option><option value="released">Released</option></select>
-                <select className="inp" style={{ width: 'auto' }} value={availability} onChange={(e) => setAvailability(e.target.value)}><option value="">Any availability</option><option value="open">Ordering open</option><option value="reorder">Reorderable</option><option value="incentive">Incentive covers</option></select>
+                <select className="inp" style={{ width: 'auto' }} data-tip="Released means this catalog's in-store date has passed. Upcoming means it has not." value={released} onChange={(e) => setReleased(e.target.value)}><option value="">Released & upcoming</option><option value="upcoming">Upcoming</option><option value="released">Released</option></select>
+                <select className="inp" style={{ width: 'auto' }} data-tip="Narrow to titles the publisher marked reorderable, or to incentive covers." value={availability} onChange={(e) => setAvailability(e.target.value)}><option value="">Any availability</option><option value="open">Ordering open</option><option value="reorder">Reorderable</option><option value="incentive">Incentive covers</option></select>
                 <select className="inp" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)}>{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>Sort: {v.label}</option>)}</select>
-                <label className="switch"><input type="checkbox" checked={onlyFollowed} onChange={(e) => setOnlyFollowed(e.target.checked)} /> Followed publishers</label>
-                <label className="switch"><input type="checkbox" checked={onlyBasket} onChange={(e) => setOnlyBasket(e.target.checked)} /> In my order</label>
-                {(q || publisher || format || released || availability || onlyFollowed || onlyBasket) && <button className="pbtn ghost xs" onClick={() => { setQ(''); setPublisher(''); setFormat(''); setReleased(''); setAvailability(''); setOnlyFollowed(false); setOnlyBasket(false); }}>Reset</button>}
+                <label className="switch" data-tip="Show only titles from publishers you follow. Follow one from a title's detail panel."><input type="checkbox" checked={onlyFollowed} onChange={(e) => setOnlyFollowed(e.target.checked)} /> Followed publishers</label>
+                <label className="switch" data-tip="Show only titles that have a quantity entered."><input type="checkbox" checked={onlyBasket} onChange={(e) => setOnlyBasket(e.target.checked)} /> In my order</label>
+                {(q || publisher || format || released || availability || onlyFollowed || onlyBasket) && <button className="pbtn ghost xs" data-tip="Clears the search and every filter. Your quantities stay." onClick={() => { setQ(''); setPublisher(''); setFormat(''); setReleased(''); setAvailability(''); setOnlyFollowed(false); setOnlyBasket(false); }}>Reset</button>}
               </div>
             </div>
             <div className="panel flush scroll-x">
               {loading && !data ? <p className="dim" style={{ padding: '1.5rem' }}>Loading the catalog…</p> : (
                 <table className="ptable">
-                  <thead><tr><th></th><th>Title</th><th>Publisher</th><th className="num">Cover</th><th className="num">Your price</th><th style={{ textAlign: 'center' }}>Qty</th><th className="num">Line</th></tr></thead>
+                  <thead><tr><th></th><th data-tip="Click a title or its cover for the full details.">Title</th><th>Publisher</th><th className="num" data-tip="Cover price per copy.">Cover</th><th className="num" data-tip="Your wholesale price per copy at your current tier. It changes if your order moves to another tier.">Your price</th><th style={{ textAlign: 'center' }} data-tip="Copies to order. Leave blank for none.">Qty</th><th className="num" data-tip="Your price times the quantity.">Line</th></tr></thead>
                   <tbody>
                     {pageRows.map((t) => {
                       const unit = unitFor(t); const n = qty[t.listingId] ?? 0;
                       return (
                         <tr key={t.listingId} style={n ? { background: 'rgba(200,135,26,.07)' } : undefined}>
                           <td style={{ width: 46 }} className="click" onClick={() => setOpen(t)}><Thumb url={t.coverImageUrl} title={t.title} size={34} /></td>
-                          <td className="click" onClick={() => setOpen(t)}><b>{t.title}{t.issueNumber ? ` #${t.issueNumber}` : ''}</b>{t.followed && <Heart size={12} style={{ color: 'var(--p-magenta)', marginLeft: '.35rem', verticalAlign: '-1px' }} fill="currentColor" />}<div className="dim" style={{ fontSize: '.78rem' }}><span className="key">{t.catalogKey}</span> · {[t.coverDescription && !/^main/i.test(t.coverDescription) ? t.coverDescription : null, FORMAT_LABELS[t.format], t.pageCount ? `${t.pageCount}pp` : null, t.writer].filter(Boolean).join(' · ')}{t.incentiveRatio && <> · <Pill tone="rose">{t.incentiveRatio}</Pill></>}</div></td>
+                          <td className="click" onClick={() => setOpen(t)}><b>{t.title}{t.issueNumber ? ` #${t.issueNumber}` : ''}</b>{t.followed && <span data-tip="You follow this publisher."><Heart size={12} style={{ color: 'var(--p-magenta)', marginLeft: '.35rem', verticalAlign: '-1px' }} fill="currentColor" /></span>}<div className="dim" style={{ fontSize: '.78rem' }}><span className="key" data-tip="Catalog id. Use it in Fast entry and on order sheets.">{t.catalogKey}</span> · {[t.coverDescription && !/^main/i.test(t.coverDescription) ? t.coverDescription : null, FORMAT_LABELS[t.format], t.pageCount ? `${t.pageCount}pp` : null, t.writer].filter(Boolean).join(' · ')}{t.incentiveRatio && <> · <Pill tone="rose" title="Incentive cover. 1:10 means you may order one for every ten qualifying copies on the same order.">{t.incentiveRatio}</Pill></>}</div></td>
                           <td className="dim" style={{ fontSize: '.86rem' }}>{t.partner.name}</td>
                           <td className="num mono dim">{money(t.msrpCents)}</td>
                           <td className="num mono"><b>{money(unit)}</b></td>
-                          <td style={{ textAlign: 'center' }}><input className="inp qty mono" type="number" min={0} value={n || ''} placeholder="0" onChange={(e) => setQ1(t.listingId, Number(e.target.value))} disabled={!c.orderingOpen} aria-label={`Quantity for ${t.title}`} /></td>
+                          <td style={{ textAlign: 'center' }}><input className="inp qty mono" type="number" min={0} value={n || ''} placeholder="0" onChange={(e) => setQ1(t.listingId, Number(e.target.value))} disabled={!c.orderingOpen} data-tip={!c.orderingOpen ? 'Ordering for this catalog is closed.' : undefined} aria-label={`Quantity for ${t.title}`} /></td>
                           <td className="num mono">{n ? money(unit * n) : <span className="dim">—</span>}</td>
                         </tr>
                       );
@@ -179,29 +180,29 @@ export function RetailerCatalog() {
                   </tbody>
                 </table>
               )}
-              {pages > 1 && <div className="between" style={{ padding: '.6rem .9rem', borderTop: '1px solid var(--p-line)', fontSize: '.84rem' }}><span className="dim">Page {page} of {pages} · {shown.length} titles</span><span className="row"><button className="pbtn ghost xs" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /></button><button className="pbtn ghost xs" disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRight size={14} /></button></span></div>}
+              {pages > 1 && <div className="between" style={{ padding: '.6rem .9rem', borderTop: '1px solid var(--p-line)', fontSize: '.84rem' }}><span className="dim">Page {page} of {pages} · {shown.length} titles</span><span className="row"><button className="pbtn ghost xs" disabled={page <= 1} data-tip="Previous page" onClick={() => setPage(page - 1)}><ChevronLeft size={14} /></button><button className="pbtn ghost xs" disabled={page >= pages} data-tip="Next page" onClick={() => setPage(page + 1)}><ChevronRight size={14} /></button></span></div>}
             </div>
           </div>
           <aside className="sticky stack">
             <div className="panel accent">
-              <div className="between"><h3>Your order</h3>{data?.openOrder && <Pill tone="violet">{data.openOrder.number}</Pill>}</div>
-              <div className="display-md mono" style={{ marginTop: '.5rem' }}>{money(Math.max(0, basket.subtotalCents - couponCents - creditPreview))}</div>
+              <div className="between"><h3>Your order<Help tip="A running total of the quantities on screen. Nothing is sent until you place or update the order." /></h3>{data?.openOrder && <Pill tone="violet" title="Your saved order for this catalog. Updating replaces it.">{data.openOrder.number}</Pill>}</div>
+              <div className="display-md mono" style={{ marginTop: '.5rem' }} data-tip="Wholesale total after any coupon code and store credit. Shipping is not included.">{money(Math.max(0, basket.subtotalCents - couponCents - creditPreview))}</div>
               <div className="dim" style={{ fontSize: '.85rem' }}>{basket.units} copies · {money(basket.msrpSubtotalCents)} at cover · you save {money(basket.savingsCents)}{couponCents > 0 ? ` · ${money(couponCents)} code` : ''}{creditPreview > 0 ? ` · ${money(creditPreview)} store credit applied` : ''}</div>
               <div style={{ margin: '1rem 0 .5rem' }}>
-                <div className="between" style={{ fontSize: '.82rem', marginBottom: '.35rem' }}><b>{basket.tier.tier.name} · {Math.round(basket.tier.tier.discountBps / 100)}% off</b>{basket.tier.next && !basket.tier.forced && <span className="dim">{money(basket.tier.toNextCents)} more at cover → {basket.tier.next.name}</span>}</div>
+                <div className="between" style={{ fontSize: '.82rem', marginBottom: '.35rem' }} data-tip="Your tier follows the order's total at cover price. The bar shows progress toward the next tier."><b>{basket.tier.tier.name} · {Math.round(basket.tier.tier.discountBps / 100)}% off</b>{basket.tier.next && !basket.tier.forced && <span className="dim">{money(basket.tier.toNextCents)} more at cover → {basket.tier.next.name}</span>}</div>
                 <Meter value={basket.tier.progress} />
               </div>
               {serverProblems.length > 0 && <div className="notice warn" style={{ marginTop: '.75rem', fontSize: '.84rem' }}><div>{serverProblems.map((p, i) => <div key={i}>{p}</div>)}</div></div>}
-              <div className="field" style={{ marginTop: '.9rem' }}><label>Coupon code <span className="dim">optional</span></label><input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="CODE" />{couponState && coupon && <span className={couponState.ok ? 'hint' : 'err'} style={couponState.ok ? { color: '#065f46', fontWeight: 600 } : undefined}>{couponState.ok ? `−${money(couponState.discountCents)} applied` : couponState.reason}</span>}</div>
-              <div className="field" style={{ marginTop: '.6rem' }}><label>Your PO number <span className="dim">optional</span></label><input value={po} onChange={(e) => setPo(e.target.value)} /></div>
-              <div className="field" style={{ marginTop: '.6rem' }}><label>Notes for us</label><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-              <button className="pbtn hot block" style={{ marginTop: '1rem' }} disabled={!c.orderingOpen || !basket.units || busy || serverProblems.length > 0 || Boolean(coupon && couponState && !couponState.ok)} onClick={() => void place()}>{busy ? 'Placing…' : data?.openOrder ? 'Update my order' : 'Place order'}</button>
-              {basket.units > 0 && <button className="pbtn ghost xs block" style={{ marginTop: '.5rem' }} onClick={() => setQty({})}><Trash2 size={12} /> Clear</button>}
+              <div className="field" style={{ marginTop: '.9rem' }}><label>Coupon code <span className="dim">optional</span><Help tip="Checked as you type. A code comes off first; store credit then covers what is left." /></label><input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="CODE" />{couponState && coupon && <span className={couponState.ok ? 'hint' : 'err'} style={couponState.ok ? { color: '#065f46', fontWeight: 600 } : undefined}>{couponState.ok ? `−${money(couponState.discountCents)} applied` : couponState.reason}</span>}</div>
+              <div className="field" style={{ marginTop: '.6rem' }}><label>Your PO number <span className="dim">optional</span><Help tip="Your own purchase order reference. It is shown on the order." /></label><input value={po} onChange={(e) => setPo(e.target.value)} /></div>
+              <div className="field" style={{ marginTop: '.6rem' }}><label>Notes for us<Help tip="Anything our team should know about this order." /></label><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+              <button className="pbtn hot block" style={{ marginTop: '1rem' }} disabled={!c.orderingOpen || !basket.units || busy || serverProblems.length > 0 || Boolean(coupon && couponState && !couponState.ok)} data-tip={!c.orderingOpen ? 'Ordering for this catalog is closed.' : !basket.units ? 'Enter a quantity for at least one title first.' : serverProblems.length > 0 ? 'Fix the problems listed above first.' : coupon && couponState && !couponState.ok ? 'Fix or clear the coupon code first.' : data?.openOrder ? 'Replaces your saved order with these quantities. You can change it again until the final order cutoff.' : 'Sends your order. You can change it until the final order cutoff; it is invoiced after that.'} onClick={() => void place()}>{busy ? 'Placing…' : data?.openOrder ? 'Update my order' : 'Place order'}</button>
+              {basket.units > 0 && <button className="pbtn ghost xs block" style={{ marginTop: '.5rem' }} data-tip="Sets every quantity on screen to zero. A saved order is not changed until you update it." onClick={() => setQty({})}><Trash2 size={12} /> Clear</button>}
               <p className="dim" style={{ fontSize: '.76rem', marginTop: '.75rem' }}>{me?.settings.retailerTerms}</p>
             </div>
             {basket.lines.length > 0 && (
               <div className="panel tight"><b style={{ fontSize: '.84rem' }}>In this order</b>
-                {basket.lines.map((l) => <div key={l.title.listingId} className="between" style={{ fontSize: '.82rem', padding: '.3rem 0', borderBottom: '1px dashed var(--p-line)' }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.quantity} × {l.title.title}</span><span className="row" style={{ gap: '.4rem' }}><b className="mono">{money(l.totalCents)}</b><button className="pbtn ghost xs" style={{ padding: '.15rem' }} onClick={() => setQ1(l.title.listingId, 0)} aria-label="Remove"><X size={12} /></button></span></div>)}
+                {basket.lines.map((l) => <div key={l.title.listingId} className="between" style={{ fontSize: '.82rem', padding: '.3rem 0', borderBottom: '1px dashed var(--p-line)' }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.quantity} × {l.title.title}</span><span className="row" style={{ gap: '.4rem' }}><b className="mono">{money(l.totalCents)}</b><button className="pbtn ghost xs" style={{ padding: '.15rem' }} onClick={() => setQ1(l.title.listingId, 0)} aria-label="Remove" data-tip="Remove this title from the order."><X size={12} /></button></span></div>)}
               </div>
             )}
           </aside>
@@ -211,33 +212,33 @@ export function RetailerCatalog() {
       <Drawer open={fast} onClose={() => setFast(false)} title={<span className="row"><Zap size={18} /> Fast entry</span>}>
         <p className="dim" style={{ fontSize: '.9rem' }}>One line per title: the catalog id (or UPC) and the quantity. Paste from your spreadsheet or type.</p>
         <textarea className="inp mono" rows={12} value={fastText} onChange={(e) => setFastText(e.target.value)} placeholder={'SAV-92708 6\nSAV-92715, 3\n637609922145 x 10'} autoFocus />
-        <div className="row" style={{ marginTop: '.75rem' }}><button className="pbtn primary" onClick={applyFast} disabled={!fastText.trim()}>Add to my order</button><button className="pbtn ghost" onClick={() => setFast(false)}>Cancel</button></div>
+        <div className="row" style={{ marginTop: '.75rem' }}><button className="pbtn primary" onClick={applyFast} disabled={!fastText.trim()} data-tip={!fastText.trim() ? 'Type or paste at least one line first.' : 'Adds these quantities to what is already in your order. Lines that do not match a title are listed.'}>Add to my order</button><button className="pbtn ghost" onClick={() => setFast(false)}>Cancel</button></div>
       </Drawer>
 
       <Drawer open={Boolean(open)} onClose={() => setOpen(null)} title={open ? `${open.title}${open.issueNumber ? ` #${open.issueNumber}` : ''}` : ''} width={720}>
         {open && (() => { const t = open; const unit = unitFor(t); const n = qty[t.listingId] ?? 0; return (
           <>
-            <div className="row" style={{ marginBottom: '.75rem' }}>{t.publisherLogoUrl && <img src={t.publisherLogoUrl} alt="" style={{ height: 28, borderRadius: 6 }} />}<b>{t.partner.name}</b><span className="dim">{t.seriesName && t.seriesName !== t.title ? `${t.seriesName} · ` : ''}{t.coverDescription}{t.variantNumber ? ` · variant ${t.variantNumber}` : ''}</span><button className="pbtn ghost xs" onClick={() => void follow(t)}><Heart size={12} fill={t.followed ? 'currentColor' : 'none'} /> {t.followed ? 'Following' : 'Follow publisher'}</button></div>
+            <div className="row" style={{ marginBottom: '.75rem' }}>{t.publisherLogoUrl && <img src={t.publisherLogoUrl} alt="" style={{ height: 28, borderRadius: 6 }} />}<b>{t.partner.name}</b><span className="dim">{t.seriesName && t.seriesName !== t.title ? `${t.seriesName} · ` : ''}{t.coverDescription}{t.variantNumber ? ` · variant ${t.variantNumber}` : ''}</span><button className="pbtn ghost xs" data-tip={t.followed ? 'Stop following this publisher.' : 'Follow to see new titles from this publisher on your overview and to filter the catalog to them.'} onClick={() => void follow(t)}><Heart size={12} fill={t.followed ? 'currentColor' : 'none'} /> {t.followed ? 'Following' : 'Follow publisher'}</button></div>
             <div className="split" style={{ gridTemplateColumns: '220px 1fr' }}>
               <CoverArt url={t.coverImageUrl} title={t.title} className="cover-hero" />
               <div className="stack">
-                <div className="grid cols-2"><div className="panel tight"><div className="eyebrow">Cover price</div><div className="display-md mono">{money(t.msrpCents)}</div></div><div className="panel tight" style={{ background: 'rgba(124,92,255,.08)' }}><div className="eyebrow">Your wholesale</div><div className="display-md mono">{money(unit)}</div><div className="dim" style={{ fontSize: '.76rem' }}>{basket.tier.tier.name} · {Math.round(basket.tier.tier.discountBps / 100)}% off</div></div></div>
+                <div className="grid cols-2"><div className="panel tight"><div className="eyebrow">Cover price</div><div className="display-md mono">{money(t.msrpCents)}</div></div><div className="panel tight" style={{ background: 'rgba(124,92,255,.08)' }}><div className="eyebrow">Your wholesale<Help tip="Cover price less your current tier discount. It changes if your order moves to another tier." /></div><div className="display-md mono">{money(unit)}</div><div className="dim" style={{ fontSize: '.76rem' }}>{basket.tier.tier.name} · {Math.round(basket.tier.tier.discountBps / 100)}% off</div></div></div>
                 <dl className="spec panel tight">
                   <dt>Format</dt><dd>{FORMAT_LABELS[t.format] ?? t.format}</dd>
                   {t.ageRating && <><dt>Rating</dt><dd>{t.ageRating}</dd></>}
                   <dt>Size</dt><dd>{t.trimWidthIn && t.trimHeightIn ? `${t.trimWidthIn} × ${t.trimHeightIn} in` : '—'}</dd>
                   <dt>Pages</dt><dd>{t.pageCount ?? '—'} · {t.interiorColor === 'bw' ? 'black & white' : 'color'}</dd>
                   {t.writer && <><dt>Writer</dt><dd>{t.writer}</dd></>}{t.artist && <><dt>Artist</dt><dd>{t.artist}</dd></>}{t.coverArtist && <><dt>Cover artist</dt><dd>{t.coverArtist}</dd></>}
-                  <dt>FOC</dt><dd>{dateShort(c?.focDate)}</dd><dt>In store</dt><dd>{dateShort(c?.inStoreDate)}</dd>
-                  <dt>Catalog id</dt><dd><span className="key">{t.catalogKey}</span></dd>
+                  <dt data-tip="Final order cutoff: the last day to place or change an order for this catalog.">FOC</dt><dd>{dateShort(c?.focDate)}</dd><dt data-tip="The date the books are due on shelves.">In store</dt><dd>{dateShort(c?.inStoreDate)}</dd>
+                  <dt data-tip="Our id for this cover. Use it in Fast entry, on order sheets and in your point of sale.">Catalog id</dt><dd><span className="key">{t.catalogKey}</span></dd>
                   {t.upc && <><dt>UPC</dt><dd className="mono">{t.upc}</dd></>}
-                  {t.incentiveRatio && <><dt>Incentive</dt><dd>{t.incentiveRatio} per qualifying copies</dd></>}
-                  <dt>Fulfillment</dt><dd>{t.fulfillment === 'PARTNER_SHIPS' ? 'Ships from the publisher' : 'Ships from Comic Bistro'} · {t.reorderable ? 'reorderable' : 'no reorders'}</dd>
+                  {t.incentiveRatio && <><dt data-tip="An incentive cover is earned by ordering qualifying copies. 1:10 means one for every ten.">Incentive</dt><dd>{t.incentiveRatio} per qualifying copies</dd></>}
+                  <dt data-tip="Who ships this title to you: us, or the publisher directly.">Fulfillment</dt><dd>{t.fulfillment === 'PARTNER_SHIPS' ? 'Ships from the publisher' : 'Ships from Comic Bistro'} · {t.reorderable ? 'reorderable' : 'no reorders'}</dd>
                 </dl>
-                <div className="panel accent tight"><div className="row" style={{ justifyContent: 'space-between' }}><label className="lbl" style={{ margin: 0 }}>Quantity</label><input className="inp qty mono" type="number" min={0} value={n || ''} placeholder="0" onChange={(e) => setQ1(t.listingId, Number(e.target.value))} disabled={!c?.orderingOpen} /><b className="mono">{n ? money(unit * n) : ''}</b>{!c?.orderingOpen && <Pill tone="amber">FOC locked</Pill>}</div></div>
+                <div className="panel accent tight"><div className="row" style={{ justifyContent: 'space-between' }}><label className="lbl" style={{ margin: 0 }}>Quantity</label><input className="inp qty mono" type="number" min={0} value={n || ''} placeholder="0" onChange={(e) => setQ1(t.listingId, Number(e.target.value))} disabled={!c?.orderingOpen} /><b className="mono">{n ? money(unit * n) : ''}</b>{!c?.orderingOpen && <Pill tone="amber" title="The final order cutoff has passed, so the quantity cannot be changed.">FOC locked</Pill>}</div></div>
               </div>
             </div>
-            {(t.synopsis || t.description) && <div className="panel" style={{ marginTop: '1rem' }}><div className="eyebrow">Solicitation</div>{t.synopsis && <p style={{ fontSize: '1rem', lineHeight: 1.55 }}>{t.synopsis}</p>}{t.description && t.description !== t.synopsis && <p className="dim" style={{ whiteSpace: 'pre-wrap' }}>{t.description}</p>}</div>}
+            {(t.synopsis || t.description) && <div className="panel" style={{ marginTop: '1rem' }}><div className="eyebrow">Solicitation<Help tip="The publisher's description of this title for shops." /></div>{t.synopsis && <p style={{ fontSize: '1rem', lineHeight: 1.55 }}>{t.synopsis}</p>}{t.description && t.description !== t.synopsis && <p className="dim" style={{ whiteSpace: 'pre-wrap' }}>{t.description}</p>}</div>}
           </>
         ); })()}
       </Drawer>

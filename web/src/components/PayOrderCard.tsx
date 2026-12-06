@@ -155,8 +155,8 @@ export function PayOrderCard({ number, viewToken, totalCents, onPaid }: {
   return (
     <section id="pay" className="admin-card pay-order" data-testid="pay-order" aria-label="Pay for this order">
       <div className="spread" style={{ alignItems: 'baseline', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h3 style={{ margin: 0 }}>Pay {formatMoney(totalCents)}</h3>
-        <span className="muted" style={{ fontSize: '.85rem' }}>🔒 Secure payment · any major card · no account needed</span>
+        <h3 style={{ margin: 0 }} data-tip="The full amount due on this order.">Pay {formatMoney(totalCents)}</h3>
+        <span className="muted" style={{ fontSize: '.85rem' }} data-tip="Card details are typed into the card processor's secure form and are not stored by this site.">🔒 Secure payment · any major card · no account needed</span>
       </div>
       {result === 'paid' ? (
         <p style={{ margin: '.75rem 0 0', fontWeight: 600, color: '#166534' }}>Paid — thank you! Your confirmation is on its way by email.</p>
@@ -182,7 +182,7 @@ export function PayOrderCard({ number, viewToken, totalCents, onPaid }: {
           ) : starting ? (
             <p className="muted" style={{ margin: '.75rem 0 0' }}>Opening secure checkout…</p>
           ) : (
-            <button className="btn" style={{ marginTop: '1rem' }} onClick={() => void start()} data-testid="pay-start">
+            <button className="btn" style={{ marginTop: '1rem' }} onClick={() => void start()} data-testid="pay-start" data-tip={surface === 'redirect' ? 'Opens the secure checkout as a full page, then brings you back to this order.' : 'Opens the secure card form here on this page.'}>
               {error ? 'Try again' : surface === 'redirect' ? 'Continue to secure checkout' : `Pay ${formatMoney(totalCents)} by card`}
             </button>
           )}
