@@ -255,39 +255,43 @@ function Card({ c, onOpen, draggable }: { c: Contact; onOpen: (id: string) => vo
   );
 }
 
+const TABS: { key: Stage; label: string; hint: string }[] = [...STAGES, { key: 'lost' as Stage, label: 'Lost', hint: 'Not now. Set aside, and can be reopened' }];
+const TAB_PAGE = 60;
+
+/** One stage at a time, across the full width. The tabs are also where a dragged card is dropped. */
 function BoardView({ byStage, onOpen, onMove, onAdd }: { byStage: Map<Stage, Contact[]>; onOpen: (id: string) => void; onMove: (c: Contact, to: Stage) => void; onAdd: (s: Stage) => void }) {
   const [over, setOver] = useState<Stage | null>(null);
+  const [tab, setTab] = useState<Stage>(() => TABS.find((t) => (byStage.get(t.key) ?? []).length)?.key ?? 'lead');
   const [more, setMore] = useState<Record<string, number>>({});
   const all = useMemo(() => [...byStage.values()].flat(), [byStage]);
-  const drop = (to: Stage) => (e: DragEvent) => { e.preventDefault(); setOver(null); const c = all.find((x) => x.id === e.dataTransfer.getData('text/crm')); if (c) onMove(c, to); };
+  const drop = (to: Stage) => (e: DragEvent) => { e.preventDefault(); setOver(null); const c = all.find((x) => x.id === e.dataTransfer.getData('text/crm')); if (c && c.stage !== to) onMove(c, to); };
   const allow = (to: Stage) => (e: DragEvent) => { if (e.dataTransfer.types.includes('text/crm')) { e.preventDefault(); setOver(to); } };
-  const lost = byStage.get('lost') ?? [];
-  const order = (rows: Contact[]) => [...rows].sort((a, b) => Number(b.due) - Number(a.due) || (a.nextFollowUpAt ?? '9').localeCompare(b.nextFollowUpAt ?? '9') || b.updatedAt.localeCompare(a.updatedAt));
+  const rows = useMemo(() => [...(byStage.get(tab) ?? [])].sort((a, b) => Number(b.due) - Number(a.due) || (a.nextFollowUpAt ?? '9').localeCompare(b.nextFollowUpAt ?? '9') || b.updatedAt.localeCompare(a.updatedAt)), [byStage, tab]);
+  const now = TABS.find((t) => t.key === tab)!;
+  const cap = more[tab] ?? TAB_PAGE;
   return (
-    <>
-      <div className="crm-board" data-testid="crm-board">
-        {STAGES.map((s) => {
-          const rows = order(byStage.get(s.key) ?? []);
-          return (
-            <section key={s.key} className={`crm-col s-${s.key}${over === s.key ? ' over' : ''}${AUTO.has(s.key) ? ' auto' : ''}`} data-stage={s.key} onDragOver={allow(s.key)} onDragLeave={() => setOver((o) => (o === s.key ? null : o))} onDrop={drop(s.key)}>
-              <header>
-                <div><h3>{s.label} <span className="mono">{rows.length}</span></h3><p>{s.hint}</p></div>
-                {AUTO.has(s.key) ? <span className="crm-auto" title="This stage follows the real application; cards arrive here on their own."><Lock size={12} /></span> : s.key !== 'invited' && <button className="crm-col-add" onClick={() => onAdd(s.key)} aria-label={`Add a contact to ${s.label}`}><Plus size={15} /></button>}
-              </header>
-              <div className="crm-col-cards">
-                {rows.slice(0, more[s.key] ?? 25).map((c) => <Card key={c.id} c={c} onOpen={onOpen} draggable={c.canEdit && !AUTO.has(c.stage)} />)}
-                {rows.length > (more[s.key] ?? 25) && <button className="crm-more" onClick={() => setMore((m) => ({ ...m, [s.key]: (m[s.key] ?? 25) + 50 }))}>Show more <span className="mono">({(rows.length - (more[s.key] ?? 25)).toLocaleString()} left)</span></button>}
-                {!rows.length && <div className="crm-col-empty">{AUTO.has(s.key) ? (s.key === 'applied' ? 'Cards land here when an invited contact applies.' : 'Approved applicants land here.') : 'Drop a card here'}</div>}
-              </div>
-            </section>
-          );
-        })}
+    <div className="crm-board" data-testid="crm-board">
+      <div className="crm-tabs" role="tablist" aria-label="Pipeline stages">
+        {TABS.map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={`crm-tab s-${t.key}${tab === t.key ? ' on' : ''}${over === t.key ? ' over' : ''}`} data-stage={t.key} data-testid={`crm-tab-${t.key}`} onClick={() => setTab(t.key)} onDragOver={allow(t.key)} onDragLeave={() => setOver((o) => (o === t.key ? null : o))} onDrop={drop(t.key)}>
+            <span className="crm-tab-name">{AUTO.has(t.key) && <Lock size={11} />}{t.label}</span>
+            <span className="crm-tab-n mono">{(byStage.get(t.key) ?? []).length.toLocaleString()}</span>
+          </button>
+        ))}
       </div>
-      <section className={`crm-lost${over === 'lost' ? ' over' : ''}`} onDragOver={allow('lost')} onDragLeave={() => setOver(null)} onDrop={drop('lost')} data-stage="lost">
-        <header><h3>Lost <span className="mono">{lost.length}</span></h3><p>Not now. Drag a card here to set it aside, or back onto the board to reopen it.</p></header>
-        {!!lost.length && <div className="crm-lost-cards">{lost.slice(0, 12).map((c) => <Card key={c.id} c={c} onOpen={onOpen} draggable={c.canEdit} />)}</div>}
+      <section className={`crm-panel s-${tab}`} role="tabpanel" data-stage={tab}>
+        <header>
+          <div><h3>{now.label} <span className="mono">{rows.length.toLocaleString()}</span></h3><p>{now.hint}{AUTO.has(tab) ? '. This stage follows the real application; cards arrive here on their own.' : '. Drag a card onto a tab above to move it.'}</p></div>
+          {!AUTO.has(tab) && tab !== 'invited' && tab !== 'lost' && <button className="pbtn soft sm" onClick={() => onAdd(tab)}><Plus size={14} /> Add to {now.label}</button>}
+        </header>
+        {rows.length ? (
+          <div className="crm-panel-cards">
+            {rows.slice(0, cap).map((c) => <Card key={c.id} c={c} onOpen={onOpen} draggable={c.canEdit && !AUTO.has(c.stage)} />)}
+          </div>
+        ) : <div className="crm-col-empty">{tab === 'applied' ? 'Cards land here when an invited contact applies.' : tab === 'confirmed' ? 'Approved applicants land here.' : tab === 'lost' ? 'Nothing set aside.' : `Nobody is in ${now.label} yet.`}</div>}
+        {rows.length > cap && <button className="crm-more" onClick={() => setMore((m) => ({ ...m, [tab]: cap + TAB_PAGE }))}>Show more <span className="mono">({(rows.length - cap).toLocaleString()} left)</span></button>}
       </section>
-    </>
+    </div>
   );
 }
 
