@@ -3,7 +3,7 @@
  * staff approve into a Partner with a portal login) and comic shops (a
  * Retailer application staff approve into a wholesale account).
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Store, CheckCircle2, ArrowRight, FileText, X } from 'lucide-react';
 import { api } from '../../api/client';
@@ -44,6 +44,26 @@ export function PodApply() {
   );
 }
 
+/** What a manager's invitation link (?invite=…) carries: enough to fill the form in. */
+interface Invite { kind: string; company: string; contactName: string | null; email: string | null; phone: string | null; website: string | null; city: string | null; region: string | null; posSystem: string | null; invitedBy: string | null }
+function useInvite(kind: 'shop' | 'publisher', apply: (i: Invite) => void): { token: string | null; invite: Invite | null } {
+  const [params] = useSearchParams();
+  const token = params.get('invite');
+  const [invite, setInvite] = useState<Invite | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    let alive = true;
+    api.get<{ invite: Invite }>(`/pod/apply/invite/${encodeURIComponent(token)}`).then((r) => { if (alive && r.invite.kind === kind) { setInvite(r.invite); apply(r.invite); } }).catch(() => undefined);
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, kind]);
+  return { token, invite };
+}
+function InviteNote({ invite }: { invite: Invite | null }) {
+  if (!invite) return null;
+  return <div className="panel accent rise" style={{ marginBottom: '1rem' }} data-testid="invite-note"><b>Welcome, {invite.company}.</b> <span className="dim">{invite.invitedBy ? `${invite.invitedBy} invited you, so we` : 'We'} filled in what we already have. Check it, add the rest, and send it in.</span></div>;
+}
+
 function Done({ title, body, cta }: { title: string; body: string; cta?: { to: string; label: string } }) {
   return (
     <div className="panel rise" style={{ textAlign: 'center', padding: '3rem 2rem' }}>
@@ -66,6 +86,7 @@ function PublisherForm() {
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const { token: inviteToken, invite } = useInvite('publisher', (i) => setF((x) => ({ ...x, name: x.name || i.company, contactName: x.contactName || i.contactName || '', contactEmail: x.contactEmail || i.email || '', website: x.website || i.website || '' })));
   // The comic for the jury goes up as soon as it is chosen (in parts when it is large), ahead of the form.
   const [sample, setSample] = useState<{ id: string; name: string; size: number; pages: number | null } | null>(null);
   const [upPct, setUpPct] = useState<number | null>(null);
@@ -85,10 +106,12 @@ function PublisherForm() {
     if (upPct !== null) { setErr('Your PDF is still uploading. Give it a moment, then send the application.'); return; }
     if (!sample && f.sampleUrl.trim().length < 4) { setErr('Upload a PDF of one of your comics, or give us a link where we can read it.'); return; }
     setBusy(true);
-    try { await api.post('/pod/apply/publisher', { ...f, finishedIssues: Number(f.finishedIssues), sampleFileId: sample?.id ?? null, sampleFileName: sample?.name ?? null, sampleFilePages: sample?.pages ?? null }); setDone(true); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    try { await api.post('/pod/apply/publisher', { ...f, finishedIssues: Number(f.finishedIssues), sampleFileId: sample?.id ?? null, sampleFileName: sample?.name ?? null, sampleFilePages: sample?.pages ?? null, invite: inviteToken }); setDone(true); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   if (done) return <Done title="Application received" body="Our catalog is juried: the review team reads every application and not every title is accepted. We reply within two business days either way. If you're accepted you get a portal login by email." cta={{ to: '/catalog', label: 'Browse the catalog meanwhile' }} />;
   return (
+    <>
+    <InviteNote invite={invite} />
     <form onSubmit={submit} className="split wide-left">
       <div className="panel rise stack" style={{ gap: '1rem' }}>
         <div><h2 className="display-md">About your imprint</h2><p className="dim tight" style={{ fontSize: '.9rem' }}>Tell us who you are and show us the work. Applying is free and nothing here is binding.</p></div>
@@ -128,6 +151,7 @@ function PublisherForm() {
         <div className="panel"><h3>What you'll need</h3><ul style={{ margin: '.5rem 0 0', paddingLeft: '1.1rem', color: 'var(--p-text-dim)', fontSize: '.92rem', display: 'grid', gap: '.4rem' }}><li>Cover image (JPG/PNG) for the catalog</li><li>Cover and interior PDFs with 0.125" bleed</li><li>Cover price ({minPrice} minimum), page count, trim size</li><li>A UPC if you have one (we can work without)</li></ul><div className="row" style={{ marginTop: '.75rem', gap: '.4rem' }}><Link to="/file-prep" className="pbtn soft sm">File prep guide</Link><Link to="/file-check" className="pbtn soft sm">Check a PDF</Link></div></div>
       </aside>
     </form>
+    </>
   );
 }
 
@@ -147,15 +171,18 @@ function RetailerForm() {
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const { token: inviteToken, invite } = useInvite('shop', (i) => setF((x) => ({ ...x, name: x.name || i.company, contactName: x.contactName || i.contactName || '', contactEmail: x.contactEmail || i.email || '', phone: x.phone || i.phone || '', website: x.website || i.website || '', city: x.city || i.city || '', region: x.region || (i.region && i.region.length === 2 ? i.region.toUpperCase() : '') })));
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      await api.post('/pod/apply/retailer', { storefront, storeHours: f.storeHours, storefrontUrl: f.storefrontUrl, name: f.name, contactName: f.contactName, contactEmail: f.contactEmail, phone: f.phone, website: f.website, address: { line1: f.line1, line2: f.line2, city: f.city, region: f.region, postalCode: f.postalCode, country: 'US' }, resaleCertNumber: f.resaleCertNumber, resaleCertState: f.resaleCertState, message: f.message, posSystem: pos || null, posSystemOther: pos === 'other' ? posOther : '' });
+      await api.post('/pod/apply/retailer', { storefront, storeHours: f.storeHours, storefrontUrl: f.storefrontUrl, name: f.name, contactName: f.contactName, contactEmail: f.contactEmail, phone: f.phone, website: f.website, address: { line1: f.line1, line2: f.line2, city: f.city, region: f.region, postalCode: f.postalCode, country: 'US' }, resaleCertNumber: f.resaleCertNumber, resaleCertState: f.resaleCertState, message: f.message, posSystem: pos || null, posSystemOther: pos === 'other' ? posOther : '', invite: inviteToken });
       setDone(true);
     } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   if (done) return <Done title="Application received" body="We check shop applications within two business days, including that the shop is a physical store. Once you're approved you get a sign-in link by email and the current catalog opens to you at wholesale." cta={{ to: '/catalog', label: 'See the catalog' }} />;
   return (
+    <>
+    <InviteNote invite={invite} />
     <form onSubmit={submit} className="split wide-left">
       <div className="panel rise stack" style={{ gap: '1rem' }}>
         <div><h2 className="display-md">About your shop</h2><p className="dim tight" style={{ fontSize: '.9rem' }}>Where books ship, who to talk to, and your resale certificate if you have it handy.</p></div>
@@ -197,5 +224,6 @@ function RetailerForm() {
         <div className="panel"><h3>Discounts</h3><p className="dim tight" style={{ fontSize: '.92rem' }}>Set by the order's total at cover price: {tierSentence(landing?.settings.tiers)}. Every title in the order gets the same discount.</p></div>
       </aside>
     </form>
+    </>
   );
 }

@@ -6,10 +6,10 @@ import { DialogProvider, ToastProvider } from './admin/ui';
 import { GENERAL_KEYS, PERMISSIONS, can, canPath, permissionForPath, podOnly } from '../lib/permissions';
 
 /** Counts that mean "someone is waiting on you", shown as badges in the nav. */
-interface Waiting { inbox: number; pod: number; bugs: number; manager: boolean }
+interface Waiting { inbox: number; pod: number; bugs: number; manager: boolean; crm: number }
 
 function useWaiting(user: CurrentUser): Waiting {
-  const [w, setW] = useState<Waiting>({ inbox: 0, pod: 0, bugs: 0, manager: false });
+  const [w, setW] = useState<Waiting>({ inbox: 0, pod: 0, bugs: 0, manager: false, crm: 0 });
   const settings = can(user, 'settings');
   const email = can(user, 'email');
   const pod = can(user, 'pod');
@@ -17,13 +17,14 @@ function useWaiting(user: CurrentUser): Waiting {
     let alive = true;
     const tick = async () => {
       try {
-        const [e, p, b, mc] = await Promise.all([
+        const [e, p, b, mc, crm] = await Promise.all([
           email ? api.get<{ unread?: number }>('/admin/email/inbox/unread').catch(() => null) : null,
           pod ? api.get<{ counts: { toReview: number; retailersPending: number } }>('/admin/pod/overview').catch(() => null) : null,
           settings ? api.get<{ counts: { open: number } }>('/admin/sentinel?state=open').catch(() => null) : null,
           api.get<{ isManager: boolean }>('/admin/my-commission?from=2999-01-01').catch(() => null),
+          pod ? api.get<{ due: number }>('/admin/crm/summary').catch(() => null) : null,
         ]);
-        if (alive) setW({ inbox: e?.unread ?? 0, pod: (p?.counts.toReview ?? 0) + (p?.counts.retailersPending ?? 0), bugs: b?.counts.open ?? 0, manager: Boolean(mc?.isManager) });
+        if (alive) setW({ inbox: e?.unread ?? 0, pod: (p?.counts.toReview ?? 0) + (p?.counts.retailersPending ?? 0), bugs: b?.counts.open ?? 0, manager: Boolean(mc?.isManager), crm: crm?.due ?? 0 });
       } catch { /* badges are a convenience; never block the admin on them */ }
     };
     void tick();
@@ -124,6 +125,9 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('pod') && <Item to="/admin/pod/analytics">Analytics</Item>}
         {show('pod') && <Item to="/admin/pod/activity">Activity</Item>}
         {show('pod') && <Item to="/admin/pod/settings">Distribution settings</Item>}
+
+        {show('pod') && <div className="nav-group">Sales</div>}
+        {show('pod') && <Item to="/admin/crm" badge={waiting.crm}>CRM</Item>}
 
         {show('shop') && <div className="nav-group">Merch</div>}
         {show('shop') && <Item to="/admin/shop">Shop</Item>}

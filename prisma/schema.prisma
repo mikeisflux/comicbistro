@@ -1521,3 +1521,84 @@ model PayoutAccountAccess {
 
   @@index([accountId, createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// The managers' CRM (routes/admin/crm.ts): the shops and publishers a manager
+// is courting, before they have an account. Real world only; the demo sandbox
+// never reads these tables.
+// ---------------------------------------------------------------------------
+
+model CrmContact {
+  id          String   @id @default(cuid())
+  kind        String                       // shop | publisher
+  company     String                       // the shop's or publisher's name
+  contactName String?
+  role        String?                      // owner, buyer, editor...
+  email       String?
+  phone       String?
+  website     String?
+  city        String?
+  region      String?
+  country     String?
+  stage       String   @default("lead")    // lead | contacted | interested | invited | applied | confirmed | lost
+  priority    String   @default("normal")  // low | normal | high
+  source      String?                      // convention, referral, cold call, inbound, social...
+  posSystem   String?                      // shops: what register they run
+  tags        String[] @default([])
+  notes       String?
+  lostReason  String?
+  /// The manager working this contact (a User id); null = up for grabs.
+  ownerId     String?
+  nextFollowUpAt  DateTime?
+  lastContactedAt DateTime?
+  /// The invitation to apply: the link carries this token, so the application comes back to this contact.
+  inviteToken String?  @unique
+  invitedAt   DateTime?
+  /// What the contact turned into: a shop's application and account are one Retailer row;
+  /// a publisher applies with a PartnerApplication and becomes a Partner when approved.
+  retailerId    String?
+  applicationId String?
+  partnerId     String?
+  appliedAt     DateTime?
+  confirmedAt   DateTime?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  activities CrmActivity[]
+  tasks      CrmTask[]
+
+  @@index([ownerId, stage])
+  @@index([kind, stage])
+  @@index([nextFollowUpAt])
+  @@index([email])
+}
+
+model CrmActivity {
+  id        String     @id @default(cuid())
+  contact   CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String
+  kind      String                         // call | email | meeting | visit | text | note | stage
+  summary   String
+  outcome   String?                        // reached | voicemail | no_answer | replied | ...
+  at        DateTime   @default(now())
+  userId    String?
+  userName  String?
+  createdAt DateTime   @default(now())
+
+  @@index([contactId, at])
+}
+
+model CrmTask {
+  id        String      @id @default(cuid())
+  contact   CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String?
+  ownerId   String
+  title     String
+  dueAt     DateTime?
+  doneAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  @@index([ownerId, doneAt, dueAt])
+  @@index([contactId])
+}

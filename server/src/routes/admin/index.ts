@@ -17,6 +17,7 @@ import pod from './pod.js';
 import sentinel from './sentinel.js';
 import accounting, { managerDetail } from './accounting.js';
 import podPreflight from './pod-preflight.js';
+import crm from './crm.js';
 import { requireAdmin } from '../../middleware/auth.js';
 import { requirePermission } from '../../lib/permissions.js';
 
@@ -58,6 +59,8 @@ router.put('/my-payout-account', async (req, res) => {
   catch (e) { if (e instanceof PayoutInputError) return res.status(400).json({ error: e.message }); throw e; }
 });
 router.use('/accounting', requirePermission('accounting'), accounting);
+// The managers' CRM: the shops and publishers they are courting, from lead to confirmed applicant.
+router.use('/crm', requirePermission('pod'), crm);
 // Labels serve both the shop and Distribution; the router checks the permission per order.
 router.use('/shipping', shipping);
 // Preflight first: it has its own guard (pod OR preflight) and must not be

@@ -37,6 +37,8 @@ export function permissionForPath(path: string): PermissionKey | null {
   if (p.startsWith('settings') || p.startsWith('security')) return 'settings';
   if (p.startsWith('pod/preflight')) return 'preflight';
   if (p.startsWith('pod')) return 'pod';
+  // The managers' CRM rides on Distribution access.
+  if (p.startsWith('crm')) return 'pod';
   return null;
 }
 

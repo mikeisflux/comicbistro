@@ -282,5 +282,16 @@ Production: `/opt/comicbistro`, pm2 + nginx, `npm run deploy`.
   `DEMO-…` and catalog ids start `DEMO-`. A NEW TABLE THAT HOLDS BUSINESS DATA MUST GO IN `DEMO_MODELS` (with a `demo`
   column) OR `DEMO_VIA`, or its rows will show in both worlds; raw SQL is not narrowed, so do not use it on those
   tables. A database call is lazy, so wrap with `runInDemo` / `runAcrossWorlds`, never `store.run` directly.
+- The managers' CRM (`/admin/crm`, permission `pod`; `lib/crm.ts`, `routes/admin/crm.ts`, `web/src/pages/admin/Crm.tsx`,
+  `styles/crm.css`; `CrmContact`, `CrmActivity`, `CrmTask`) tracks the shops and publishers being courted. The pipeline
+  is lead → contacted → interested → invited → applied → confirmed, plus lost. The first four are set by hand; APPLIED
+  AND CONFIRMED ARE NEVER SET BY HAND: `reconcile` reads them from the real `Retailer` / `PartnerApplication` / `Partner`
+  rows on every read, and `crmApplicationChanged` (called from both `/apply` routes and the admin approve / decline
+  routes) moves the card and emails its owner at once. A contact is tied to its application by the invitation link
+  (`inviteToken`, `/apply?as=…&invite=…`, which also prefills the form through `GET /api/pod/apply/invite/:token`), or
+  failing that by email. A shop that applies through a manager's link is that manager's shop from the start
+  (`Retailer.managerSource = "crm"`, agreement 5.3), so rotation skips it; an email-only match credits nobody. Every
+  manager sees every contact; only the owner or an admin changes one, and an unowned contact goes to whoever works it
+  first. CRM tables are real-world only: they are not in `DEMO_MODELS` and are never read from inside the demo.
 - Never name the card processor anywhere a person can see; say "card processor". The default card fee is 2.9% + 30¢.
 - Wording: American spelling everywhere; "publisher", never "partner", anywhere a person can see.

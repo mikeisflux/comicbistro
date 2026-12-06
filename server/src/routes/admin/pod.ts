@@ -6,6 +6,7 @@
  */
 import pathMod from 'node:path';
 import { Router } from 'express';
+import { crmApplicationChanged } from '../../lib/crm.js';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
@@ -246,6 +247,7 @@ router.post('/publishers/applications/:appId/approve', async (req, res) => {
   const linked = !user.partnerId || user.partnerId === p.id;
   if (!user.partnerId) await prisma.user.update({ where: { id: user.id }, data: { partnerId: p.id } });
   const mail = linked ? await sendPartnerPortalInviteEmail(p.id, user.id) : { sent: false, to: user.email, error: 'that email already belongs to another publisher; invite a different address' };
+  void crmApplicationChanged({ kind: 'publisher', email: app.contactEmail, applicationId: app.id });
   await recordPodEvent('partner', p.id, 'publisher-approved', `Application approved; ${mail.sent ? `portal invite sent to ${mail.to}` : `invite not sent (${mail.error})`}`, actorOf(req));
   res.json({ publisher: await publisherView(p.id), mail });
 });
@@ -256,6 +258,7 @@ router.post('/publishers/applications/:appId/decline', async (req, res) => {
   if (!app) throw new HttpError(404, 'Application not found');
   if (app.status !== 'PENDING') throw new HttpError(400, 'Already decided');
   await prisma.partnerApplication.update({ where: { id: app.id }, data: { status: 'REJECTED', reviewerId: req.session?.sub ?? null, reviewNotes: body.note ?? null, reviewedAt: new Date() } });
+  void crmApplicationChanged({ kind: 'publisher', email: app.contactEmail, applicationId: app.id });
   const mail = body.email === false ? null : await sendApplicationDeclinedEmail({ email: app.contactEmail, name: app.contactName, org: app.name, kind: 'publisher', note: body.note ?? null });
   res.json({ ok: true, mail });
 });
@@ -712,6 +715,7 @@ router.post('/retailers/:id/approve', async (req, res) => {
     const m = await prisma.user.findUnique({ where: { id: dealtTo }, select: { firstName: true, lastName: true, email: true } });
     await recordPodEvent('retailer', r.id, 'manager', `Assigned to ${[m?.firstName, m?.lastName].filter(Boolean).join(' ') || m?.email} by rotation`, actorOf(req));
   }
+  void crmApplicationChanged({ kind: 'shop', email: r.contactEmail, retailerId: r.id });
   const mail = await sendRetailerApprovedEmail(r.id, userId);
   await recordPodEvent('retailer', r.id, 'approved', mail.sent ? `Welcome email sent to ${mail.to}` : `Approved; email not sent (${mail.error})`, actorOf(req));
   res.json({ retailer: await prisma.retailer.findUnique({ where: { id: r.id }, include: retailerInclude }), mail });
@@ -723,6 +727,7 @@ for (const [action, status] of [['suspend', 'SUSPENDED'], ['restore', 'ACTIVE'],
     const r = await prisma.retailer.update({ where: { id: String(req.params.id) }, data: { status } });
     // A declined or archived shop lets go of its logins, so the same people can apply again with a clean slate.
     if (status === 'ARCHIVED') await prisma.user.updateMany({ where: { retailerId: r.id }, data: { retailerId: null } });
+    void crmApplicationChanged({ kind: 'shop', email: r.contactEmail, retailerId: r.id });
     const mail = body.email === false ? null : await sendRetailerStatusEmail(r.id, action, body.note ?? null);
     await recordPodEvent('retailer', r.id, action, mail ? (mail.sent ? `Shop emailed (${mail.to})` : `Email failed (${mail.error})`) : null, actorOf(req));
     res.json({ retailer: await prisma.retailer.findUnique({ where: { id: r.id }, include: retailerInclude }), mail });

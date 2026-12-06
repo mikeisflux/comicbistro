@@ -6,6 +6,7 @@
  */
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { promises as fs } from 'node:fs';
+import { crmApplicationChanged, inviteView, invitingManager } from '../lib/crm.js';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
@@ -143,6 +144,13 @@ router.post('/apply/sample', sampleLimiter, (req, res, next) => {
   }
 });
 
+/** What an invitation link from the CRM prefills on the application form. */
+router.get('/apply/invite/:token', async (req, res) => {
+  const invite = await inviteView(String(req.params.token));
+  if (!invite) return res.status(404).json({ error: 'That invitation link is no longer in use. You can still apply below.' });
+  res.json({ invite });
+});
+
 router.post('/apply/publisher', applyLimiter, async (req, res) => {
   const body = z.object({ name: str(160), contactName: str(120), contactEmail: z.string().trim().email(), website: opt(200), titles: opt(2000), message: opt(4000), fulfillment: z.enum(['PRINTED_BY_US', 'PARTNER_SHIPS', 'BOTH']).optional(),
     // The jury needs these: how much is finished, and where to read it.
@@ -153,6 +161,8 @@ router.post('/apply/publisher', applyLimiter, async (req, res) => {
     sampleFileName: opt(200),
     sampleFilePages: z.coerce.number().int().min(1).max(5000).nullable().optional(),
     salesHistory: opt(2000),
+    // The invitation link a manager sent from the CRM, if this applicant came through one.
+    invite: opt(60),
   }).parse(req.body);
   const sample = body.sampleFileId ? await pendingSample(body.sampleFileId) : null;
   if (body.sampleFileId && !sample) throw new HttpError(400, 'We no longer have the PDF you uploaded. Please upload it again.');
@@ -169,6 +179,7 @@ router.post('/apply/publisher', applyLimiter, async (req, res) => {
     // If the move fails the application still stands; it just has no PDF attached.
     await claimSample(body.sampleFileId, app.id).catch(async () => { await prisma.partnerApplication.update({ where: { id: app.id }, data: { sampleFileName: null, sampleFileSize: null, sampleFilePages: null } }); });
   }
+  void crmApplicationChanged({ kind: 'publisher', email: app.contactEmail, applicationId: app.id, inviteToken: body.invite ?? null });
   void notifyStaffPublisherApplied(app.id);
   void sendPublisherApplicationReceivedEmail(app.id);
   res.status(201).json({ ok: true, id: app.id });
@@ -184,19 +195,25 @@ router.post('/apply/retailer', applyLimiter, async (req, res) => {
     storefront: z.boolean().optional(), storeHours: opt(300), storefrontUrl: opt(500),
     // What runs the register: decides which files or live link the shop is offered, and what we connect next.
     posSystem: z.enum(POS_SYSTEMS).nullable().optional(), posSystemOther: opt(120),
+    invite: opt(60),
   }).parse(req.body);
   if (!body.storefront) throw new HttpError(400, 'Wholesale accounts are for brick-and-mortar stores. Confirm that you run a physical shop open to the public at this address.');
   const existing = await prisma.retailer.findFirst({ where: { contactEmail: { equals: body.contactEmail, mode: 'insensitive' }, status: { not: 'ARCHIVED' } } });
   if (existing) throw new HttpError(409, 'There is already an application or account for that email. Sign in, or write to us.');
+  const invitedBy = await invitingManager(body.invite, 'shop');
   let slug = slugify(body.name);
   for (let i = 2; await prisma.retailer.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${slugify(body.name)}-${i}`;
-  const r = await prisma.retailer.create({ data: { slug, name: body.name, posSystem: body.posSystem ?? null, posSystemOther: body.posSystemOther ?? null, contactName: body.contactName, contactEmail: body.contactEmail.toLowerCase(), phone: body.phone ?? null, website: body.website ?? null, address: body.address, resaleCertNumber: body.resaleCertNumber ?? null, resaleCertState: body.resaleCertState ?? null, resaleCertStatus: body.resaleCertNumber ? 'submitted' : 'not_submitted', applicationMessage: body.message ?? null, storefront: true, storeHours: body.storeHours ?? null, storefrontUrl: body.storefrontUrl ?? null, status: 'PENDING' } });
+  const r = await prisma.retailer.create({ data: { slug, name: body.name, posSystem: body.posSystem ?? null, posSystemOther: body.posSystemOther ?? null, contactName: body.contactName, contactEmail: body.contactEmail.toLowerCase(), phone: body.phone ?? null, website: body.website ?? null, address: body.address, resaleCertNumber: body.resaleCertNumber ?? null, resaleCertState: body.resaleCertState ?? null, resaleCertStatus: body.resaleCertNumber ? 'submitted' : 'not_submitted', applicationMessage: body.message ?? null, storefront: true, storeHours: body.storeHours ?? null, storefrontUrl: body.storefrontUrl ?? null, status: 'PENDING',
+    // A shop that applies through a manager's invitation is that manager's shop (agreement 5.3), so rotation leaves it alone.
+    ...(invitedBy ? { managerId: invitedBy, managerSource: 'crm' } : {}) } });
   // A signed-in applicant is attached straight away, so the portal can say "in review" until approval.
   if (req.session?.sub) {
     const u = await prisma.user.findUnique({ where: { id: req.session.sub }, select: { retailerId: true, role: true } });
     if (u && !u.retailerId && u.role === 'CUSTOMER') await prisma.user.update({ where: { id: req.session.sub }, data: { retailerId: r.id } });
   }
   await recordPodEvent('retailer', r.id, 'applied', `${body.contactName} <${body.contactEmail}>`, null);
+  if (invitedBy) await recordPodEvent('retailer', r.id, 'manager', 'Applied through a manager\'s invitation; the shop is theirs', null);
+  void crmApplicationChanged({ kind: 'shop', email: r.contactEmail, retailerId: r.id, inviteToken: body.invite ?? null });
   void notifyStaffRetailerApplied(r.id);
   res.status(201).json({ ok: true, id: r.id });
 });
