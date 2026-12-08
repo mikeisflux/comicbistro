@@ -255,7 +255,7 @@ function toBody(f: Form) {
   };
 }
 
-export function ListingForm({ value, onChange, cycles, settings, disabled, admin, upcLocked }: { upcLocked?: boolean; value: Form; onChange: (f: Form) => void; cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate?: string; status?: string }[]; settings: PublicSettings | null; disabled?: boolean; admin?: boolean }) {
+export function ListingForm({ value, onChange, cycles, settings, disabled, admin, upcLocked, covers }: { covers?: { key: string; label: string }[]; upcLocked?: boolean; value: Form; onChange: (f: Form) => void; cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate?: string; status?: string }[]; settings: PublicSettings | null; disabled?: boolean; admin?: boolean }) {
   const set = <K extends keyof Form>(k: K) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
   const step = settings?.pageCountStep ?? 4;
   const pages = Number(value.pageCount);
@@ -270,7 +270,7 @@ export function ListingForm({ value, onChange, cycles, settings, disabled, admin
           <div className="field"><label>Issue / volume #</label><input value={value.issueNumber} onChange={set('issueNumber')} placeholder="4" /></div>
           <div className="field"><label>Cover description</label><input value={value.coverDescription} onChange={set('coverDescription')} placeholder="Main Cover · Cover B — Virgin" /><span className="hint">One listing per cover. Variants are their own listing.</span></div>
           <div className="field"><label>Format</label><select value={value.format} onChange={set('format')}>{Object.entries(FORMAT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-          <div className="field"><label>Series code <span className="dim">3–6 letters</span> <Help tip="A short code for the series, letters and numbers only. It is the first half of the catalog id shops order by." /></label><input value={value.seriesCode} onChange={(e) => onChange({ ...value, seriesCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) })} placeholder="SAV" /><span className="hint">Makes the catalog id: CODE-last five of the UPC.</span></div>
+          {admin && <div className="field"><label>Series code <span className="dim">3–6 letters</span> <Help tip="A short code for the series, letters and numbers only. It is the first half of the catalog id shops order by." /></label><input value={value.seriesCode} onChange={(e) => onChange({ ...value, seriesCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) })} placeholder="SAV" /><span className="hint">Makes the catalog id: CODE-last five of the UPC.</span></div>}
           <div className="field"><label>UPC / ISBN <Help tip="The barcode number printed on this cover. Every cover needs its own number." /></label><input value={value.upc} onChange={set('upc')} placeholder="9798995292708" disabled={disabled || upcLocked} readOnly={upcLocked} />{upcLocked && <span className="hint">One of our barcodes: release it from the Barcode card before changing the UPC.</span>}</div>
           <div className="field"><label>Series type</label><select value={value.seriesType} onChange={set('seriesType')}><option value="ongoing">Ongoing</option><option value="limited">Limited series</option><option value="one_shot">One-shot</option><option value="collection">Collection / trade</option></select></div>
           <div className="field"><label>Age rating</label><select value={value.ageRating} onChange={set('ageRating')}><option value="">—</option>{AGE_RATINGS.map((a) => <option key={a}>{a}</option>)}</select></div>
@@ -310,7 +310,9 @@ export function ListingForm({ value, onChange, cycles, settings, disabled, admin
         <div className="form-grid" style={{ marginTop: '.75rem' }}>
           <div className="field span-2"><label>Catalog cycle <Help tip="The catalog this title is offered in. Only catalogs still taking listings can be picked." /></label><select value={value.cycleId} onChange={set('cycleId')}><option value="">— choose a catalog —</option>{cycles.map((c) => <option key={c.id} value={c.id}>{c.name} · listings due {dateShort(c.catalogDate)}{c.inStoreDate ? ` · in shops ${dateShort(c.inStoreDate)}` : ""}{c.status && !['DRAFT', 'OPEN'].includes(c.status) ? ' · published' : ''}</option>)}</select><span className="hint">{cycles.length === 0 ? 'No catalog is taking listings right now. Save your draft and write to us; we will open the next one.' : 'Pick the quarter you want this book offered in. You need one before you can send the listing for review. The other two boxes below are only for incentive covers; leave them empty otherwise.'}</span></div>
           <div className="field"><label>Retailer incentive ratio <span className="dim">optional</span></label><input value={value.incentiveRatio} onChange={set('incentiveRatio')} placeholder="1:10" /><span className="hint">For incentive covers: one free per 10 copies of the qualifying cover.</span></div>
-          <div className="field"><label>Qualifying catalog id <span className="dim">optional</span></label><input value={value.incentiveQualifierKey} onChange={set('incentiveQualifierKey')} placeholder="SAV-92708" /><span className="hint">Leave blank to use the main cover of the same issue.</span></div>
+          {admin || !covers
+            ? <div className="field"><label>Qualifying catalog id <span className="dim">optional</span></label><input value={value.incentiveQualifierKey} onChange={set('incentiveQualifierKey')} placeholder="SAV-92708" /><span className="hint">Leave blank to use the main cover of the same issue.</span></div>
+            : <div className="field"><label>Cover shops must order <span className="dim">optional</span> <Help tip="For an incentive cover: the cover a shop has to order to earn this one." /></label><select value={value.incentiveQualifierKey} onChange={set('incentiveQualifierKey')}><option value="">The main cover of the same issue</option>{covers.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}{value.incentiveQualifierKey && !covers.some((c) => c.key === value.incentiveQualifierKey) && <option value={value.incentiveQualifierKey}>{value.incentiveQualifierKey}</option>}</select></div>}
           <label className="switch span-2" data-tip="Leave on to let shops order more copies after this catalog cycle is over."><input type="checkbox" checked={value.reorderable} onChange={(e) => onChange({ ...value, reorderable: e.target.checked })} /> Shops may reorder after this cycle</label>
           {admin && <div className="field span-2"><label>Catalog id override <span className="dim">staff only</span></label><input className="mono" value={value.catalogKey} onChange={(e) => onChange({ ...value, catalogKey: e.target.value.toUpperCase() })} placeholder="SAV-92708" /><span className="hint">Blank keeps the derived id. Shops type this to order; change it only before the listing is live.</span></div>}
         </div>
@@ -328,6 +330,7 @@ export function PublisherListingEdit() {
   const { data, reload } = useLoad<{ listing: Listing; events: PodEvent[]; sales: { units: number; wholesaleCents: number }; editable: boolean; fee?: ListingFeeView | null }>(isNew ? null : `/pod/publisher/listings/${id}`, [id]);
   // The listing's own cycle stays in the picker even after it closes to new listings.
   const ownCycle = data?.listing?.cycle?.id ?? null;
+  const { data: mine } = useLoad<{ listings: Listing[] }>('/pod/publisher/listings');
   const { data: cyc } = useLoad<{ cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate?: string; status?: string }[] }>(`/pod/publisher/cycles${ownCycle ? `?include=${encodeURIComponent(ownCycle)}` : ''}`, [ownCycle]);
   const [form, setForm] = useState<Form>(blank);
   const [busy, setBusy] = useState<string | null>(null);
@@ -380,7 +383,7 @@ export function PublisherListingEdit() {
         <div>
           <Link to="/publisher/listings" className="pbtn ghost xs" style={{ marginBottom: '.5rem' }}><ArrowLeft size={14} /> Listings</Link>
           <h1>{isNew ? 'New listing' : l ? `${l.title}${l.issueNumber ? ` #${l.issueNumber}` : ''}` : '…'}</h1>
-          {l && <div className="row" style={{ marginTop: '.4rem' }}><StatusPill status={l.status} /><span className="key" data-tip="Catalog id, made from the series code and the last five digits of the UPC. Shops use it to order.">{l.catalogKey}</span>{l.cycle && <span className="dim" style={{ fontSize: '.88rem' }}>{l.cycle.name}</span>}</div>}
+          {l && <div className="row" style={{ marginTop: '.4rem' }}><StatusPill status={l.status} /><span className="key" data-tip="Catalog id. We assign it; shops use it to order.">{l.catalogKey}</span>{l.cycle && <span className="dim" style={{ fontSize: '.88rem' }}>{l.cycle.name}</span>}</div>}
         </div>
         <div className="row">
           {!isNew && l && (l.status === 'DRAFT' || l.status === 'CHANGES_REQUESTED') && <button className="pbtn glow" disabled={!readyToSubmit || busy !== null || dirty} title={dirty ? 'Save first' : !readyToSubmit ? (!l.cycle ? (me?.openCycle ? 'Pick the catalog cycle in the form first' : 'No catalog is open for new listings yet. Finish the draft; submit when the next one opens.') : l.missingFiles.length ? `Still missing: ${l.missingFiles.join(', ')}` : 'Finish the details and files first') : 'Sends the listing to staff for review. Its details lock until it is approved or sent back.'} onClick={() => void act('submit', 'Sent for review. We will email you.')}><Send size={16} /> Submit for review</button>}
@@ -402,7 +405,7 @@ export function PublisherListingEdit() {
         ))}
       </div>
       <div className="split">
-        <form onSubmit={save} className="listing-form"><ListingForm value={form} onChange={change} cycles={cyc?.cycles ?? []} settings={me?.settings ?? null} disabled={!editable} upcLocked={Boolean(l?.barcode)} /></form>
+        <form onSubmit={save} className="listing-form"><ListingForm value={form} onChange={change} cycles={cyc?.cycles ?? []} settings={me?.settings ?? null} disabled={!editable} upcLocked={Boolean(l?.barcode)} covers={(mine?.listings ?? []).filter((x) => x.id !== l?.id).map((x) => ({ key: x.catalogKey, label: `${x.title}${x.issueNumber ? ` #${x.issueNumber}` : ''}${x.coverDescription ? ` · ${x.coverDescription}` : ''}` }))} /></form>
         <aside className="stack sticky">
           {!isNew && l && (
             <>

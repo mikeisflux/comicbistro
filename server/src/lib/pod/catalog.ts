@@ -40,6 +40,27 @@ export function deriveCatalogKey(input: { seriesCode?: string | null; upc?: stri
   return `${t}-${Date.now().toString(36).slice(-5).toUpperCase()}`;
 }
 
+/**
+ * The series code is ours to set, never the publisher's. A book joins the code its series
+ * already has; a new series gets one made from its title ("Savage Wonders" → SAVW), with a
+ * number added when another series already holds it.
+ */
+export async function seriesCodeFor(partnerId: string, title: string, seriesName?: string | null, exceptId?: string): Promise<string> {
+  const name = (seriesName || title).trim();
+  const same = await prisma.listing.findFirst({
+    where: { partnerId, seriesCode: { not: null }, ...(exceptId ? { id: { not: exceptId } } : {}), OR: [{ seriesName: { equals: name, mode: 'insensitive' } }, { title: { equals: name, mode: 'insensitive' } }] },
+    orderBy: { createdAt: 'asc' }, select: { seriesCode: true },
+  });
+  if (same?.seriesCode) return same.seriesCode;
+  const words = name.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !['THE', 'A', 'AN', 'OF', 'AND'].includes(w));
+  const base = (words.length <= 1 ? (words[0] ?? 'BOOK').slice(0, 5) : words[0]!.slice(0, 3) + words.slice(1).map((w) => w[0]).join('')).slice(0, 6) || 'BOOK';
+  for (let i = 1; i < 500; i++) {
+    const code = i === 1 ? base : `${base}${i}`;
+    if (!(await prisma.listing.findFirst({ where: { seriesCode: code }, select: { id: true } }))) return code;
+  }
+  return `${base}${Date.now().toString(36).slice(-4).toUpperCase()}`;
+}
+
 export async function uniqueCatalogKey(wanted: string, exceptId?: string, skip = 0): Promise<string> {
   // A sandbox title cannot see real catalog ids, so it keeps to its own prefix and never takes one.
   if (inDemo() && !wanted.startsWith('DEMO-')) wanted = `DEMO-${wanted}`;

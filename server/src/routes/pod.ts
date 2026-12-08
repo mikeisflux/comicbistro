@@ -21,7 +21,7 @@ import { requireAuth } from '../middleware/auth.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { ListingStatusKey } from '../lib/pod/catalog.js';
 import { getPodSettings, publicPodSettings } from '../lib/pod/settings.js';
-import { CYCLE_STATUS_LABELS, FORMATS, LISTING_STATUS_LABELS, PARTNER_EDITABLE, cancelRetailerOrder, currentPublisherCycle, currentRetailerCycle, cycleItems, cycleOrderingOpen, deriveCatalogKey, moveListingCycle, priceRetailerBasket, reconcileRunPrinting, setListingStatus, uniqueCatalogKey } from '../lib/pod/catalog.js';
+import { CYCLE_STATUS_LABELS, FORMATS, LISTING_STATUS_LABELS, PARTNER_EDITABLE, cancelRetailerOrder, currentPublisherCycle, currentRetailerCycle, cycleItems, cycleOrderingOpen, deriveCatalogKey, seriesCodeFor, moveListingCycle, priceRetailerBasket, reconcileRunPrinting, setListingStatus, uniqueCatalogKey } from '../lib/pod/catalog.js';
 import { listingInclude, loadListing, presentListing, presentPublicListing } from '../lib/pod/present.js';
 import { UPLOAD_TYPES, csvUpload, deleteListingFile, isFileKind, listingUpload, requireUploadType, restoreListingFileVersion, storeListingFile, storePublisherAsset, listingFile } from '../lib/pod/files.js';
 import { assignBarcode, barcodeSvg, normalizeBarcode } from '../lib/pod/barcodes.js';
@@ -382,6 +382,8 @@ partner.post('/listings', async (req, res) => {
     const c = await prisma.catalogCycle.findUnique({ where: { id: body.cycleId } });
     if (!c || !c.publisherOpen || !['DRAFT', 'OPEN'].includes(c.status)) throw new HttpError(400, 'That catalog is not open to new listings');
   }
+  // The series code and the catalog id are ours to set; whatever the form sent is ignored.
+  body.seriesCode = await seriesCodeFor(partnerId(req), body.title, body.seriesName);
   const catalogKey = await uniqueCatalogKey(deriveCatalogKey(body));
   const l = await prisma.listing.create({ data: { ...(body as Prisma.ListingUncheckedCreateInput), partnerId: partnerId(req), catalogKey, title: body.title, createdById: req.session!.sub } });
   await recordPodEvent('listing', l.id, 'created', 'Created by the publisher', actorOf(req));
@@ -405,6 +407,8 @@ partner.patch('/listings/:id', async (req, res) => {
     const c = await prisma.catalogCycle.findUnique({ where: { id: body.cycleId } });
     if (!c || !c.publisherOpen || !['DRAFT', 'OPEN'].includes(c.status)) throw new HttpError(400, 'That catalog is not open to new listings');
   }
+  // The publisher never sets the series code: a listing keeps the one it has, or is given one now.
+  body.seriesCode = l.seriesCode ?? await seriesCodeFor(l.partnerId, body.title ?? l.title, body.seriesName ?? l.seriesName, l.id);
   const { cycleId: toCycleId, ...rest } = body;
   if (toCycleId !== undefined && toCycleId !== l.cycleId) await moveListingCycle(l.id, toCycleId);
   await prisma.listing.update({ where: { id: l.id }, data: rest as Prisma.ListingUncheckedUpdateInput });
