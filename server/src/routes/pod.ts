@@ -49,6 +49,7 @@ const router = Router();
 const str = (max = 500) => z.string().trim().max(max);
 const opt = (max = 500) => str(max).nullable().optional();
 const num = z.coerce.number();
+const ROBOT_MSG = 'That does not look like a real business or contact name. Check the form, or write to us and we will set you up.';
 const applyLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
 
 // ---------------------------------------------------------------------------
@@ -165,6 +166,7 @@ router.post('/apply/publisher', applyLimiter, async (req, res) => {
     // The invitation link a manager sent from the CRM, if this applicant came through one.
     invite: opt(60),
   }).parse(req.body);
+  if (robotNames(body.name, body.contactName)) throw new HttpError(400, ROBOT_MSG);
   const sample = body.sampleFileId ? await pendingSample(body.sampleFileId) : null;
   if (body.sampleFileId && !sample) throw new HttpError(400, 'We no longer have the PDF you uploaded. Please upload it again.');
   if (!sample && !(body.sampleUrl && body.sampleUrl.length >= 4)) throw new HttpError(400, 'Upload a PDF of one of your comics, or give us a link where we can read it.');
@@ -206,6 +208,7 @@ router.post('/apply/retailer', applyLimiter, async (req, res) => {
     posSystem: z.enum(POS_SYSTEMS).nullable().optional(), posSystemOther: opt(120),
     invite: opt(60),
   }).parse(req.body);
+  if (robotNames(body.name, body.contactName, body.address.city, body.address.line1)) throw new HttpError(400, ROBOT_MSG);
   if (!body.storefront) throw new HttpError(400, 'Wholesale accounts are for brick-and-mortar stores. Confirm that you run a physical shop open to the public at this address.');
   const existing = await prisma.retailer.findFirst({ where: { contactEmail: { equals: body.contactEmail, mode: 'insensitive' }, status: { not: 'ARCHIVED' } } });
   if (existing) throw new HttpError(409, 'There is already an application or account for that email. Sign in, or write to us.');

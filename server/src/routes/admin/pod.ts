@@ -8,6 +8,7 @@ import pathMod from 'node:path';
 import { Router } from 'express';
 import { crmApplicationChanged } from '../../lib/crm.js';
 import { z } from 'zod';
+import { robotNames } from '../../lib/signup-guard.js';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -650,6 +651,22 @@ const retailerBody = z.object({
 });
 
 const retailerInclude = { manager: { select: { id: true, firstName: true, lastName: true, email: true } }, members: { select: { id: true, email: true, firstName: true, lastName: true, lastLoginAt: true, passwordSetAt: true } }, resaleCert: { select: { id: true, url: true, originalName: true } }, _count: { select: { orders: true } } } satisfies Prisma.RetailerInclude;
+
+// Applications typed by form-filling robots: gibberish names, never approved, never ordered.
+async function junkRetailers() {
+  const rows = await prisma.retailer.findMany({ where: { status: { in: ['PENDING', 'ARCHIVED'] }, orders: { none: {} } }, select: { id: true, name: true, contactName: true, contactEmail: true, address: true } });
+  return rows.filter((r) => robotNames(r.name, r.contactName, (r.address as { city?: string } | null)?.city));
+}
+router.get('/retailers/meta/junk', async (_req, res) => { const rows = await junkRetailers(); res.json({ count: rows.length, sample: rows.slice(0, 8).map((r) => r.name) }); });
+router.post('/retailers/meta/junk/delete', async (_req, res) => {
+  const ids = (await junkRetailers()).map((r) => r.id);
+  if (ids.length) {
+    await prisma.user.updateMany({ where: { retailerId: { in: ids } }, data: { retailerId: null } });
+    await prisma.crmContact.updateMany({ where: { retailerId: { in: ids } }, data: { retailerId: null } }).catch(() => null);
+    await prisma.retailer.deleteMany({ where: { id: { in: ids } } });
+  }
+  res.json({ deleted: ids.length });
+});
 
 router.get('/retailers', async (req, res) => {
   const status = String(req.query.status ?? '');

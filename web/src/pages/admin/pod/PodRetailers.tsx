@@ -10,6 +10,7 @@ import { api } from '../../../api/client';
 import { statusWord, money, dateShort, RETAILER_STATUS, type PodEvent, type PublicSettings } from '../../../lib/pod';
 import { Avatar, Drawer, Empty, Events, Kpi, Pill, TonePill, errText, useFlash, useLoad } from '../../../components/pod/ui';
 import { useOverview } from './PodLayout';
+import { useConfirm } from '../../../components/admin/ui';
 import { Help } from '../../../components/Tips';
 
 const SHOP_TIP: Record<string, string> = {
@@ -78,6 +79,15 @@ export function PodRetailers() {
   const { data: st } = useLoad<{ settings: PublicSettings }>('/admin/pod/settings');
   const { reloadOverview } = useOverview();
   const [creating, setCreating] = useState(false);
+  // Applications typed by robots (random letters for a shop name): counted here, removed in one click.
+  const confirm = useConfirm();
+  const [junk, setJunk] = useState<{ count: number; sample: string[] } | null>(null);
+  const loadJunk = () => void api.get<{ count: number; sample: string[] }>('/admin/pod/retailers/meta/junk').then(setJunk).catch(() => undefined);
+  useEffect(loadJunk, []);
+  const clearJunk = async () => {
+    if (!junk || !(await confirm({ title: `Remove ${junk.count} robot application${junk.count === 1 ? '' : 's'}?`, body: `These have random letters for a shop or contact name, were never approved and never ordered. For example: ${junk.sample.slice(0, 3).join(', ')}. This cannot be undone.`, confirmLabel: 'Remove them', danger: true }))) return;
+    await api.post('/admin/pod/retailers/meta/junk/delete', {}); loadJunk(); reload(); reloadOverview();
+  };
   const counts = data?.counts ?? {};
   return (
     <>
@@ -88,6 +98,12 @@ export function PodRetailers() {
         </div>
         <div className="row"><div className="search"><Search size={15} /><input className="inp" placeholder="Shop, contact, email…" value={q} onChange={(e) => setQ(e.target.value)} /></div><button data-tip="Add a shop by hand, without an application." className="pbtn primary sm" onClick={() => setCreating(true)}><Plus size={14} /> New retailer</button></div>
       </div>
+      {!!junk?.count && (
+        <div className="notice warn" style={{ marginBottom: '1rem', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }} data-testid="junk-shops">
+          <span><b>{junk.count} application{junk.count === 1 ? ' looks' : 's look'} like a robot filled it in.</b> Random letters for the shop and contact name, no orders.</span>
+          <button className="pbtn sm" onClick={() => void clearJunk()} data-testid="junk-shops-remove" data-tip="Deletes these applications for good after you confirm.">Remove them</button>
+        </div>
+      )}
       <div className="panel flush scroll-x">
         {!data ? <p className="dim" style={{ padding: '1.5rem' }}>Loading…</p> : data.retailers.length === 0 ? <div style={{ padding: '1.5rem' }}><Empty title="No retailers here" body="Shops apply from the public page; staff can add one by hand." /></div> : (
           <table className="ptable"><thead><tr><th>Shop</th><th>Contact</th><th>Where</th><th data-tip="A tier fixed on the account, or by order when each order's size sets the discount.">Tier</th><th data-tip="Where the shop's resale certificate stands.">Resale cert</th><th className="num">Orders</th><th className="num" data-tip="Wholesale total of the shop's orders.">Wholesale</th><th>Status</th></tr></thead><tbody>
