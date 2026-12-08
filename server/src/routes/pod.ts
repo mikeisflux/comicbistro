@@ -4,6 +4,7 @@
  *   /partner: a publisher's listings, files, purchase orders and statements
  *   /retailer: a shop's catalog at wholesale, basket preview, orders, CSV
  */
+import { borrowInterior, coversOf, editableSiblingIds, shareInterior, syncShared } from '../lib/pod/covers.js';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { promises as fs } from 'node:fs';
 import { crmApplicationChanged, crmInfoRequest, inviteView, invitingManager } from '../lib/crm.js';
@@ -395,8 +396,7 @@ partner.post('/listings', async (req, res) => {
 partner.get('/listings/:id', async (req, res) => {
   const l = await ownListing(req);
   const sold = await prisma.orderItem.aggregate({ where: { listingId: l.id, order: { status: { notIn: ['CANCELLED', 'REFUNDED'] } } }, _sum: { quantity: true, totalCents: true } });
-  const others = await prisma.listing.findMany({ where: otherCoversWhere(l), orderBy: { createdAt: 'asc' }, select: { id: true, catalogKey: true, coverDescription: true, upc: true, status: true, coverImage: { select: { url: true } } } });
-  const variants = others.map((o) => ({ id: o.id, catalogKey: o.catalogKey, coverDescription: o.coverDescription, upc: o.upc, status: o.status, statusLabel: LISTING_STATUS_LABELS[o.status as ListingStatusKey], coverImageUrl: o.coverImage?.url ?? null }));
+  const variants = await coversOf(l);
   res.json({ variants, maxVariants: MAX_VARIANT_COVERS, listing: presentListing(l, 'partner'), fee: await feeForListing(l), events: await podEvents('listing', l.id), sales: { units: sold._sum.quantity ?? 0, wholesaleCents: sold._sum.totalCents ?? 0 }, editable: PARTNER_EDITABLE.has(l.status as never) });
 });
 
@@ -414,8 +414,11 @@ partner.patch('/listings/:id', async (req, res) => {
   // The publisher never sets the series code: a listing keeps the one it has, or is given one now.
   body.seriesCode = l.seriesCode ?? await seriesCodeFor(l.partnerId, body.title ?? l.title, body.seriesName ?? l.seriesName, l.id);
   const { cycleId: toCycleId, ...rest } = body;
-  if (toCycleId !== undefined && toCycleId !== l.cycleId) await moveListingCycle(l.id, toCycleId);
+  // the other covers of this issue carry the same story details and go in the same catalog
+  const siblings = await editableSiblingIds(l);
+  if (toCycleId !== undefined && toCycleId !== l.cycleId) { await moveListingCycle(l.id, toCycleId); for (const sid of siblings) await moveListingCycle(sid, toCycleId).catch(() => undefined); }
   await prisma.listing.update({ where: { id: l.id }, data: rest as Prisma.ListingUncheckedUpdateInput });
+  await syncShared(siblings, rest);
   // The catalog id follows the series code and UPC while the listing is
   // still the publisher's to shape — and only when those actually changed
   // and the result is the real SERIESCODE-last5(UPC) form, never a fresh
@@ -437,7 +440,7 @@ partner.patch('/listings/:id', async (req, res) => {
 
 partner.post('/listings/:id/duplicate', async (req, res) => {
   const l = await ownListing(req);
-  const body = z.object({ coverDescription: opt(200), upc: opt(20) }).parse(req.body ?? {});
+  const body = z.object({ coverDescription: opt(200), upc: opt(20), msrpCents: num.int().min(0).max(1_000_000).optional(), coverArtist: opt(200), incentiveRatio: opt(20) }).parse(req.body ?? {});
   if ((await prisma.listing.count({ where: otherCoversWhere(l) })) >= MAX_VARIANT_COVERS) throw new HttpError(409, `An issue can have up to ${MAX_VARIANT_COVERS} variant covers, and this one already does.`);
   const upc = body.upc?.trim() || null;
   if (upc && (await prisma.listing.findFirst({ where: { upc, status: { not: 'ARCHIVED' } }, select: { id: true } }))) throw new HttpError(409, 'Another cover already uses that UPC. Every cover needs its own.');
@@ -446,13 +449,26 @@ partner.post('/listings/:id/duplicate', async (req, res) => {
   const coverDescription = body.coverDescription || `Variant of ${l.coverDescription ?? 'Main Cover'}`;
   const srcCycle = l.cycleId ? await prisma.catalogCycle.findUnique({ where: { id: l.cycleId }, select: { status: true, publisherOpen: true } }) : null;
   const cycleStillOpen = srcCycle ? srcCycle.publisherOpen && ['DRAFT', 'OPEN'].includes(srcCycle.status) : false;
-  const copy = await prisma.listing.create({ data: { ...(rest as Prisma.ListingUncheckedCreateInput), cycleId: cycleStillOpen ? l.cycleId : null, upc, coverDescription, variantNumber: null, catalogKey: await uniqueCatalogKey(deriveCatalogKey({ seriesCode: l.seriesCode, upc, title: l.title })), status: 'DRAFT', inventoryUnits: 0, inventoryDamaged: 0, createdById: req.session!.sub } });
-  await recordPodEvent('listing', copy.id, 'created', `Duplicated from ${catalogKey} as a variant`, actorOf(req));
+  const copy = await prisma.listing.create({ data: { ...(rest as Prisma.ListingUncheckedCreateInput), cycleId: cycleStillOpen ? l.cycleId : null, upc, coverDescription, variantNumber: null, msrpCents: body.msrpCents ?? l.msrpCents, coverArtist: body.coverArtist ?? l.coverArtist, incentiveRatio: body.incentiveRatio ?? null, incentiveQualifierKey: body.incentiveRatio ? catalogKey : null, catalogKey: await uniqueCatalogKey(deriveCatalogKey({ seriesCode: l.seriesCode, upc, title: l.title })), status: 'DRAFT', inventoryUnits: 0, inventoryDamaged: 0, createdById: req.session!.sub } });
+  await shareInterior(l.id, [copy.id]);
+  await recordPodEvent('listing', copy.id, 'created', `Added as another cover of ${catalogKey}`, actorOf(req));
   res.status(201).json({ listing: presentListing((await loadListing(copy.id))!, 'partner') });
 });
 
-partner.post('/listings/:id/submit', async (req, res) => {
+/** Removes a cover the publisher has not sent yet. Its files go with it. */
+partner.delete('/listings/:id', async (req, res) => {
   const l = await ownListing(req);
+  if (!PARTNER_EDITABLE.has(l.status as never)) throw new HttpError(400, 'Only a draft can be removed. Ask us to take down a listing that has been reviewed.');
+  if (await prisma.orderItem.count({ where: { listingId: l.id } })) throw new HttpError(409, 'Shops have ordered this cover, so it cannot be removed.');
+  if ((l as { barcode?: unknown }).barcode) throw new HttpError(400, 'This cover carries one of our barcodes; release it first.');
+  for (const f of l.files) await deleteListingFile(f.id, actorOf(req)).catch(() => undefined);
+  try { await prisma.listing.delete({ where: { id: l.id } }); } catch { throw new HttpError(409, 'This cover has history attached, so it cannot be removed. Ask us to take it down.'); }
+  res.json({ ok: true });
+});
+
+partner.post('/listings/:id/submit', async (req, res) => {
+  let l = await ownListing(req);
+  if (await borrowInterior(l)) l = await ownListing(req);
   if (!PARTNER_EDITABLE.has(l.status as never)) throw new HttpError(400, 'This listing is already in review');
   const problems: string[] = [];
   if (!l.title) problems.push('a title');
@@ -501,6 +517,7 @@ partner.post('/listings/:id/files', listingFile, async (req, res) => {
   if (!req.file) throw new HttpError(400, 'No file received');
   if (!PARTNER_EDITABLE.has(l.status as never) && kind !== 'extra' && kind !== 'marketing' && !(l.status === 'APPROVED' || l.status === 'SCHEDULED' || l.status === 'LIVE')) { await discard(); throw new HttpError(400, 'This listing is in review; files can be replaced once it is approved or sent back'); }
   const { row, preflight } = await storeListingFile({ listingId: l.id, kind, file: req.file, actor: actorOf(req), uploaderId: req.session!.sub });
+  if (kind === 'interior') await shareInterior(l.id, await editableSiblingIds(l));
   if ((l.status === 'APPROVED' || l.status === 'SCHEDULED' || l.status === 'LIVE') && (kind === 'cover' || kind === 'interior')) {
     await prisma.productionOrder.updateMany({ where: { listingId: l.id, status: { in: ['FILES_NEEDED', 'APPROVED'] } }, data: { status: 'PREFLIGHT' } });
   }
