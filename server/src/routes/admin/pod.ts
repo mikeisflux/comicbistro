@@ -9,6 +9,7 @@ import { Router } from 'express';
 import { crmApplicationChanged } from '../../lib/crm.js';
 import { z } from 'zod';
 import { robotNames } from '../../lib/signup-guard.js';
+import { deleteSample } from '../../lib/application-samples.js';
 import { prisma } from '../../db.js';
 import { HttpError } from '../../middleware/error.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -251,6 +252,26 @@ router.post('/publishers/applications/:appId/approve', async (req, res) => {
   void crmApplicationChanged({ kind: 'publisher', email: app.contactEmail, applicationId: app.id });
   await recordPodEvent('partner', p.id, 'publisher-approved', `Application approved; ${mail.sent ? `portal invite sent to ${mail.to}` : `invite not sent (${mail.error})`}`, actorOf(req));
   res.json({ publisher: await publisherView(p.id), mail });
+});
+
+// Delete an application for good, with the PDF it came with. An approved one became a publisher, so it stays.
+async function removeApplications(ids: string[]) {
+  await prisma.crmContact.updateMany({ where: { applicationId: { in: ids } }, data: { applicationId: null } });
+  await prisma.partnerApplication.deleteMany({ where: { id: { in: ids } } });
+  for (const id of ids) await deleteSample(id).catch(() => undefined);
+}
+async function junkApplications() {
+  const rows = await prisma.partnerApplication.findMany({ where: { platform: 'publisher', status: { not: 'APPROVED' } }, select: { id: true, name: true, contactName: true } });
+  return rows.filter((r) => robotNames(r.name, r.contactName));
+}
+router.get('/publishers/applications/junk', async (_req, res) => { const rows = await junkApplications(); res.json({ count: rows.length, sample: rows.slice(0, 8).map((r) => r.name) }); });
+router.post('/publishers/applications/junk/delete', async (_req, res) => { const ids = (await junkApplications()).map((r) => r.id); if (ids.length) await removeApplications(ids); res.json({ deleted: ids.length }); });
+router.delete('/publishers/applications/:appId', async (req, res) => {
+  const app = await prisma.partnerApplication.findUnique({ where: { id: String(req.params.appId) }, select: { id: true, status: true } });
+  if (!app) throw new HttpError(404, 'Application not found');
+  if (app.status === 'APPROVED') throw new HttpError(409, 'This application was approved and became a publisher. Archive the publisher instead.');
+  await removeApplications([app.id]);
+  res.json({ ok: true });
 });
 
 router.post('/publishers/applications/:appId/decline', async (req, res) => {

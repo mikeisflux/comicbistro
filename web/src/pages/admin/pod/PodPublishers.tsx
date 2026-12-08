@@ -79,6 +79,19 @@ export function PodPublishers() {
     if (note === null) return; setBusy(a.id);
     try { if (approve) { const r = await api.post<{ mail: { sent: boolean; to?: string; error?: string } }>(`/admin/pod/publishers/applications/${a.id}/approve`, { commissionBps: note ? Math.round(Number(note) * 100) : null }); show(r.mail.sent ? `Approved · invite sent to ${r.mail.to}` : `Approved · invite failed: ${r.mail.error}`); } else { await api.post(`/admin/pod/publishers/applications/${a.id}/decline`, { note }); show('Declined'); } await Promise.all([reload(), reloadApps()]); void reloadOverview(); } catch (e) { show(errText(e), true); } finally { setBusy(null); }
   };
+  const removeApp = async (a: Application) => {
+    if (!window.confirm(`Delete the application from ${a.name} completely? This cannot be undone.`)) return;
+    setBusy(a.id);
+    try { await api.del(`/admin/pod/publishers/applications/${a.id}`); show('Deleted'); await reloadApps(); loadJunk(); void reloadOverview(); } catch (e) { show(errText(e), true); } finally { setBusy(null); }
+  };
+  // Applications typed by robots (random letters for a name): counted here, removed in one click.
+  const [junk, setJunk] = useState<{ count: number; sample: string[] } | null>(null);
+  const loadJunk = () => void api.get<{ count: number; sample: string[] }>('/admin/pod/publishers/applications/junk').then(setJunk).catch(() => undefined);
+  useEffect(loadJunk, []);
+  const clearJunk = async () => {
+    if (!junk || !window.confirm(`Remove ${junk.count} robot application${junk.count === 1 ? '' : 's'}? For example: ${junk.sample.slice(0, 3).join(', ')}. This cannot be undone.`)) return;
+    try { await api.post('/admin/pod/publishers/applications/junk/delete', {}); show('Removed'); await reloadApps(); loadJunk(); void reloadOverview(); } catch (e) { show(errText(e), true); }
+  };
   return (
     <>
       {node}
@@ -99,16 +112,22 @@ export function PodPublishers() {
             </tbody></table>
           )}
         </div>
-      ) : (
+      ) : (<>
+        {!!junk?.count && (
+          <div className="notice warn" style={{ marginBottom: '1rem', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }} data-testid="junk-apps">
+            <span><b>{junk.count} application{junk.count === 1 ? ' looks' : 's look'} like a robot filled it in.</b> Random letters for the imprint and contact name.</span>
+            <button className="pbtn sm" onClick={() => void clearJunk()} data-testid="junk-apps-remove" data-tip="Deletes these applications for good after you confirm.">Remove them</button>
+          </div>
+        )}
         <div className="panel flush">
           {!apps ? <p className="dim" style={{ padding: '1.5rem' }}>Loading…</p> : apps.applications.length === 0 ? <div style={{ padding: '1.5rem' }}><Empty title="No publisher applications" body="They come from the public Distribution page." /></div> : (
             <table className="ptable"><thead><tr><th>Imprint</th><th>Contact</th><th data-tip="Finished issues, the sample comic or link, the sales track record and the applicant's message.">Message</th><th>Applied</th><th>Status</th><th></th></tr></thead><tbody>
-              {apps.applications.map((a) => <tr key={a.id}><td><b>{a.name}</b>{a.website && <div className="dim" style={{ fontSize: '.76rem' }}>{a.website}</div>}{a.partner && <div style={{ fontSize: '.76rem' }}><Link to={`/admin/pod/publishers/${a.partner.id}`}>→ {a.partner.name}</Link></div>}</td><td>{a.contactName}<div className="dim" style={{ fontSize: '.76rem' }}>{a.contactEmail}</div></td><td style={{ fontSize: '.84rem', whiteSpace: 'pre-wrap', maxWidth: 360 }}><div><b>{a.finishedIssues ?? '?'}</b> finished issue{a.finishedIssues === 1 ? '' : 's'}{a.finishedIssues != null && a.finishedIssues < 2 ? <span style={{ color: 'var(--p-red, #b42318)' }}> · under the 2 to 3 we look for</span> : null}</div>{a.sampleFileName && <div style={{ margin: '.25rem 0' }}><button data-tip="Read the PDF the applicant sent, here in the browser. Only staff can open it." type="button" className="pbtn glow xs" data-testid="read-sample" onClick={() => setReading(a)}><Eye size={12} /> Read the comic</button> <span className="dim" style={{ fontSize: '.76rem' }}>{a.sampleFileName}{a.sampleFilePages ? ` · ${a.sampleFilePages} pages` : ''}{a.sampleFileSize ? ` · ${(a.sampleFileSize / 1024 / 1024).toFixed(1)} MB` : ''}</span></div>}{a.sampleUrl && <div><a href={/^https?:\/\//i.test(a.sampleUrl) ? a.sampleUrl : `https://${a.sampleUrl}`} target="_blank" rel="noreferrer noopener">Read the work ↗</a></div>}{a.salesHistory && <div className="dim">Track record: {a.salesHistory}</div>}{a.message}{a.reviewNotes && <div className="dim">Note: {a.reviewNotes}</div>}</td><td className="dim">{dateShort(a.createdAt)}</td><td><Pill tone={a.status === 'PENDING' ? 'amber' : a.status === 'APPROVED' ? 'green' : 'slate'} title={a.status === 'PENDING' ? 'Waiting for staff to approve or decline.' : a.status === 'APPROVED' ? 'Approved. The publisher was created and invited.' : 'Declined.'}>{statusWord(a.status)}</Pill></td><td>{a.status === 'PENDING' && <span className="row"><button data-tip="Creates the publisher and emails the applicant an invitation. You are asked for a commission rate first." className="pbtn glow xs" disabled={busy === a.id} onClick={() => void decide(a, true)}><Check size={12} /> Approve &amp; invite</button><button data-tip="Turns the application down. You can add a reason that goes in the decline email." className="pbtn danger xs" disabled={busy === a.id} onClick={() => void decide(a, false)}><Ban size={12} /> Decline</button></span>}</td></tr>)}
+              {apps.applications.map((a) => <tr key={a.id}><td><b>{a.name}</b>{a.website && <div className="dim" style={{ fontSize: '.76rem' }}>{a.website}</div>}{a.partner && <div style={{ fontSize: '.76rem' }}><Link to={`/admin/pod/publishers/${a.partner.id}`}>→ {a.partner.name}</Link></div>}</td><td>{a.contactName}<div className="dim" style={{ fontSize: '.76rem' }}>{a.contactEmail}</div></td><td style={{ fontSize: '.84rem', whiteSpace: 'pre-wrap', maxWidth: 360 }}><div><b>{a.finishedIssues ?? '?'}</b> finished issue{a.finishedIssues === 1 ? '' : 's'}{a.finishedIssues != null && a.finishedIssues < 2 ? <span style={{ color: 'var(--p-red, #b42318)' }}> · under the 2 to 3 we look for</span> : null}</div>{a.sampleFileName && <div style={{ margin: '.25rem 0' }}><button data-tip="Read the PDF the applicant sent, here in the browser. Only staff can open it." type="button" className="pbtn glow xs" data-testid="read-sample" onClick={() => setReading(a)}><Eye size={12} /> Read the comic</button> <span className="dim" style={{ fontSize: '.76rem' }}>{a.sampleFileName}{a.sampleFilePages ? ` · ${a.sampleFilePages} pages` : ''}{a.sampleFileSize ? ` · ${(a.sampleFileSize / 1024 / 1024).toFixed(1)} MB` : ''}</span></div>}{a.sampleUrl && <div><a href={/^https?:\/\//i.test(a.sampleUrl) ? a.sampleUrl : `https://${a.sampleUrl}`} target="_blank" rel="noreferrer noopener">Read the work ↗</a></div>}{a.salesHistory && <div className="dim">Track record: {a.salesHistory}</div>}{a.message}{a.reviewNotes && <div className="dim">Note: {a.reviewNotes}</div>}</td><td className="dim">{dateShort(a.createdAt)}</td><td><Pill tone={a.status === 'PENDING' ? 'amber' : a.status === 'APPROVED' ? 'green' : 'slate'} title={a.status === 'PENDING' ? 'Waiting for staff to approve or decline.' : a.status === 'APPROVED' ? 'Approved. The publisher was created and invited.' : 'Declined.'}>{statusWord(a.status)}</Pill></td><td>{a.status === 'PENDING' && <span className="row"><button data-tip="Creates the publisher and emails the applicant an invitation. You are asked for a commission rate first." className="pbtn glow xs" disabled={busy === a.id} onClick={() => void decide(a, true)}><Check size={12} /> Approve &amp; invite</button><button data-tip="Turns the application down. You can add a reason that goes in the decline email." className="pbtn danger xs" disabled={busy === a.id} onClick={() => void decide(a, false)}><Ban size={12} /> Decline</button></span>}{a.status !== 'APPROVED' && <button data-testid="delete-application" data-tip="Deletes this application for good, with the PDF it came with." className="pbtn ghost xs" style={{ marginLeft: '.4rem' }} disabled={busy === a.id} onClick={() => void removeApp(a)}><Trash2 size={12} /> Delete</button>}</td></tr>)}
             </tbody></table>
           )}
           {reading && <PdfReader base={`/api/admin/pod/publishers/applications/${reading.id}/sample`} title={`${reading.name}: ${reading.sampleFileName ?? "comic"}`} pages={reading.sampleFilePages} onClose={() => setReading(null)} />}
         </div>
-      )}
+      </>)}
       <PublisherEditor open={creating} onClose={() => setCreating(false)} initial={blank} onSaved={(p) => { void reload(); void reloadOverview(); if (p) window.location.href = `/admin/pod/publishers/${p.id}`; }} />
     </>
   );
