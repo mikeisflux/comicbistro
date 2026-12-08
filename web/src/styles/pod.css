@@ -226,7 +226,8 @@
 /* --- Tier ladder --------------------------------------------------------- */
 .pod .ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
 .pod .ladder .rung { padding: 1rem; border-radius: var(--p-radius-sm); border: 1px solid var(--p-line); background: var(--p-paper-2); position: relative; overflow: hidden; transition: transform .2s ease, border-color .2s ease; }
-.pod .ladder .rung .big { font-family: var(--p-font-display); font-size: 2.2rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.pod .ladder .rung { min-width: 0; }
+.pod .ladder .rung .big { white-space: nowrap; font-family: var(--p-font-display); font-size: clamp(1.3rem, 2.4vw, 2.2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
 .pod .ladder .rung .nm { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--p-text-dim); }
 .pod .ladder .rung .from { font-size: .8rem; color: var(--p-text-dim); margin-top: .3rem; }
 .pod .ladder .rung.on { border-color: var(--p-violet); transform: translateY(-3px); box-shadow: 0 16px 30px -18px rgba(200,135,26,.5); }
@@ -390,7 +391,8 @@
 .pod .portal .ptop .sub { color: var(--p-text-dim); margin-top: .25rem; }
 /* Phone: the menu is a scrolling strip. Kept after the base rules above so it wins at equal specificity. */
 @media (max-width: 900px) {
-  .pod .portal { grid-template-columns: 1fr; }
+  .pod .portal { grid-template-columns: minmax(0, 1fr); }
+  .pod .portal .pside { min-width: 0; }
   /* On a phone the portal menu is a scrolling strip, not a full column above the page. */
   .pod .portal .pside { position: static; padding: .75rem 1rem; }
   .pod .portal .pside .who { padding: .25rem .25rem .6rem; }
@@ -435,13 +437,16 @@
 .pod .spec dt { color: var(--p-text-dim); font-weight: 600; }
 .pod .spec dd { margin: 0; font-weight: 600; }
 .pod .cover-hero { width: 100%; aspect-ratio: 170/262; object-fit: cover; border-radius: 12px; box-shadow: 0 24px 40px -24px rgba(0,0,0,.6); background: var(--p-ink-2); }
-/* A cover shown on its own (title page, listing preview): the picture fills the frame and never spills out of it. */
-.pod .cover-art.cover-hero { position: relative; overflow: hidden; min-width: 0; }
-.pod .cover-art.cover-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pod .cover-art.cover-hero .spine, .pod .cover-art.cover-hero .gloss { position: absolute; inset: 0; pointer-events: none; }
-.pod .cover-art.cover-hero .spine { right: auto; width: 8px; background: linear-gradient(90deg, rgba(0,0,0,.35), transparent); }
-.pod .cover-art.cover-hero .gloss { background: linear-gradient(115deg, rgba(255,255,255,.18) 0%, transparent 35%, transparent 65%, rgba(255,255,255,.08) 100%); }
-.pod .cover-art.cover-hero .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 1rem; color: #fff; font-weight: 700; background: linear-gradient(160deg, hsl(var(--h, 260) 55% 34%), hsl(var(--h, 260) 60% 18%)); }
+/* A cover anywhere (title page, listing preview, printed catalog): the picture fills the frame and never spills out of it. */
+.pod .cover-art { position: relative; overflow: hidden; min-width: 0; aspect-ratio: 170 / 262; border-radius: 10px; background: var(--p-ink-2); }
+.pod .cover-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pod .cover-art .spine, .pod .cover-art .gloss { position: absolute; inset: 0; pointer-events: none; }
+.pod .cover-art .spine { right: auto; width: 8px; background: linear-gradient(90deg, rgba(0,0,0,.35), transparent); }
+.pod .cover-art .gloss { background: linear-gradient(115deg, rgba(255,255,255,.18) 0%, transparent 35%, transparent 65%, rgba(255,255,255,.08) 100%); }
+.pod .cover-art .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 1rem; color: #fff; font-weight: 700; background: linear-gradient(160deg, hsl(var(--h, 260) 55% 34%), hsl(var(--h, 260) 60% 18%)); }
+.pod .cover-art .tag { position: absolute; top: .6rem; left: .6rem; }
+/* A two-column layout set in the page itself still stacks on a phone. */
+@media (max-width: 800px) { .pod .split { grid-template-columns: minmax(0, 1fr) !important; } }
 .pod .cover-hero.ph { display: grid; place-items: center; color: #fff; font-family: var(--p-font-display); font-weight: 700; font-size: 1.4rem; text-align: center; padding: 1rem; background: linear-gradient(160deg, hsl(var(--h, 260) 70% 45%), hsl(calc(var(--h, 260) + 60) 70% 30%)); }
 .pod .money-row { display: flex; justify-content: space-between; padding: .45rem 0; border-bottom: 1px dashed var(--p-line); font-size: .92rem; }
 .pod .money-row.total { border-bottom: 0; font-weight: 800; font-size: 1.1rem; padding-top: .7rem; }

@@ -137,7 +137,7 @@ export function RetailerIntegrations() {
                   <div className="row" style={{ marginTop: '.4rem' }}><code className="mono" style={{ wordBreak: 'break-all', fontSize: '.82rem' }}>{newKey}</code><button className="pbtn soft xs" data-tip="Copy the key. It will not be shown again after you leave this page." onClick={() => void copy(newKey, 'Key')}><Copy size={12} /></button></div>
                 </div>
               ) : data.key ? (
-                <p style={{ margin: '.25rem 0 .5rem' }}><span className="mono">{data.key.prefix}…</span> <Pill tone="teal" title="This key works now. Only its first characters are shown here.">active</Pill><div className="dim" style={{ fontSize: '.78rem' }}>issued {dateTime(data.key.createdAt)}</div></p>
+                <div style={{ margin: '.25rem 0 .5rem' }}><span className="mono">{data.key.prefix}…</span> <Pill tone="teal" title="This key works now. Only its first characters are shown here.">active</Pill><div className="dim" style={{ fontSize: '.78rem' }}>issued {dateTime(data.key.createdAt)}</div></div>
               ) : <p className="dim" style={{ fontSize: '.86rem' }}>No key yet.</p>}
               <div className="row" style={{ flexWrap: 'wrap' }}>
                 <button className="pbtn primary sm" disabled={busy === 'key'} data-tip={data.key ? 'Issues a new key, shown once. The current key stops working at once.' : 'Creates a key. It is shown once, so copy it right away.'} onClick={() => void mint()}><KeyRound size={14} /> {data.key ? 'Make a new key' : 'Make a key'}</button>
