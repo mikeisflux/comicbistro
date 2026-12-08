@@ -662,7 +662,7 @@ router.post('/retailers/meta/junk/delete', async (_req, res) => {
   const ids = (await junkRetailers()).map((r) => r.id);
   if (ids.length) {
     await prisma.user.updateMany({ where: { retailerId: { in: ids } }, data: { retailerId: null } });
-    await prisma.crmContact.updateMany({ where: { retailerId: { in: ids } }, data: { retailerId: null } }).catch(() => null);
+    await prisma.crmContact.updateMany({ where: { retailerId: { in: ids } }, data: { retailerId: null } });
     await prisma.retailer.deleteMany({ where: { id: { in: ids } } });
   }
   res.json({ deleted: ids.length });
@@ -773,6 +773,18 @@ router.post('/retailers/:id/credit', async (req, res) => {
   await prisma.retailer.update({ where: { id: r.id }, data: { creditCents: { increment: body.deltaCents } } });
   await recordPodEvent('retailer', r.id, 'credit', `Store credit ${body.deltaCents > 0 ? '+' : '−'}$${(Math.abs(body.deltaCents) / 100).toFixed(2)} (now $${((r.creditCents + body.deltaCents) / 100).toFixed(2)}): ${body.note}`, actorOf(req));
   res.json({ retailer: await prisma.retailer.findUnique({ where: { id: r.id }, include: retailerInclude }) });
+});
+
+// Delete a shop for good. Only one that never ordered: orders are records we keep, so such a shop is archived instead.
+router.delete('/retailers/:id', async (req, res) => {
+  const id = String(req.params.id);
+  const r = await prisma.retailer.findUnique({ where: { id }, select: { name: true, _count: { select: { orders: true } } } });
+  if (!r) throw new HttpError(404, 'Shop not found');
+  if (r._count.orders) throw new HttpError(409, 'This shop has orders, which are kept on record. Archive it instead.');
+  await prisma.user.updateMany({ where: { retailerId: id }, data: { retailerId: null } });
+  await prisma.crmContact.updateMany({ where: { retailerId: id }, data: { retailerId: null } });
+  await prisma.retailer.delete({ where: { id } });
+  res.json({ ok: true });
 });
 
 router.delete('/retailers/:id/members/:userId', async (req, res) => {

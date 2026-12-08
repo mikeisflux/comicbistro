@@ -309,6 +309,23 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
   }, [path]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void reload(); }, [reload, ...deps]);
+  // Keep the screen current: coming back to the page (Back button, another tab, another window) quietly
+  // fetches it again. Skipped while someone is typing, so a half-filled form is never replaced.
+  useEffect(() => {
+    if (!path) return;
+    let last = Date.now();
+    const refresh = (force?: boolean) => {
+      if (document.visibilityState !== 'visible' || (!force && Date.now() - last < 3000)) return;
+      const el = document.activeElement;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      last = Date.now();
+      void api.get<T>(path).then((next) => setData((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))).catch(() => undefined);
+    };
+    const onShow = (e: PageTransitionEvent) => refresh(e.persisted);
+    const onSee = () => refresh();
+    window.addEventListener('pageshow', onShow); window.addEventListener('focus', onSee); document.addEventListener('visibilitychange', onSee);
+    return () => { window.removeEventListener('pageshow', onShow); window.removeEventListener('focus', onSee); document.removeEventListener('visibilitychange', onSee); };
+  }, [path]);
   return { data, error, errorDetails, loading, reload, setData };
 }
 

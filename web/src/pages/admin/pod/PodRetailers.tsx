@@ -143,6 +143,11 @@ export function PodRetailerDetail() {
     setBusy(path);
     try { const x = await api.post<{ mail?: { sent: boolean; to?: string; error?: string } | null }>(`/admin/pod/retailers/${id}/${path}`, body); show(x.mail ? (x.mail.sent ? `Done · email sent to ${x.mail.to}` : `Done · email failed: ${x.mail.error}`) : 'Done'); setInvite(''); await reload(); void reloadOverview(); } catch (e) { show(errText(e), true); } finally { setBusy(null); }
   };
+  const remove = async () => {
+    if (!confirm(`Delete ${r?.name ?? 'this shop'} completely? This cannot be undone.`)) return;
+    setBusy('delete');
+    try { await api.del(`/admin/pod/retailers/${id}`); void reloadOverview(); navigate('/admin/pod/retailers'); } catch (e) { show(errText(e), true); setBusy(null); }
+  };
   if (!r) return <p className="dim">Loading…</p>;
   const spend = data.orders.filter((o) => o.status !== 'CANCELLED').reduce((s, o) => s + o.subtotalCents, 0);
   return (
@@ -155,6 +160,7 @@ export function PodRetailerDetail() {
           {r.status === 'ACTIVE' && <button data-tip="Stops the shop from ordering and emails it. You can add a line the shop will read." className="pbtn ghost" disabled={busy !== null} onClick={() => { const note = prompt('Suspend ordering for this shop? Add a line the shop will read (optional):'); if (note === null) return; void act('suspend', { note: note || undefined }, 'Suspended and emailed'); }}><Ban size={16} /> Suspend</button>}
           {(r.status === 'SUSPENDED' || r.status === 'ARCHIVED') && <button data-tip="Makes the shop active again so it can order." className="pbtn soft" disabled={busy !== null} onClick={() => void act('restore')}><Undo2 size={16} /> Restore</button>}
           {r.status !== 'ARCHIVED' && r.status !== 'PENDING' && <button data-tip="Closes the account. Its orders and history are kept." className="pbtn ghost" disabled={busy !== null} onClick={() => void act('archive', {}, 'Archive this shop?')}><Archive size={16} /> Archive</button>}
+          {data.orders.length === 0 && <button data-testid="delete-retailer" data-tip="Deletes this application or shop for good. Only offered while it has no orders." className="pbtn danger" disabled={busy !== null} onClick={() => void remove()}><Trash2 size={16} /> Delete</button>}
           {r.status !== 'ARCHIVED' && <button className="pbtn soft" data-testid="view-as-retailer" title="Opens the wholesale portal as this shop, so you see what it sees. An order you place there is real." onClick={() => { setViewAs('retailer', { id: r.id, name: r.name }); navigate('/retailer'); }}><Eye size={16} /> View their portal</button>}
           <button data-tip="Change the contact, ship-to address, fixed tier, resale certificate and tax status." className="pbtn primary" onClick={() => setEditing(true)}>Edit</button>
         </div>
