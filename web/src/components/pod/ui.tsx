@@ -241,7 +241,10 @@ export function FileSlot({ label, file, accept, onUpload, busy, hint, actions, r
 
 /** A scannable barcode image (served by the API) with the number under it. */
 export function Barcode({ code, height = 64 }: { code: string; height?: number }) {
-  return <img src={`/api/pod/barcode/${code}.svg`} alt={`Barcode ${code}`} style={{ height, maxWidth: '100%', background: '#fff', borderRadius: 6, border: '1px solid var(--p-line)', padding: 4 }} />;
+  // A number that is not a real UPC or EAN cannot be drawn as a barcode: say so instead of showing a broken picture.
+  const [bad, setBad] = useState<string | null>(null);
+  if (bad === code) return <span className="dim" style={{ fontSize: '.8rem' }} data-testid="barcode-invalid">Not a valid UPC or EAN, so no barcode can be drawn.</span>;
+  return <img src={`/api/pod/barcode/${code}.svg`} alt={`Barcode ${code}`} onError={() => setBad(code)} style={{ height, maxWidth: '100%', background: '#fff', borderRadius: 6, border: '1px solid var(--p-line)', padding: 4 }} />;
 }
 
 /** A tiny bar chart with no library: values scaled to the tallest. */
