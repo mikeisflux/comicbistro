@@ -227,7 +227,7 @@
 .pod .ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
 .pod .ladder .rung { padding: 1rem; border-radius: var(--p-radius-sm); border: 1px solid var(--p-line); background: var(--p-paper-2); position: relative; overflow: hidden; transition: transform .2s ease, border-color .2s ease; }
 .pod .ladder .rung { min-width: 0; }
-.pod .ladder .rung .big { white-space: nowrap; font-family: var(--p-font-display); font-size: clamp(1.3rem, 2.4vw, 2.2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.pod .ladder .rung .big { display: flex; flex-wrap: wrap; align-items: baseline; font-family: var(--p-font-display); font-size: clamp(1.3rem, 2.4vw, 2.2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
 .pod .ladder .rung .nm { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--p-text-dim); }
 .pod .ladder .rung .from { font-size: .8rem; color: var(--p-text-dim); margin-top: .3rem; }
 .pod .ladder .rung.on { border-color: var(--p-violet); transform: translateY(-3px); box-shadow: 0 16px 30px -18px rgba(200,135,26,.5); }
@@ -362,7 +362,7 @@
 .pod .door .big-ic { position: absolute; top: 1.5rem; right: 1.5rem; opacity: .9; }
 .pod .howit { counter-reset: step; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
 @media (max-width: 900px) { .pod .howit { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 560px) { .pod .howit { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .pod .howit { grid-template-columns: minmax(0, 1fr) !important; } }
 .pod .howit .hs { counter-increment: step; padding: 1.25rem; border-radius: var(--p-radius); background: var(--p-paper-2); border: 1px solid var(--p-line); position: relative; }
 .pod .howit .hs::before { content: counter(step, decimal-leading-zero); font-family: var(--p-font-display); font-weight: 700; font-size: 2.4rem; letter-spacing: -.02em; background: var(--p-grad); -webkit-background-clip: text; background-clip: text; color: transparent; display: block; line-height: 1; margin-bottom: .6rem; }
 .pod .howit .hs b { display: block; font-size: 1.02rem; margin-bottom: .25rem; }
@@ -392,6 +392,11 @@
 /* Phone: the menu is a scrolling strip. Kept after the base rules above so it wins at equal specificity. */
 @media (max-width: 900px) {
   .pod .portal { grid-template-columns: minmax(0, 1fr); }
+  /* Nothing in a portal page may push the page wider than the phone: wide tables scroll inside their panel, rows of controls wrap. */
+  .pod .portal .pmain .panel { overflow-x: auto; }
+  .pod .portal .ptop > * { min-width: 0; max-width: 100%; }
+  .pod .portal .ptop .row, .pod .portal .pmain .between { flex-wrap: wrap; }
+  .pod .portal .ptop select, .pod .portal .ptop input { max-width: 100%; }
   .pod .portal .pside { min-width: 0; }
   /* On a phone the portal menu is a scrolling strip, not a full column above the page. */
   .pod .portal .pside { position: static; padding: .75rem 1rem; }
