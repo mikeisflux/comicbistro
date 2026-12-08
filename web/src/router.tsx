@@ -53,6 +53,7 @@ import { PodLayout } from './pages/admin/pod/PodLayout';
 import { PodDashboard } from './pages/admin/pod/PodDashboard';
 import { PodListings, PodListingDetail } from './pages/admin/pod/PodListings';
 import { PodCycles, PodCycleDetail } from './pages/admin/pod/PodCycles';
+import { PodCatalogExport } from './pages/admin/pod/PodCatalogExport';
 import { PodRetailers, PodRetailerDetail } from './pages/admin/pod/PodRetailers';
 import { PodProduction, PodPurchaseOrders } from './pages/admin/pod/PodProduction';
 import { PodPayouts } from './pages/admin/pod/PodPayouts';
@@ -178,6 +179,7 @@ export const router = createBrowserRouter([
           { path: 'cycles', element: <PodCycles /> },
           { path: 'cycles/:id', element: <PodCycleDetail /> },
           { path: 'cycles/:id/print', element: <PodCatalogPrint /> },
+          { path: 'catalog-export', element: <PodCatalogExport /> },
           { path: 'retailers', element: <PodRetailers /> },
           { path: 'retailers/:id', element: <PodRetailerDetail /> },
           { path: 'production', element: <PodProduction /> },

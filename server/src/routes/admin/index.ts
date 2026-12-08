@@ -18,6 +18,7 @@ import pod from './pod.js';
 import sentinel from './sentinel.js';
 import accounting, { managerDetail } from './accounting.js';
 import podPreflight from './pod-preflight.js';
+import catalogExport from './catalog-export.js';
 import crm from './crm.js';
 import { requireAdmin } from '../../middleware/auth.js';
 import { requirePermission } from '../../lib/permissions.js';
@@ -69,6 +70,7 @@ router.use('/shipping', shipping);
 // Preflight first: it has its own guard (pod OR preflight) and must not be
 // swallowed by the pod router's permission check.
 router.use('/pod/preflight', podPreflight);
+router.use('/pod/catalog-export', requirePermission('pod'), catalogExport);
 router.use('/pod', requirePermission('pod'), pod);
 
 export default router;

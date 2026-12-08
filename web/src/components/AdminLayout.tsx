@@ -114,6 +114,7 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('pod') && <Item to="/admin/pod/listings" tip="Every book publishers have submitted. Review, approve and schedule them here.">Listings</Item>}
         {show('pod') && <Item to="/admin/pod/publishers" tip="Publisher accounts and publisher applications.">Publishers</Item>}
         {show('pod') && <Item to="/admin/pod/cycles" tip="The quarterly catalogs: build one, publish it, and lock it at the final order cutoff.">Catalog cycles</Item>}
+        {show('pod') && <Item to="/admin/pod/catalog-export" tip="Turns a catalog into a print-ready order catalog PDF, with your own cover art.">Catalog export</Item>}
         {show('pod') && <Item to="/admin/pod/retailers" tip="Comic shop accounts and shop applications.">Retailers</Item>}
         {show('pod') && <Item to="/admin/pod/orders" tip="Wholesale orders from shops: view, record payment, cancel or void.">Orders</Item>}
         {show('pod') && <Item to="/admin/pod/fulfillment" tip="Pack and ship the lines we send ourselves, and buy shipping labels.">Fulfillment</Item>}
