@@ -16,6 +16,7 @@ import { attachSession } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { captureError, watchProcess } from './lib/sentinel.js';
 import { botGuard, startBotBlocker } from './lib/bot-blocker.js';
+import { ensureQuarterlyCycles } from './lib/pod/quarters.js';
 import { requireCaptcha } from './lib/recaptcha.js';
 import { startCampaignScheduler } from './lib/email-send.js';
 
@@ -235,6 +236,9 @@ const server = app.listen(config.port, () => {
   void attachAllGuestOrders()
     .then((r) => { if (r.orders) console.log(`[accounts] attached ${r.orders} guest order(s) to ${r.accounts} new account(s)`); })
     .catch((e: any) => console.warn('[accounts] guest order attach failed:', e?.message ?? e));
+  // The catalog cycles are the quarters; keep the coming year of them in place. Checked at start and twice a day.
+  const quarters = () => void ensureQuarterlyCycles().then((n) => { if (n) console.log(`[catalog] added ${n} quarterly cycle(s)`); }).catch((e: any) => console.warn('[catalog] quarterly cycles failed:', e?.message ?? e));
+  quarters(); setInterval(quarters, 12 * 60 * 60_000).unref();
   // Messages stored before the inbox had conversations are grouped into them once. Idempotent.
   void backfillEmailThreads()
     .then((n) => { if (n) console.log(`[email] grouped ${n} stored message(s) into conversations`); })

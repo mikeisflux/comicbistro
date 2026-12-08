@@ -435,6 +435,13 @@
 .pod .spec dt { color: var(--p-text-dim); font-weight: 600; }
 .pod .spec dd { margin: 0; font-weight: 600; }
 .pod .cover-hero { width: 100%; aspect-ratio: 170/262; object-fit: cover; border-radius: 12px; box-shadow: 0 24px 40px -24px rgba(0,0,0,.6); background: var(--p-ink-2); }
+/* A cover shown on its own (title page, listing preview): the picture fills the frame and never spills out of it. */
+.pod .cover-art.cover-hero { position: relative; overflow: hidden; min-width: 0; }
+.pod .cover-art.cover-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pod .cover-art.cover-hero .spine, .pod .cover-art.cover-hero .gloss { position: absolute; inset: 0; pointer-events: none; }
+.pod .cover-art.cover-hero .spine { right: auto; width: 8px; background: linear-gradient(90deg, rgba(0,0,0,.35), transparent); }
+.pod .cover-art.cover-hero .gloss { background: linear-gradient(115deg, rgba(255,255,255,.18) 0%, transparent 35%, transparent 65%, rgba(255,255,255,.08) 100%); }
+.pod .cover-art.cover-hero .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 1rem; color: #fff; font-weight: 700; background: linear-gradient(160deg, hsl(var(--h, 260) 55% 34%), hsl(var(--h, 260) 60% 18%)); }
 .pod .cover-hero.ph { display: grid; place-items: center; color: #fff; font-family: var(--p-font-display); font-weight: 700; font-size: 1.4rem; text-align: center; padding: 1rem; background: linear-gradient(160deg, hsl(var(--h, 260) 70% 45%), hsl(calc(var(--h, 260) + 60) 70% 30%)); }
 .pod .money-row { display: flex; justify-content: space-between; padding: .45rem 0; border-bottom: 1px dashed var(--p-line); font-size: .92rem; }
 .pod .money-row.total { border-bottom: 0; font-weight: 800; font-size: 1.1rem; padding-top: .7rem; }

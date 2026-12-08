@@ -255,7 +255,7 @@ function toBody(f: Form) {
   };
 }
 
-export function ListingForm({ value, onChange, cycles, settings, disabled, admin, upcLocked }: { upcLocked?: boolean; value: Form; onChange: (f: Form) => void; cycles: { id: string; name: string; catalogDate: string; focDate: string; status?: string }[]; settings: PublicSettings | null; disabled?: boolean; admin?: boolean }) {
+export function ListingForm({ value, onChange, cycles, settings, disabled, admin, upcLocked }: { upcLocked?: boolean; value: Form; onChange: (f: Form) => void; cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate?: string; status?: string }[]; settings: PublicSettings | null; disabled?: boolean; admin?: boolean }) {
   const set = <K extends keyof Form>(k: K) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
   const step = settings?.pageCountStep ?? 4;
   const pages = Number(value.pageCount);
@@ -308,7 +308,7 @@ export function ListingForm({ value, onChange, cycles, settings, disabled, admin
       <div className="panel">
         <h3>Catalog &amp; retailer rules</h3>
         <div className="form-grid" style={{ marginTop: '.75rem' }}>
-          <div className="field span-2"><label>Catalog cycle <Help tip="The catalog this title is offered in. Only catalogs still taking listings can be picked." /></label><select value={value.cycleId} onChange={set('cycleId')}><option value="">— pick when ready —</option>{cycles.map((c) => <option key={c.id} value={c.id}>{c.name} · catalog {dateShort(c.catalogDate)} · FOC {dateShort(c.focDate)}{c.status && !['DRAFT', 'OPEN'].includes(c.status) ? ' · published' : ''}</option>)}</select><span className="hint">The three dates come with the cycle; you never type them.</span></div>
+          <div className="field span-2"><label>Catalog cycle <Help tip="The catalog this title is offered in. Only catalogs still taking listings can be picked." /></label><select value={value.cycleId} onChange={set('cycleId')}><option value="">— choose a catalog —</option>{cycles.map((c) => <option key={c.id} value={c.id}>{c.name} · listings due {dateShort(c.catalogDate)}{c.inStoreDate ? ` · in shops ${dateShort(c.inStoreDate)}` : ""}{c.status && !['DRAFT', 'OPEN'].includes(c.status) ? ' · published' : ''}</option>)}</select><span className="hint">{cycles.length === 0 ? 'No catalog is taking listings right now. Save your draft and write to us; we will open the next one.' : 'Pick the quarter you want this book offered in. You need one before you can send the listing for review. The other two boxes below are only for incentive covers; leave them empty otherwise.'}</span></div>
           <div className="field"><label>Retailer incentive ratio <span className="dim">optional</span></label><input value={value.incentiveRatio} onChange={set('incentiveRatio')} placeholder="1:10" /><span className="hint">For incentive covers: one free per 10 copies of the qualifying cover.</span></div>
           <div className="field"><label>Qualifying catalog id <span className="dim">optional</span></label><input value={value.incentiveQualifierKey} onChange={set('incentiveQualifierKey')} placeholder="SAV-92708" /><span className="hint">Leave blank to use the main cover of the same issue.</span></div>
           <label className="switch span-2" data-tip="Leave on to let shops order more copies after this catalog cycle is over."><input type="checkbox" checked={value.reorderable} onChange={(e) => onChange({ ...value, reorderable: e.target.checked })} /> Shops may reorder after this cycle</label>
@@ -328,7 +328,7 @@ export function PublisherListingEdit() {
   const { data, reload } = useLoad<{ listing: Listing; events: PodEvent[]; sales: { units: number; wholesaleCents: number }; editable: boolean; fee?: ListingFeeView | null }>(isNew ? null : `/pod/publisher/listings/${id}`, [id]);
   // The listing's own cycle stays in the picker even after it closes to new listings.
   const ownCycle = data?.listing?.cycle?.id ?? null;
-  const { data: cyc } = useLoad<{ cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate: string; status?: string }[] }>(`/pod/publisher/cycles${ownCycle ? `?include=${encodeURIComponent(ownCycle)}` : ''}`, [ownCycle]);
+  const { data: cyc } = useLoad<{ cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate?: string; status?: string }[] }>(`/pod/publisher/cycles${ownCycle ? `?include=${encodeURIComponent(ownCycle)}` : ''}`, [ownCycle]);
   const [form, setForm] = useState<Form>(blank);
   const [busy, setBusy] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -434,7 +434,7 @@ export function PublisherListingEdit() {
       </div>
       <Drawer open={preview} onClose={() => setPreview(false)} title="This is how your listing appears" width={720}>
         <p className="dim" style={{ fontSize: '.86rem' }}>What shops and readers see on the catalog and the title page, built from what is saved now.</p>
-        <div className="split" style={{ gridTemplateColumns: '200px 1fr' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '200px minmax(0, 1fr)', gap: '1.25rem', alignItems: 'start' }}>
           <CoverArt url={l?.coverImage?.url} title={form.title || 'Untitled'} className="cover-hero" />
           <div>
             <div className="row" style={{ marginBottom: '.4rem' }}><Pill tone="violet">{FORMAT_LABELS[form.format] ?? form.format}</Pill>{form.coverDescription && <Pill tone="slate">{form.coverDescription}</Pill>}{form.incentiveRatio && <Pill tone="rose">{form.incentiveRatio} incentive</Pill>}{form.ageRating && <Pill tone="teal">{form.ageRating}</Pill>}</div>
