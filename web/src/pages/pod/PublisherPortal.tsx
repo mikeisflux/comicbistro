@@ -267,7 +267,6 @@ export function ListingForm({ value, onChange, cycles, settings, disabled, admin
         <h3>The book</h3>
         <div className="form-grid" style={{ marginTop: '.75rem' }}>
           <div className="field span-2"><label>Title <Help tip="The name of the series, exactly as it reads on the cover. Leave out the issue number and the cover name, those have their own boxes." /></label><input required value={value.title} onChange={set('title')} placeholder="Savage Wonders" /></div>
-          {value.seriesName && <div className="field"><label>Series name <Help tip="This book was listed under a series name that differs from its title. Clear this box to group it by its title instead." /></label><input value={value.seriesName} onChange={set('seriesName')} /></div>}
           <div className="field"><label>Issue / volume #</label><input value={value.issueNumber} onChange={set('issueNumber')} placeholder="4" /></div>
           <div className="field"><label>Cover description</label><input value={value.coverDescription} onChange={set('coverDescription')} placeholder="Main Cover · Cover B — Virgin" /><span className="hint">One listing per cover. Variants are their own listing.</span></div>
           <div className="field"><label>Format</label><select value={value.format} onChange={set('format')}>{Object.entries(FORMAT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
