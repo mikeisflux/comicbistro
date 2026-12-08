@@ -30,14 +30,25 @@ export const CATALOG_ELIGIBLE = new Set<ListingStatusKey>(['APPROVED', 'SCHEDULE
 export const FORMATS = ['comic', 'graphic_novel', 'trade_paperback', 'hardcover', 'magazine', 'zine', 'other'] as const;
 export const FORMAT_LABELS: Record<string, string> = { comic: 'Comic book', graphic_novel: 'Graphic novel', trade_paperback: 'Trade paperback', hardcover: 'Hardcover', magazine: 'Magazine', zine: 'Zine', other: 'Other' };
 
+/** The last five characters of a UPC, as the catalog id carries them. Publishers' own numbers may hold letters. */
+export function upcTail(upc?: string | null): string | null {
+  const chars = (upc ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return chars.length >= 3 ? chars.slice(-5) : null;
+}
 /** SERIESCODE-last5(UPC); falls back to the title when either is missing. */
 export function deriveCatalogKey(input: { seriesCode?: string | null; upc?: string | null; title?: string | null }): string {
   const code = (input.seriesCode ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-  const digits = (input.upc ?? '').replace(/\D/g, '');
-  if (code && digits.length >= 5) return `${code}-${digits.slice(-5)}`;
+  const tail = upcTail(input.upc);
+  if (code && tail) return `${code}-${tail}`;
   if (code) return `${code}-${Date.now().toString(36).slice(-5).toUpperCase()}`;
   const t = slugify(input.title ?? 'title').toUpperCase().replace(/-/g, '').slice(0, 8) || 'TITLE';
   return `${t}-${Date.now().toString(36).slice(-5).toUpperCase()}`;
+}
+
+/** The letters a series code starts from: "Savage Wonders" gives SAVW, "Ember" gives EMBER. */
+export function baseSeriesCode(name: string): string {
+  const words = name.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !['THE', 'A', 'AN', 'OF', 'AND'].includes(w));
+  return (words.length <= 1 ? (words[0] ?? 'BOOK').slice(0, 5) : words[0]!.slice(0, 3) + words.slice(1).map((w) => w[0]).join('')).slice(0, 6) || 'BOOK';
 }
 
 /**
@@ -52,8 +63,7 @@ export async function seriesCodeFor(partnerId: string, title: string, seriesName
     orderBy: { createdAt: 'asc' }, select: { seriesCode: true },
   });
   if (same?.seriesCode) return same.seriesCode;
-  const words = name.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !['THE', 'A', 'AN', 'OF', 'AND'].includes(w));
-  const base = (words.length <= 1 ? (words[0] ?? 'BOOK').slice(0, 5) : words[0]!.slice(0, 3) + words.slice(1).map((w) => w[0]).join('')).slice(0, 6) || 'BOOK';
+  const base = baseSeriesCode(name);
   for (let i = 1; i < 500; i++) {
     const code = i === 1 ? base : `${base}${i}`;
     if (!(await prisma.listing.findFirst({ where: { seriesCode: code }, select: { id: true } }))) return code;

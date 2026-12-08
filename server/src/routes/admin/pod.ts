@@ -5,6 +5,7 @@
  * Everything here may show costs; the preflight router next door may not.
  */
 import pathMod from 'node:path';
+import { rekeySeries } from '../../lib/pod/rekey.js';
 import { Router } from 'express';
 import { crmApplicationChanged } from '../../lib/crm.js';
 import { z } from 'zod';
@@ -373,10 +374,22 @@ router.patch('/listings/:id', async (req, res) => {
   if (body.partnerId && body.partnerId !== l.partnerId) data.partnerId = body.partnerId;
   if (body.cycleId !== undefined && body.cycleId !== l.cycleId) { await moveListingCycle(l.id, body.cycleId); delete data.cycleId; }
   await prisma.listing.update({ where: { id: l.id }, data });
+  // a renamed book takes a series code and catalog id that match its new name, unless staff typed their own
+  const renamed = (body.title !== undefined && body.title !== l.title) || (body.seriesName !== undefined && (body.seriesName ?? null) !== l.seriesName);
+  if (renamed && body.seriesCode === undefined && body.catalogKey === undefined) await rekeySeries(l.id, actorOf(req));
   // Shops order from the cycle snapshot: a price or title change after publish reaches them too.
   await refreshSnapshot(l.id);
   await recordPodEvent('listing', l.id, 'edited', `Staff edited ${Object.keys(body).filter((k) => k !== 'partnerId').join(', ')}`, actorOf(req));
   res.json({ listing: presentListing((await loadListing(l.id))!, 'staff') });
+});
+
+/** Puts this book's series, every cover and issue of it, back on the naming convention. */
+router.post('/listings/:id/rekey', async (req, res) => {
+  const id = String(req.params.id);
+  if (!(await prisma.listing.findUnique({ where: { id }, select: { id: true } }))) throw new HttpError(404, 'Listing not found');
+  const changed = await rekeySeries(id, actorOf(req));
+  await refreshSnapshot(id);
+  res.json({ changed, listing: presentListing((await loadListing(id))!, 'staff') });
 });
 
 const decision = z.object({ note: opt(2000), email: z.boolean().optional() });

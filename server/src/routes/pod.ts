@@ -5,6 +5,7 @@
  *   /retailer: a shop's catalog at wholesale, basket preview, orders, CSV
  */
 import { borrowInterior, coversOf, editableSiblingIds, shareInterior, syncShared } from '../lib/pod/covers.js';
+import { rekeySeries } from '../lib/pod/rekey.js';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { promises as fs } from 'node:fs';
 import { crmApplicationChanged, crmInfoRequest, inviteView, invitingManager } from '../lib/crm.js';
@@ -419,21 +420,11 @@ partner.patch('/listings/:id', async (req, res) => {
   if (toCycleId !== undefined && toCycleId !== l.cycleId) { await moveListingCycle(l.id, toCycleId); for (const sid of siblings) await moveListingCycle(sid, toCycleId).catch(() => undefined); }
   await prisma.listing.update({ where: { id: l.id }, data: rest as Prisma.ListingUncheckedUpdateInput });
   await syncShared(siblings, rest);
-  // The catalog id follows the series code and UPC while the listing is
-  // still the publisher's to shape — and only when those actually changed
-  // and the result is the real SERIESCODE-last5(UPC) form, never a fresh
-  // random id on every save.
-  const codeChanged = body.seriesCode !== undefined && body.seriesCode !== l.seriesCode;
-  const upcChanged = body.upc !== undefined && body.upc !== l.upc;
-  if ((codeChanged || upcChanged) && (l.status === 'DRAFT' || l.status === 'CHANGES_REQUESTED')) {
-    const fresh = await prisma.listing.findUnique({ where: { id: l.id } });
-    const deterministic = Boolean((fresh?.seriesCode ?? '').replace(/[^A-Za-z0-9]/g, '')) && (fresh?.upc ?? '').replace(/\D/g, '').length >= 5;
-    const wanted = deriveCatalogKey(fresh!);
-    if (deterministic && wanted !== l.catalogKey) {
-      await prisma.listing.update({ where: { id: l.id }, data: { catalogKey: await uniqueCatalogKey(wanted, l.id) } });
-      await recordPodEvent('listing', l.id, 'catalog-id', `Catalog id ${l.catalogKey} → ${wanted}`, actorOf(req));
-    }
-  }
+  // The catalog id follows the title and the UPC while the listing is still
+  // the publisher's to shape: a new title means a new series code, and every
+  // cover of the series is brought onto it.
+  const renamed = (body.title !== undefined && body.title !== l.title) || (body.seriesName !== undefined && body.seriesName !== l.seriesName);
+  if (renamed || (body.upc !== undefined && body.upc !== l.upc)) await rekeySeries(l.id, actorOf(req));
   await recordPodEvent('listing', l.id, 'edited', `Publisher edited ${Object.keys(body).join(', ')}`, actorOf(req));
   res.json({ listing: presentListing((await loadListing(l.id))!, 'partner') });
 });
