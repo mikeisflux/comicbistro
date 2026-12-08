@@ -255,6 +255,8 @@ function toBody(f: Form) {
   };
 }
 
+interface VariantCover { id: string; catalogKey: string; coverDescription: string | null; upc: string | null; status: string; statusLabel: string; coverImageUrl: string | null }
+
 export function ListingForm({ value, onChange, cycles, settings, disabled, admin, upcLocked, covers }: { covers?: { key: string; label: string }[]; upcLocked?: boolean; value: Form; onChange: (f: Form) => void; cycles: { id: string; name: string; catalogDate: string; focDate: string; inStoreDate?: string; status?: string }[]; settings: PublicSettings | null; disabled?: boolean; admin?: boolean }) {
   const set = <K extends keyof Form>(k: K) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
   const step = settings?.pageCountStep ?? 4;
@@ -327,7 +329,7 @@ export function PublisherListingEdit() {
   const navigate = useNavigate();
   const { me, reload: reloadMe } = useMe();
   const { show, node } = useFlash();
-  const { data, reload } = useLoad<{ listing: Listing; events: PodEvent[]; sales: { units: number; wholesaleCents: number }; editable: boolean; fee?: ListingFeeView | null }>(isNew ? null : `/pod/publisher/listings/${id}`, [id]);
+  const { data, reload } = useLoad<{ variants?: VariantCover[]; maxVariants?: number; listing: Listing; events: PodEvent[]; sales: { units: number; wholesaleCents: number }; editable: boolean; fee?: ListingFeeView | null }>(isNew ? null : `/pod/publisher/listings/${id}`, [id]);
   // The listing's own cycle stays in the picker even after it closes to new listings.
   const ownCycle = data?.listing?.cycle?.id ?? null;
   const { data: mine } = useLoad<{ listings: Listing[] }>('/pod/publisher/listings');
@@ -348,6 +350,12 @@ export function PublisherListingEdit() {
       else { await api.patch(`/pod/publisher/listings/${id}`, toBody(form)); show('Saved'); setDirty(false); await reload(); }
       void reloadMe();
     } catch (x) { show(errText(x), true); } finally { setBusy(null); }
+  };
+  const variants = data?.variants ?? []; const maxVariants = data?.maxVariants ?? 10;
+  const [adding, setAdding] = useState<{ cover: string; upc: string } | null>(null);
+  const addVariant = async () => {
+    if (!adding) return; setBusy('variant');
+    try { const r = await api.post<{ listing: Listing }>(`/pod/publisher/listings/${id}/duplicate`, { coverDescription: adding.cover.trim(), upc: adding.upc.trim() || null }); setAdding(null); show('Variant cover added as a draft'); navigate(`/publisher/listings/${r.listing.id}`); } catch (e) { show(errText(e), true); } finally { setBusy(null); }
   };
   const upload = async (kind: string, file: File) => {
     setBusy(kind);
@@ -428,6 +436,24 @@ export function PublisherListingEdit() {
                 <FileSlot label="Interior PDF" file={l.files.interior} accept="application/pdf" busy={busy === 'interior'} hint={`${l.pageCount ?? '?'} single pages with bleed`} onUpload={(f) => void upload('interior', f)} readOnly={!editable && !['APPROVED', 'SCHEDULED', 'LIVE'].includes(l.status)} versions={olderVersions('interior')} onRestore={canRestore ? (fid) => void fileVersionAct(fid, 'restore') : undefined} onDelete={editable ? (fid) => void fileVersionAct(fid, 'delete') : undefined} />
               </>}
               <FileSlot label="Marketing image" file={l.files.marketing} accept="image/*" busy={busy === 'marketing'} hint="A preview page or promo image shops can use" onUpload={(f) => void upload('marketing', f)} readOnly={l.status === 'SUBMITTED'} versions={olderVersions('marketing')} onRestore={canRestore ? (fid) => void fileVersionAct(fid, 'restore') : undefined} onDelete={editable ? (fid) => void fileVersionAct(fid, 'delete') : undefined} />
+              <div className="panel" data-testid="variant-covers">
+                <div className="between"><h3 style={{ margin: 0 }}>Variant covers <Help tip="Other covers of this same issue. Each one is its own listing with its own picture, UPC and catalog id, and shops order each one separately." /></h3><span className="dim" style={{ fontSize: '.8rem' }}>{variants.length} of {maxVariants}</span></div>
+                {variants.length === 0 && <p className="dim" style={{ fontSize: '.86rem', margin: '.5rem 0 0' }}>This issue has one cover. Add up to {maxVariants} variants; shops can order each one.</p>}
+                {variants.map((v) => (
+                  <Link key={v.id} to={`/publisher/listings/${v.id}`} className="row" style={{ gap: '.6rem', marginTop: '.6rem', textDecoration: 'none', color: 'inherit', flexWrap: 'nowrap' }} data-tip="Opens this cover's own listing, where you upload its picture and print file.">
+                    <Thumb url={v.coverImageUrl} title={v.coverDescription ?? 'Variant'} size={40} />
+                    <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block' }}>{v.coverDescription ?? 'Variant'}</b><span className="dim" style={{ fontSize: '.78rem' }}>{v.upc ? `UPC ${v.upc}` : 'No UPC yet'} · {v.statusLabel}</span></span>
+                  </Link>
+                ))}
+                {variants.length < maxVariants && (adding ? (
+                  <div style={{ marginTop: '.75rem', display: 'grid', gap: '.5rem' }}>
+                    <div className="field"><label>Cover name</label><input autoFocus value={adding.cover} onChange={(e) => setAdding({ ...adding, cover: e.target.value })} placeholder="Cover B · Virgin variant" data-testid="variant-name" /></div>
+                    <div className="field"><label>UPC <span className="dim">optional</span> <Help tip="This cover's own barcode number. Leave it empty to add it later or to take one of our barcodes on the next screen." /></label><input value={adding.upc} onChange={(e) => setAdding({ ...adding, upc: e.target.value })} data-testid="variant-upc" /></div>
+                    <div className="row"><button type="button" className="pbtn primary sm" disabled={!adding.cover.trim() || busy === 'variant'} onClick={() => void addVariant()} data-testid="variant-create">{busy === 'variant' ? 'Adding…' : 'Add this cover'}</button><button type="button" className="pbtn ghost sm" onClick={() => setAdding(null)}>Cancel</button></div>
+                    <span className="hint">The new cover opens as a draft with these details copied over. Upload its picture and print file there, then send it for review.</span>
+                  </div>
+                ) : <button type="button" className="pbtn soft sm" style={{ marginTop: '.75rem' }} onClick={() => setAdding({ cover: `Cover ${String.fromCharCode(66 + variants.length)}`, upc: '' })} data-testid="variant-add" data-tip="Adds another cover of this issue as its own listing."><Plus size={14} /> Add a variant cover</button>)}
+              </div>
               {l.fulfillment === 'CONSIGNMENT' && <div className="panel tight"><b>Consignment stock <Help tip="Copies of this title that we hold for you and ship from when shops order." /></b><div className="display-md mono" style={{ marginTop: '.3rem' }}>{l.inventory.units}</div><div className="dim" style={{ fontSize: '.8rem' }}>copies on our shelf{l.inventory.damaged ? ` · ${l.inventory.damaged} damaged` : ''}. Ship more to us and we log them in.</div></div>}
               {data && data.sales.units > 0 && <div className="panel"><h3>Sales <Help tip="Copies ordered by shops and their wholesale value. Canceled and refunded orders are left out." /></h3><div className="display-md mono">{data.sales.units} copies</div><div className="dim">{money(data.sales.wholesaleCents)} wholesale to date</div></div>}
               <div className="panel"><h3>History <Help tip="A log of what happened to this listing, who did it and when." /></h3><div style={{ marginTop: '.5rem' }}><Events events={data?.events ?? []} /></div></div>

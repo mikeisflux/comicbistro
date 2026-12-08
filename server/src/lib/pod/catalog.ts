@@ -61,6 +61,17 @@ export async function seriesCodeFor(partnerId: string, title: string, seriesName
   return `${base}${Date.now().toString(36).slice(-4).toUpperCase()}`;
 }
 
+/** One issue may carry a main cover and up to this many variant covers. Each cover is its own listing: own UPC, own catalog id, ordered on its own. */
+export const MAX_VARIANT_COVERS = 10;
+
+/** The other covers of the same issue: same publisher, same series, same issue number. */
+export function otherCoversWhere(l: { id: string; partnerId: string; seriesCode: string | null; title: string; issueNumber: string | null }): Prisma.ListingWhereInput {
+  return {
+    partnerId: l.partnerId, id: { not: l.id }, issueNumber: l.issueNumber, status: { notIn: ['ARCHIVED', 'REJECTED'] },
+    ...(l.seriesCode ? { seriesCode: l.seriesCode } : { title: { equals: l.title, mode: 'insensitive' } }),
+  };
+}
+
 export async function uniqueCatalogKey(wanted: string, exceptId?: string, skip = 0): Promise<string> {
   // A sandbox title cannot see real catalog ids, so it keeps to its own prefix and never takes one.
   if (inDemo() && !wanted.startsWith('DEMO-')) wanted = `DEMO-${wanted}`;

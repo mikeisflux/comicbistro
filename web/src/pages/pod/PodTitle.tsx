@@ -9,7 +9,7 @@ import { money, dateShort, FORMAT_LABELS } from '../../lib/pod';
 import { CoverArt, CoverCard, Empty, Pill, useLoad } from '../../components/pod/ui';
 import type { PublicListing } from './PodCatalog';
 
-interface Resp { listing: PublicListing; cycle: { id: string; name: string; slug: string; status: string; catalogDate: string; focDate: string; inStoreDate: string } | null; more: PublicListing[] }
+interface Resp { covers?: PublicListing[]; listing: PublicListing; cycle: { id: string; name: string; slug: string; status: string; catalogDate: string; focDate: string; inStoreDate: string } | null; more: PublicListing[] }
 
 export function PodTitle() {
   const { key = '' } = useParams();
@@ -57,6 +57,12 @@ export function PodTitle() {
             </dl>
           </div>
         </div>
+        {data?.covers && data.covers.length > 0 && (
+          <section style={{ marginTop: '3rem' }} data-testid="other-covers">
+            <div className="section-head"><div><div className="eyebrow">Same issue</div><h2 className="display-md">Other covers</h2></div></div>
+            <div className="cover-grid">{data.covers.map((m) => <CoverCard key={m.id} to={`/catalog/${encodeURIComponent(m.catalogKey)}`} url={m.coverImageUrl} title={m.coverDescription ?? m.title} sub={m.catalogKey} />)}</div>
+          </section>
+        )}
         {data && data.more.length > 0 && (
           <section style={{ marginTop: '3rem' }}>
             <div className="section-head"><div><div className="eyebrow">More from</div><h2 className="display-md">{l.partner.name}</h2></div><Link to={`/publishers/${l.partner.slug}`} className="pbtn ghost sm">Publisher page</Link></div>

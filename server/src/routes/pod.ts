@@ -21,7 +21,7 @@ import { requireAuth } from '../middleware/auth.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { ListingStatusKey } from '../lib/pod/catalog.js';
 import { getPodSettings, publicPodSettings } from '../lib/pod/settings.js';
-import { CYCLE_STATUS_LABELS, FORMATS, LISTING_STATUS_LABELS, PARTNER_EDITABLE, cancelRetailerOrder, currentPublisherCycle, currentRetailerCycle, cycleItems, cycleOrderingOpen, deriveCatalogKey, seriesCodeFor, moveListingCycle, priceRetailerBasket, reconcileRunPrinting, setListingStatus, uniqueCatalogKey } from '../lib/pod/catalog.js';
+import { CYCLE_STATUS_LABELS, FORMATS, LISTING_STATUS_LABELS, PARTNER_EDITABLE, cancelRetailerOrder, currentPublisherCycle, currentRetailerCycle, cycleItems, cycleOrderingOpen, deriveCatalogKey, seriesCodeFor, otherCoversWhere, MAX_VARIANT_COVERS, moveListingCycle, priceRetailerBasket, reconcileRunPrinting, setListingStatus, uniqueCatalogKey } from '../lib/pod/catalog.js';
 import { listingInclude, loadListing, presentListing, presentPublicListing } from '../lib/pod/present.js';
 import { UPLOAD_TYPES, csvUpload, deleteListingFile, isFileKind, listingUpload, requireUploadType, restoreListingFileVersion, storeListingFile, storePublisherAsset, listingFile } from '../lib/pod/files.js';
 import { assignBarcode, barcodeSvg, normalizeBarcode } from '../lib/pod/barcodes.js';
@@ -96,7 +96,9 @@ router.get('/catalog/:key', async (req, res) => {
   const l = await prisma.listing.findFirst({ where: { catalogKey: req.params.key, status: 'LIVE' }, include: listingInclude });
   if (!l) throw new HttpError(404, 'Not in the catalog');
   const siblings = await prisma.listing.findMany({ where: { partnerId: l.partnerId, status: 'LIVE', id: { not: l.id } }, include: listingInclude, take: 8, orderBy: { title: 'asc' } });
-  res.json({ listing: presentPublicListing(l), cycle: l.cycle, more: siblings.map(presentPublicListing) });
+  // The other covers of this issue, each ordered on its own.
+  const covers = await prisma.listing.findMany({ where: { ...otherCoversWhere(l), status: 'LIVE' }, include: listingInclude, take: MAX_VARIANT_COVERS, orderBy: { createdAt: 'asc' } });
+  res.json({ listing: presentPublicListing(l), cycle: l.cycle, covers: covers.map(presentPublicListing), more: siblings.filter((x) => !covers.some((c) => c.id === x.id)).map(presentPublicListing) });
 });
 
 router.get('/barcode/:code.svg', (req, res) => {
@@ -393,7 +395,9 @@ partner.post('/listings', async (req, res) => {
 partner.get('/listings/:id', async (req, res) => {
   const l = await ownListing(req);
   const sold = await prisma.orderItem.aggregate({ where: { listingId: l.id, order: { status: { notIn: ['CANCELLED', 'REFUNDED'] } } }, _sum: { quantity: true, totalCents: true } });
-  res.json({ listing: presentListing(l, 'partner'), fee: await feeForListing(l), events: await podEvents('listing', l.id), sales: { units: sold._sum.quantity ?? 0, wholesaleCents: sold._sum.totalCents ?? 0 }, editable: PARTNER_EDITABLE.has(l.status as never) });
+  const others = await prisma.listing.findMany({ where: otherCoversWhere(l), orderBy: { createdAt: 'asc' }, select: { id: true, catalogKey: true, coverDescription: true, upc: true, status: true, coverImage: { select: { url: true } } } });
+  const variants = others.map((o) => ({ id: o.id, catalogKey: o.catalogKey, coverDescription: o.coverDescription, upc: o.upc, status: o.status, statusLabel: LISTING_STATUS_LABELS[o.status as ListingStatusKey], coverImageUrl: o.coverImage?.url ?? null }));
+  res.json({ variants, maxVariants: MAX_VARIANT_COVERS, listing: presentListing(l, 'partner'), fee: await feeForListing(l), events: await podEvents('listing', l.id), sales: { units: sold._sum.quantity ?? 0, wholesaleCents: sold._sum.totalCents ?? 0 }, editable: PARTNER_EDITABLE.has(l.status as never) });
 });
 
 partner.patch('/listings/:id', async (req, res) => {
@@ -433,13 +437,16 @@ partner.patch('/listings/:id', async (req, res) => {
 
 partner.post('/listings/:id/duplicate', async (req, res) => {
   const l = await ownListing(req);
-  const body = z.object({ coverDescription: opt(200) }).parse(req.body ?? {});
+  const body = z.object({ coverDescription: opt(200), upc: opt(20) }).parse(req.body ?? {});
+  if ((await prisma.listing.count({ where: otherCoversWhere(l) })) >= MAX_VARIANT_COVERS) throw new HttpError(409, `An issue can have up to ${MAX_VARIANT_COVERS} variant covers, and this one already does.`);
+  const upc = body.upc?.trim() || null;
+  if (upc && (await prisma.listing.findFirst({ where: { upc, status: { not: 'ARCHIVED' } }, select: { id: true } }))) throw new HttpError(409, 'Another cover already uses that UPC. Every cover needs its own.');
   const { id, catalogKey, status, coverImageId, submittedAt, approvedAt, publishedAt, rejectedAt, archivedAt, reviewNote, createdAt, updatedAt, partner, cycle, coverImage, files, barcode, ...rest } = l as typeof l & { barcode?: unknown };
   void id; void status; void coverImageId; void submittedAt; void approvedAt; void publishedAt; void rejectedAt; void archivedAt; void reviewNote; void createdAt; void updatedAt; void partner; void cycle; void coverImage; void files; void barcode;
   const coverDescription = body.coverDescription || `Variant of ${l.coverDescription ?? 'Main Cover'}`;
   const srcCycle = l.cycleId ? await prisma.catalogCycle.findUnique({ where: { id: l.cycleId }, select: { status: true, publisherOpen: true } }) : null;
   const cycleStillOpen = srcCycle ? srcCycle.publisherOpen && ['DRAFT', 'OPEN'].includes(srcCycle.status) : false;
-  const copy = await prisma.listing.create({ data: { ...(rest as Prisma.ListingUncheckedCreateInput), cycleId: cycleStillOpen ? l.cycleId : null, upc: null, coverDescription, variantNumber: null, catalogKey: await uniqueCatalogKey(deriveCatalogKey({ seriesCode: l.seriesCode, upc: null, title: l.title })), status: 'DRAFT', inventoryUnits: 0, inventoryDamaged: 0, createdById: req.session!.sub } });
+  const copy = await prisma.listing.create({ data: { ...(rest as Prisma.ListingUncheckedCreateInput), cycleId: cycleStillOpen ? l.cycleId : null, upc, coverDescription, variantNumber: null, catalogKey: await uniqueCatalogKey(deriveCatalogKey({ seriesCode: l.seriesCode, upc, title: l.title })), status: 'DRAFT', inventoryUnits: 0, inventoryDamaged: 0, createdById: req.session!.sub } });
   await recordPodEvent('listing', copy.id, 'created', `Duplicated from ${catalogKey} as a variant`, actorOf(req));
   res.status(201).json({ listing: presentListing((await loadListing(copy.id))!, 'partner') });
 });

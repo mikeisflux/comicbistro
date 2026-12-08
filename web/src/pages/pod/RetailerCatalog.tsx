@@ -223,6 +223,9 @@ export function RetailerCatalog() {
               <CoverArt url={t.coverImageUrl} title={t.title} className="cover-hero" />
               <div className="stack">
                 <div className="grid cols-2"><div className="panel tight"><div className="eyebrow">Cover price</div><div className="display-md mono">{money(t.msrpCents)}</div></div><div className="panel tight" style={{ background: 'rgba(124,92,255,.08)' }}><div className="eyebrow">Your wholesale<Help tip="Cover price less your current tier discount. It changes if your order moves to another tier." /></div><div className="display-md mono">{money(unit)}</div><div className="dim" style={{ fontSize: '.76rem' }}>{basket.tier.tier.name} · {Math.round(basket.tier.tier.discountBps / 100)}% off</div></div></div>
+                {(() => { const others = (data?.listings ?? []).filter((x) => x.listingId !== t.listingId && x.partner.id === t.partner.id && x.issueNumber === t.issueNumber && (x.seriesName || x.title) === (t.seriesName || t.title)); return others.length > 0 && (
+                  <div className="panel tight" data-testid="other-covers"><div className="eyebrow">Other covers of this issue <Help tip="Each cover is ordered on its own line. Click one to see it." /></div><div className="row" style={{ gap: '.5rem', marginTop: '.4rem' }}>{others.map((o) => <button key={o.listingId} type="button" className="chip" onClick={() => setOpen(o)} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}><Thumb url={o.coverImageUrl} title={o.title} size={26} /> {o.coverDescription ?? o.catalogKey}</button>)}</div></div>
+                ); })()}
                 <dl className="spec panel tight">
                   <dt>Format</dt><dd>{FORMAT_LABELS[t.format] ?? t.format}</dd>
                   {t.ageRating && <><dt>Rating</dt><dd>{t.ageRating}</dd></>}
