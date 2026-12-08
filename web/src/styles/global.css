@@ -270,7 +270,7 @@ label { font-weight: 600; display: block; margin: .75rem 0 .25rem; font-size: .9
 .admin-back:hover { color: var(--brand); text-decoration: none; }
 
 /* Sidebar groups + "waiting on you" counts */
-.admin-side nav .group { padding: 1rem 1.5rem .3rem; font-size: .66rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #777; }
+.admin-side nav .group, .admin-side nav .nav-group { padding: 1rem 1.5rem .3rem; font-size: .66rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #777; }
 .admin-side nav a { display: flex; justify-content: space-between; align-items: center; padding: .55rem 1.5rem; }
 .nav-badge { background: var(--brand); color: #fff; font-size: .68rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px; min-width: 1.5em; text-align: center; line-height: 1.4; }
 
