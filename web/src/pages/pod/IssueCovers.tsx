@@ -17,7 +17,7 @@ export interface IssueCover {
   msrpCents: number; incentiveRatio: string | null; coverArtist: string | null; printedByUs: boolean; hasCoverPdf: boolean; editable: boolean; needs: string[]; removable: boolean;
 }
 interface Props {
-  listingId: string; thisCover: { name: string; imageUrl: string | null; msrpCents: number; status: string; printedByUs: boolean };
+  listingId: string; thisCover: IssueCover; formDirty?: boolean;
   covers: IssueCover[]; max: number; onChanged: () => Promise<void> | void; show: (text: string, bad?: boolean) => void;
 }
 const RATIOS = ['1:5', '1:10', '1:15', '1:20', '1:25', '1:50', '1:100'];
@@ -45,7 +45,7 @@ function FilePick({ label, accept, file, onPick, testid, icon }: { label: string
 }
 
 /** One of the other covers: a summary line that opens into its few own details. */
-function CoverRow({ c, open, onToggle, onChanged, show }: { c: IssueCover; open: boolean; onToggle: () => void; onChanged: Props['onChanged']; show: Props['show'] }) {
+function CoverRow({ c, open, onToggle, onChanged, show, self, formDirty }: { c: IssueCover; open: boolean; onToggle: () => void; onChanged: Props['onChanged']; show: Props['show']; self?: boolean; formDirty?: boolean }) {
   const [f, setF] = useState({ name: c.coverDescription ?? '', upc: c.upc ?? '', price: dollars(c.msrpCents) });
   const [busy, setBusy] = useState<string | null>(null);
   const dirty = f.name !== (c.coverDescription ?? '') || f.upc !== (c.upc ?? '') || cents(f.price) !== c.msrpCents;
@@ -56,12 +56,12 @@ function CoverRow({ c, open, onToggle, onChanged, show }: { c: IssueCover; open:
   const remove = () => { if (!window.confirm(`Remove ${c.coverDescription ?? 'this cover'}? Its picture and files are deleted.`)) return; void run('remove', async () => { await api.del(`/pod/publisher/listings/${c.id}`); show('Cover removed'); }); };
   const imgRef = useRef<HTMLInputElement>(null); const pdfRef = useRef<HTMLInputElement>(null);
   return (
-    <div data-testid="cover-row" data-cover={c.coverDescription ?? ''} style={{ borderTop: '1px solid var(--p-line, #e3dccb)', padding: '.65rem 0' }}>
+    <div data-testid={self ? 'cover-row-self' : 'cover-row'} data-cover={c.coverDescription ?? ''} style={{ borderTop: self ? 'none' : '1px solid var(--p-line, #e3dccb)', padding: '.65rem 0' }}>
       <button type="button" onClick={onToggle} data-testid="cover-toggle" style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: '.65rem', alignItems: 'center', width: '100%' }} data-tip={c.editable ? 'Open to change this cover’s name, UPC, price, picture or print file.' : 'Open to see this cover.'}>
         <Thumb url={c.coverImageUrl} title={c.coverDescription ?? 'Cover'} size={40} />
         <span style={{ flex: 1, minWidth: 0 }}>
           <b style={{ display: 'block' }}>{c.coverDescription ?? 'Cover'}{c.incentiveRatio ? <span className="dim" style={{ fontWeight: 600 }}> · {c.incentiveRatio} incentive</span> : null}</b>
-          <span className="dim" style={{ fontSize: '.78rem' }}>{money(c.msrpCents)} · {c.upc ? `UPC ${c.upc}` : 'No UPC yet'}</span>
+          <span className="dim" style={{ fontSize: '.78rem' }}>{money(c.msrpCents)} · {c.upc ? `UPC ${c.upc}` : 'No UPC yet'}{self ? ' · the cover on this page' : ''}</span>
           {c.editable && c.needs.length > 0 && <span data-testid="cover-needs" style={{ display: 'block', fontSize: '.78rem', color: '#a35a00', fontWeight: 600 }}>Still needs {c.needs.join(' and ')}</span>}
         </span>
         <StatusPill status={c.status} />
@@ -69,7 +69,7 @@ function CoverRow({ c, open, onToggle, onChanged, show }: { c: IssueCover; open:
       </button>
       {open && (
         <div style={{ marginTop: '.7rem', display: 'grid', gap: '.6rem' }}>
-          {c.editable ? <>
+          {c.editable && self && formDirty ? <p className="dim" style={{ margin: 0, fontSize: '.85rem' }}>You have unsaved changes in the form. Press “Save changes” at the top first, then edit this cover here.</p> : c.editable ? <>
             <div className="field"><label>Cover name</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="cover-name" /></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '.6rem' }}>
               <div className="field"><label>UPC <Help tip={c.upcLocked ? 'This cover carries one of our barcodes. Open its full page to release it.' : 'This cover’s own barcode number. Every cover needs a different one.'} /></label><input value={f.upc} disabled={c.upcLocked} onChange={(e) => setF({ ...f, upc: e.target.value })} data-testid="cover-upc" /></div>
@@ -83,18 +83,19 @@ function CoverRow({ c, open, onToggle, onChanged, show }: { c: IssueCover; open:
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
               <button type="button" className="pbtn primary sm" disabled={!dirty || !f.name.trim() || busy !== null} onClick={() => void save()} data-testid="cover-save">{busy === 'save' ? 'Saving…' : 'Save'}</button>
-              <button type="button" className="pbtn glow sm" disabled={dirty || c.needs.length > 0 || busy !== null} onClick={() => void submit()} data-testid="cover-submit" data-tip={dirty ? 'Save your changes first.' : c.needs.length ? `This cover still needs ${c.needs.join(' and ')}.` : 'Sends this cover to us for review.'}><Send size={14} /> {busy === 'submit' ? 'Sending…' : 'Send for review'}</button>
-              {c.removable && <button type="button" className="pbtn ghost sm" disabled={busy !== null} onClick={remove} data-testid="cover-remove" data-tip="Deletes this cover. The other covers are not touched."><Trash2 size={14} /> Remove</button>}
+              {!self && <button type="button" className="pbtn glow sm" disabled={dirty || c.needs.length > 0 || busy !== null} onClick={() => void submit()} data-testid="cover-submit" data-tip={dirty ? 'Save your changes first.' : c.needs.length ? `This cover still needs ${c.needs.join(' and ')}.` : 'Sends this cover to us for review.'}><Send size={14} /> {busy === 'submit' ? 'Sending…' : 'Send for review'}</button>}
+              {c.removable && !self && <button type="button" className="pbtn ghost sm" disabled={busy !== null} onClick={remove} data-testid="cover-remove" data-tip="Deletes this cover. The other covers are not touched."><Trash2 size={14} /> Remove</button>}
             </div>
-          </> : <p className="dim" style={{ margin: 0, fontSize: '.85rem' }}>This cover is {c.statusLabel.toLowerCase()}, so its details are locked. Catalog id {c.catalogKey}.</p>}
-          <Link to={`/publisher/listings/${c.id}`} className="dim" style={{ fontSize: '.8rem' }} data-tip="Opens this cover on a page of its own, with its history, files and barcode.">Open this cover’s own page</Link>
+            {self && <span className="dim" style={{ fontSize: '.8rem' }}>The same name, UPC and price are in the form on this page. When everything is ready, use “Submit for review” at the top.</span>}
+          </> : <p className="dim" style={{ margin: 0, fontSize: '.85rem' }}>This cover is {c.statusLabel.toLowerCase()}, so its details are locked{c.status === 'SUBMITTED' ? (self ? '. Use “Withdraw” at the top of this page to take it back and edit it' : '. Open its own page and withdraw it to take it back and edit it') : ''}. Catalog id {c.catalogKey}.</p>}
+          {!self && <Link to={`/publisher/listings/${c.id}`} className="dim" style={{ fontSize: '.8rem' }} data-tip="Opens this cover on a page of its own, with its history, files and barcode.">Open this cover’s own page</Link>}
         </div>
       )}
     </div>
   );
 }
 
-export function IssueCovers({ listingId, thisCover, covers, max, onChanged, show }: Props) {
+export function IssueCovers({ listingId, thisCover, formDirty, covers, max, onChanged, show }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState<null | { name: string; upc: string; price: string; image: File | null; pdf: File | null; incentive: boolean; ratio: string }>(null);
   const [step, setStep] = useState<string | null>(null);
@@ -138,11 +139,7 @@ export function IssueCovers({ listingId, thisCover, covers, max, onChanged, show
     <div className="panel" data-testid="variant-covers" ref={box}>
       <div className="between"><h3 style={{ margin: 0 }}>Covers of this issue <Help tip="An issue can have a main cover and up to 10 more. Shops order each cover separately, so each has its own picture, UPC and price. Everything else is shared." /></h3><span className="dim" style={{ fontSize: '.8rem' }}>{covers.length + 1} {covers.length ? 'covers' : 'cover'}</span></div>
 
-      <div style={{ display: 'flex', gap: '.65rem', alignItems: 'center', padding: '.7rem 0 .65rem' }}>
-        <Thumb url={thisCover.imageUrl} title={thisCover.name} size={40} />
-        <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block' }}>{thisCover.name}</b><span className="dim" style={{ fontSize: '.78rem' }}>{money(thisCover.msrpCents)} · the cover on this page</span></span>
-        <StatusPill status={thisCover.status} />
-      </div>
+      <CoverRow self key={`${thisCover.id}:${thisCover.coverDescription}:${thisCover.upc}:${thisCover.msrpCents}`} c={thisCover} formDirty={formDirty} open={openId === thisCover.id} onToggle={() => setOpenId(openId === thisCover.id ? null : thisCover.id)} onChanged={onChanged} show={show} />
 
       {covers.map((c) => <CoverRow key={`${c.id}:${c.coverDescription}:${c.upc}:${c.msrpCents}`} c={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} onChanged={onChanged} show={show} />)}
 
