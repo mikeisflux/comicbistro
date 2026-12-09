@@ -140,9 +140,10 @@ function Sidebar({ user, onLogout }: { user: CurrentUser; onLogout: () => void }
         {show('accounting') && !(waiting.manager && user?.role !== 'ADMIN') && <Item to="/admin/managers" tip="Sales managers: the directory, monthly statements, and which shops each one holds.">Managers</Item>}
         {waiting.manager && <Item to="/admin/my-commission" tip="Your own commission, monthly statements and payout details.">My commission</Item>}
 
-        {(show('email') || show('marketing') || show('products')) && <div className="nav-group">Communication</div>}
+        {(show('email') || show('marketing') || show('products') || show('pod')) && <div className="nav-group">Communication</div>}
         {show('email') && <Item to="/admin/email" tip="The shared inbox, email campaigns, templates and subscribers." badgeTip="Open conversations with unread mail." badge={waiting.inbox}>Email</Item>}
         {show('marketing') && <Item to="/admin/coupons" tip="Create and manage discount codes.">Discount codes</Item>}
+        {(show('marketing') || show('pod')) && <Item to="/admin/marketing-graphics" tip="The graphics kit: logos, the bee, badges, banners and backgrounds to download for flyers, emails and posters.">Marketing graphics</Item>}
         {show('products') && <Item to="/admin/media" tip="The library of uploaded images and files used around the site.">Media</Item>}
 
         {(show('users') || show('settings')) && <div className="nav-group">Site</div>}

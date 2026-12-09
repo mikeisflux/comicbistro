@@ -1,0 +1,1197 @@
+{
+ "dpi": 300,
+ "categories": [
+  {
+   "id": "logos",
+   "title": "Logos",
+   "about": "The Comic Bistro wordmark, alone and with the bee. Transparent unless the name says otherwise."
+  },
+  {
+   "id": "bees",
+   "title": "The bee",
+   "about": "Each bee pose on its own, on a transparent background, plus round head badges."
+  },
+  {
+   "id": "badges",
+   "title": "Badges and bursts",
+   "about": "Starbursts, with and without words. The blank ones take your own text."
+  },
+  {
+   "id": "banners",
+   "title": "Banners, ribbons and bubbles",
+   "about": "Ribbons, slanted bands, speech bubbles and ready-made web address bars."
+  },
+  {
+   "id": "patterns",
+   "title": "Patterns",
+   "about": "Halftone dots, honeycomb and sunbursts to fill a background. The transparent ones sit over any color."
+  },
+  {
+   "id": "backgrounds",
+   "title": "Blank backgrounds",
+   "about": "Print-size sheets with the logo already placed, ready for your own words and pictures."
+  },
+  {
+   "id": "examples",
+   "title": "Finished examples",
+   "about": "Complete pieces made only from this kit, to use as they are or to copy the layout from."
+  },
+  {
+   "id": "colors",
+   "title": "Colors",
+   "about": "The brand colors with their codes."
+  }
+ ],
+ "items": [
+  {
+   "category": "logos",
+   "name": "logo-on-cream",
+   "title": "Logo on cream",
+   "note": "Wordmark on brand cream.",
+   "w": 3342,
+   "h": 1266,
+   "inW": 11.14,
+   "inH": 4.22,
+   "transparent": false,
+   "thumb": "thumbs/logos--logo-on-cream.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "logos/logo-on-cream.png",
+     "bytes": 1881757
+    }
+   ]
+  },
+  {
+   "category": "logos",
+   "name": "logo-on-dark",
+   "title": "Logo on dark",
+   "note": "Wordmark on brand ink.",
+   "w": 3342,
+   "h": 1266,
+   "inW": 11.14,
+   "inH": 4.22,
+   "transparent": false,
+   "thumb": "thumbs/logos--logo-on-dark.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "logos/logo-on-dark.png",
+     "bytes": 1752589
+    }
+   ]
+  },
+  {
+   "category": "logos",
+   "name": "logo-with-bee",
+   "title": "Logo with bee",
+   "note": "The bee flying in beside the wordmark.",
+   "w": 4408,
+   "h": 1247,
+   "inW": 14.69,
+   "inH": 4.16,
+   "transparent": true,
+   "thumb": "thumbs/logos--logo-with-bee.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "logos/logo-with-bee.png",
+     "bytes": 3573998
+    }
+   ]
+  },
+  {
+   "category": "logos",
+   "name": "logo-wordmark",
+   "title": "Logo wordmark",
+   "note": "The wordmark on transparent.",
+   "w": 2982,
+   "h": 966,
+   "inW": 9.94,
+   "inH": 3.22,
+   "transparent": true,
+   "thumb": "thumbs/logos--logo-wordmark.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "logos/logo-wordmark.png",
+     "bytes": 2100991
+    }
+   ]
+  },
+  {
+   "category": "bees",
+   "name": "bee-flying-left",
+   "title": "Bee flying left",
+   "note": "Flying, arms wide.",
+   "w": 2022,
+   "h": 3276,
+   "inW": 6.74,
+   "inH": 10.92,
+   "transparent": true,
+   "thumb": "thumbs/bees--bee-flying-left.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "bees/bee-flying-left.png",
+     "bytes": 4981642
+    }
+   ]
+  },
+  {
+   "category": "bees",
+   "name": "bee-flying-right",
+   "title": "Bee flying right",
+   "note": "Flying, a second take.",
+   "w": 2202,
+   "h": 3318,
+   "inW": 7.34,
+   "inH": 11.06,
+   "transparent": true,
+   "thumb": "thumbs/bees--bee-flying-right.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "bees/bee-flying-right.png",
+     "bytes": 5635902
+    }
+   ]
+  },
+  {
+   "category": "bees",
+   "name": "bee-head-badge-dark",
+   "title": "Bee head badge dark",
+   "note": "",
+   "w": 1260,
+   "h": 1260,
+   "inW": 4.2,
+   "inH": 4.2,
+   "transparent": true,
+   "thumb": "thumbs/bees--bee-head-badge-dark.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "bees/bee-head-badge-dark.png",
+     "bytes": 1487050
+    }
+   ]
+  },
+  {
+   "category": "bees",
+   "name": "bee-head-badge-honey",
+   "title": "Bee head badge honey",
+   "note": "",
+   "w": 1260,
+   "h": 1260,
+   "inW": 4.2,
+   "inH": 4.2,
+   "transparent": true,
+   "thumb": "thumbs/bees--bee-head-badge-honey.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "bees/bee-head-badge-honey.png",
+     "bytes": 1485539
+    }
+   ]
+  },
+  {
+   "category": "bees",
+   "name": "bee-over-shoulder",
+   "title": "Bee over shoulder",
+   "note": "Looking back over her shoulder. Smaller art: best under 5 inches tall.",
+   "w": 1422,
+   "h": 1736,
+   "inW": 4.74,
+   "inH": 5.79,
+   "transparent": true,
+   "thumb": "thumbs/bees--bee-over-shoulder.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "bees/bee-over-shoulder.png",
+     "bytes": 2492650
+    }
+   ]
+  },
+  {
+   "category": "bees",
+   "name": "bee-soaring-facing-left",
+   "title": "Bee soaring facing left",
+   "note": "The main pose mirrored, to face into a page from the right.",
+   "w": 2862,
+   "h": 2324,
+   "inW": 9.54,
+   "inH": 7.75,
+   "transparent": true,
+   "thumb": "thumbs/bees--bee-soaring-facing-left.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "bees/bee-soaring-facing-left.png",
+     "bytes": 5031702
+    }
+   ]
+  },
+  {
+   "category": "bees",
+   "name": "bee-soaring",
+   "title": "Bee soaring",
+   "note": "The main pose, facing right.",
+   "w": 2862,
+   "h": 2324,
+   "inW": 9.54,
+   "inH": 7.75,
+   "transparent": true,
+   "thumb": "thumbs/bees--bee-soaring.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "bees/bee-soaring.png",
+     "bytes": 5040552
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "badge-indie-comics",
+   "title": "Badge indie comics",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--badge-indie-comics.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/badge-indie-comics.png",
+     "bytes": 91844
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "badge-new-number-one",
+   "title": "Badge new number one",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--badge-new-number-one.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/badge-new-number-one.png",
+     "bytes": 67893
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "badge-no-minimum-order",
+   "title": "Badge no minimum order",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--badge-no-minimum-order.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/badge-no-minimum-order.png",
+     "bytes": 87035
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "badge-now-shipping",
+   "title": "Badge now shipping",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--badge-now-shipping.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/badge-now-shipping.png",
+     "bytes": 89103
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "badge-order-now",
+   "title": "Badge order now",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--badge-order-now.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/badge-order-now.png",
+     "bytes": 88900
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "badge-printed-to-order",
+   "title": "Badge printed to order",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--badge-printed-to-order.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/badge-printed-to-order.png",
+     "bytes": 95673
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "burst-blank-cream",
+   "title": "Burst blank cream",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--burst-blank-cream.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/burst-blank-cream.png",
+     "bytes": 61796
+    },
+    {
+     "type": "SVG",
+     "path": "badges/burst-blank-cream.svg",
+     "bytes": 1478
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "burst-blank-honey",
+   "title": "Burst blank honey",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--burst-blank-honey.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/burst-blank-honey.png",
+     "bytes": 56880
+    },
+    {
+     "type": "SVG",
+     "path": "badges/burst-blank-honey.svg",
+     "bytes": 1092
+    }
+   ]
+  },
+  {
+   "category": "badges",
+   "name": "burst-blank-red",
+   "title": "Burst blank red",
+   "note": "",
+   "w": 900,
+   "h": 900,
+   "inW": 3.0,
+   "inH": 3.0,
+   "transparent": true,
+   "thumb": "thumbs/badges--burst-blank-red.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "badges/burst-blank-red.png",
+     "bytes": 55181
+    },
+    {
+     "type": "SVG",
+     "path": "badges/burst-blank-red.svg",
+     "bytes": 1092
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "ribbon-honey",
+   "title": "Ribbon honey",
+   "note": "",
+   "w": 1800,
+   "h": 406,
+   "inW": 6.0,
+   "inH": 1.35,
+   "transparent": true,
+   "thumb": "thumbs/banners--ribbon-honey.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/ribbon-honey.png",
+     "bytes": 10258
+    },
+    {
+     "type": "SVG",
+     "path": "banners/ribbon-honey.svg",
+     "bytes": 422
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "ribbon-ink",
+   "title": "Ribbon ink",
+   "note": "",
+   "w": 1800,
+   "h": 406,
+   "inW": 6.0,
+   "inH": 1.35,
+   "transparent": true,
+   "thumb": "thumbs/banners--ribbon-ink.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/ribbon-ink.png",
+     "bytes": 8741
+    },
+    {
+     "type": "SVG",
+     "path": "banners/ribbon-ink.svg",
+     "bytes": 416
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "ribbon-red",
+   "title": "Ribbon red",
+   "note": "",
+   "w": 1800,
+   "h": 406,
+   "inW": 6.0,
+   "inH": 1.35,
+   "transparent": true,
+   "thumb": "thumbs/banners--ribbon-red.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/ribbon-red.png",
+     "bytes": 10279
+    },
+    {
+     "type": "SVG",
+     "path": "banners/ribbon-red.svg",
+     "bytes": 422
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "slant-band-honey",
+   "title": "Slant band honey",
+   "note": "",
+   "w": 1800,
+   "h": 316,
+   "inW": 6.0,
+   "inH": 1.05,
+   "transparent": true,
+   "thumb": "thumbs/banners--slant-band-honey.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/slant-band-honey.png",
+     "bytes": 9772
+    },
+    {
+     "type": "SVG",
+     "path": "banners/slant-band-honey.svg",
+     "bytes": 208
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "slant-band-ink",
+   "title": "Slant band ink",
+   "note": "",
+   "w": 1800,
+   "h": 316,
+   "inW": 6.0,
+   "inH": 1.05,
+   "transparent": true,
+   "thumb": "thumbs/banners--slant-band-ink.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/slant-band-ink.png",
+     "bytes": 8772
+    },
+    {
+     "type": "SVG",
+     "path": "banners/slant-band-ink.svg",
+     "bytes": 208
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "slant-band-red",
+   "title": "Slant band red",
+   "note": "",
+   "w": 1800,
+   "h": 316,
+   "inW": 6.0,
+   "inH": 1.05,
+   "transparent": true,
+   "thumb": "thumbs/banners--slant-band-red.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/slant-band-red.png",
+     "bytes": 9709
+    },
+    {
+     "type": "SVG",
+     "path": "banners/slant-band-red.svg",
+     "bytes": 208
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "speech-bubble-cream",
+   "title": "Speech bubble cream",
+   "note": "",
+   "w": 1350,
+   "h": 991,
+   "inW": 4.5,
+   "inH": 3.3,
+   "transparent": true,
+   "thumb": "thumbs/banners--speech-bubble-cream.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/speech-bubble-cream.png",
+     "bytes": 21121
+    },
+    {
+     "type": "SVG",
+     "path": "banners/speech-bubble-cream.svg",
+     "bytes": 419
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "speech-bubble-honey",
+   "title": "Speech bubble honey",
+   "note": "",
+   "w": 1350,
+   "h": 991,
+   "inW": 4.5,
+   "inH": 3.3,
+   "transparent": true,
+   "thumb": "thumbs/banners--speech-bubble-honey.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/speech-bubble-honey.png",
+     "bytes": 20831
+    },
+    {
+     "type": "SVG",
+     "path": "banners/speech-bubble-honey.svg",
+     "bytes": 419
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "web-address-apply",
+   "title": "Web address apply",
+   "note": "",
+   "w": 2159,
+   "h": 316,
+   "inW": 7.2,
+   "inH": 1.05,
+   "transparent": true,
+   "thumb": "thumbs/banners--web-address-apply.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/web-address-apply.png",
+     "bytes": 39791
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "web-address-honey",
+   "title": "Web address honey",
+   "note": "",
+   "w": 1800,
+   "h": 316,
+   "inW": 6.0,
+   "inH": 1.05,
+   "transparent": true,
+   "thumb": "thumbs/banners--web-address-honey.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/web-address-honey.png",
+     "bytes": 33672
+    }
+   ]
+  },
+  {
+   "category": "banners",
+   "name": "web-address-red",
+   "title": "Web address red",
+   "note": "",
+   "w": 1800,
+   "h": 316,
+   "inW": 6.0,
+   "inH": 1.05,
+   "transparent": true,
+   "thumb": "thumbs/banners--web-address-red.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "banners/web-address-red.png",
+     "bytes": 33414
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "halftone-honey-on-cream",
+   "title": "Halftone honey on cream",
+   "note": "",
+   "w": 2400,
+   "h": 2400,
+   "inW": 8.0,
+   "inH": 8.0,
+   "transparent": false,
+   "thumb": "thumbs/patterns--halftone-honey-on-cream.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "patterns/halftone-honey-on-cream.jpg",
+     "bytes": 757895
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/halftone-honey-on-cream.svg",
+     "bytes": 23502
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "halftone-honey-transparent",
+   "title": "Halftone honey transparent",
+   "note": "",
+   "w": 2400,
+   "h": 2400,
+   "inW": 8.0,
+   "inH": 8.0,
+   "transparent": true,
+   "thumb": "thumbs/patterns--halftone-honey-transparent.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "patterns/halftone-honey-transparent.png",
+     "bytes": 109675
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/halftone-honey-transparent.svg",
+     "bytes": 23455
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "halftone-ink-on-honey",
+   "title": "Halftone ink on honey",
+   "note": "",
+   "w": 2400,
+   "h": 2400,
+   "inW": 8.0,
+   "inH": 8.0,
+   "transparent": false,
+   "thumb": "thumbs/patterns--halftone-ink-on-honey.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "patterns/halftone-ink-on-honey.jpg",
+     "bytes": 925185
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/halftone-ink-on-honey.svg",
+     "bytes": 23502
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "halftone-red-on-ink",
+   "title": "Halftone red on ink",
+   "note": "",
+   "w": 2400,
+   "h": 2400,
+   "inW": 8.0,
+   "inH": 8.0,
+   "transparent": false,
+   "thumb": "thumbs/patterns--halftone-red-on-ink.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "patterns/halftone-red-on-ink.jpg",
+     "bytes": 804372
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/halftone-red-on-ink.svg",
+     "bytes": 23502
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "halftone-red-transparent",
+   "title": "Halftone red transparent",
+   "note": "",
+   "w": 2400,
+   "h": 2400,
+   "inW": 8.0,
+   "inH": 8.0,
+   "transparent": true,
+   "thumb": "thumbs/patterns--halftone-red-transparent.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "patterns/halftone-red-transparent.png",
+     "bytes": 110519
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/halftone-red-transparent.svg",
+     "bytes": 23455
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "honeycomb-amber-on-cream",
+   "title": "Honeycomb amber on cream",
+   "note": "",
+   "w": 2491,
+   "h": 2400,
+   "inW": 8.3,
+   "inH": 8.0,
+   "transparent": false,
+   "thumb": "thumbs/patterns--honeycomb-amber-on-cream.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "patterns/honeycomb-amber-on-cream.jpg",
+     "bytes": 1285839
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/honeycomb-amber-on-cream.svg",
+     "bytes": 20365
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "honeycomb-gold-on-ink",
+   "title": "Honeycomb gold on ink",
+   "note": "",
+   "w": 2491,
+   "h": 2400,
+   "inW": 8.3,
+   "inH": 8.0,
+   "transparent": false,
+   "thumb": "thumbs/patterns--honeycomb-gold-on-ink.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "patterns/honeycomb-gold-on-ink.jpg",
+     "bytes": 1368231
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/honeycomb-gold-on-ink.svg",
+     "bytes": 20365
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "honeycomb-gold-transparent",
+   "title": "Honeycomb gold transparent",
+   "note": "",
+   "w": 2491,
+   "h": 2400,
+   "inW": 8.3,
+   "inH": 8.0,
+   "transparent": true,
+   "thumb": "thumbs/patterns--honeycomb-gold-transparent.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "patterns/honeycomb-gold-transparent.png",
+     "bytes": 496359
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/honeycomb-gold-transparent.svg",
+     "bytes": 20318
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "sunburst-honey",
+   "title": "Sunburst honey",
+   "note": "",
+   "w": 2400,
+   "h": 2400,
+   "inW": 8.0,
+   "inH": 8.0,
+   "transparent": false,
+   "thumb": "thumbs/patterns--sunburst-honey.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "patterns/sunburst-honey.jpg",
+     "bytes": 168606
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/sunburst-honey.svg",
+     "bytes": 1458
+    }
+   ]
+  },
+  {
+   "category": "patterns",
+   "name": "sunburst-red",
+   "title": "Sunburst red",
+   "note": "",
+   "w": 2400,
+   "h": 2400,
+   "inW": 8.0,
+   "inH": 8.0,
+   "transparent": false,
+   "thumb": "thumbs/patterns--sunburst-red.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "patterns/sunburst-red.jpg",
+     "bytes": 138706
+    },
+    {
+     "type": "SVG",
+     "path": "patterns/sunburst-red.svg",
+     "bytes": 1458
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "email-header-cream",
+   "title": "Email header cream",
+   "note": "",
+   "w": 1800,
+   "h": 600,
+   "inW": 6.0,
+   "inH": 2.0,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--email-header-cream.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/email-header-cream.jpg",
+     "bytes": 311912
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "email-header-dark",
+   "title": "Email header dark",
+   "note": "",
+   "w": 1800,
+   "h": 600,
+   "inW": 6.0,
+   "inH": 2.0,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--email-header-dark.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/email-header-dark.jpg",
+     "bytes": 313019
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "letter-flyer-cream",
+   "title": "Letter flyer cream",
+   "note": "",
+   "w": 2550,
+   "h": 3300,
+   "inW": 8.5,
+   "inH": 11.0,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--letter-flyer-cream.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/letter-flyer-cream.jpg",
+     "bytes": 466182
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "letter-flyer-dark",
+   "title": "Letter flyer dark",
+   "note": "",
+   "w": 2550,
+   "h": 3300,
+   "inW": 8.5,
+   "inH": 11.0,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--letter-flyer-dark.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/letter-flyer-dark.jpg",
+     "bytes": 524731
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "square-post-cream",
+   "title": "Square post cream",
+   "note": "",
+   "w": 1081,
+   "h": 1081,
+   "inW": 3.6,
+   "inH": 3.6,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--square-post-cream.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/square-post-cream.jpg",
+     "bytes": 173852
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "square-post-dark",
+   "title": "Square post dark",
+   "note": "",
+   "w": 1081,
+   "h": 1081,
+   "inW": 3.6,
+   "inH": 3.6,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--square-post-dark.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/square-post-dark.jpg",
+     "bytes": 199078
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "tabloid-poster-cream",
+   "title": "Tabloid poster cream",
+   "note": "",
+   "w": 3300,
+   "h": 5100,
+   "inW": 11.0,
+   "inH": 17.0,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--tabloid-poster-cream.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/tabloid-poster-cream.jpg",
+     "bytes": 682171
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "tabloid-poster-dark",
+   "title": "Tabloid poster dark",
+   "note": "",
+   "w": 3300,
+   "h": 5100,
+   "inW": 11.0,
+   "inH": 17.0,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--tabloid-poster-dark.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/tabloid-poster-dark.jpg",
+     "bytes": 754560
+    }
+   ]
+  },
+  {
+   "category": "backgrounds",
+   "name": "wide-banner-dark",
+   "title": "Wide banner dark",
+   "note": "",
+   "w": 4800,
+   "h": 1600,
+   "inW": 16.0,
+   "inH": 5.33,
+   "transparent": false,
+   "thumb": "thumbs/backgrounds--wide-banner-dark.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "backgrounds/wide-banner-dark.jpg",
+     "bytes": 1162554
+    }
+   ]
+  },
+  {
+   "category": "examples",
+   "name": "example-flyer-for-comic-shops",
+   "title": "Example flyer for comic shops",
+   "note": "",
+   "w": 2550,
+   "h": 3300,
+   "inW": 8.5,
+   "inH": 11.0,
+   "transparent": false,
+   "thumb": "thumbs/examples--example-flyer-for-comic-shops.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "examples/example-flyer-for-comic-shops.jpg",
+     "bytes": 1238149
+    }
+   ]
+  },
+  {
+   "category": "examples",
+   "name": "example-flyer-for-publishers",
+   "title": "Example flyer for publishers",
+   "note": "",
+   "w": 2550,
+   "h": 3300,
+   "inW": 8.5,
+   "inH": 11.0,
+   "transparent": false,
+   "thumb": "thumbs/examples--example-flyer-for-publishers.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "examples/example-flyer-for-publishers.jpg",
+     "bytes": 1143653
+    }
+   ]
+  },
+  {
+   "category": "examples",
+   "name": "example-poster",
+   "title": "Example poster",
+   "note": "",
+   "w": 3300,
+   "h": 5100,
+   "inW": 11.0,
+   "inH": 17.0,
+   "transparent": false,
+   "thumb": "thumbs/examples--example-poster.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "examples/example-poster.jpg",
+     "bytes": 3387878
+    }
+   ]
+  },
+  {
+   "category": "examples",
+   "name": "example-social-post",
+   "title": "Example social post",
+   "note": "",
+   "w": 1081,
+   "h": 1081,
+   "inW": 3.6,
+   "inH": 3.6,
+   "transparent": false,
+   "thumb": "thumbs/examples--example-social-post.webp",
+   "files": [
+    {
+     "type": "JPG",
+     "path": "examples/example-social-post.jpg",
+     "bytes": 338729
+    }
+   ]
+  },
+  {
+   "category": "colors",
+   "name": "color-palette",
+   "title": "Color palette",
+   "note": "",
+   "w": 2400,
+   "h": 959,
+   "inW": 8.0,
+   "inH": 3.2,
+   "transparent": false,
+   "thumb": "thumbs/colors--color-palette.webp",
+   "files": [
+    {
+     "type": "PNG",
+     "path": "colors/color-palette.png",
+     "bytes": 61347
+    }
+   ]
+  }
+ ]
+}

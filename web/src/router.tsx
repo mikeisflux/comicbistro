@@ -47,6 +47,7 @@ import { AdminEmailCampaignEdit } from './pages/admin/EmailCampaignEdit';
 import { AdminSecurity } from './pages/admin/Security';
 import { AdminMedia } from './pages/admin/Media';
 import { AdminCoupons } from './pages/admin/Coupons';
+import { AdminMarketingGraphics } from './pages/admin/MarketingGraphics';
 import { AdminShop } from './pages/admin/Shop';
 import { Shop, ShopCart, ShopItem } from './pages/shop/Shop';
 import { PodLayout } from './pages/admin/pod/PodLayout';
@@ -206,6 +207,7 @@ export const router = createBrowserRouter([
       { path: 'email/campaigns/:id', element: <AdminEmailCampaignEdit /> },
       { path: 'media', element: <AdminMedia /> },
       { path: 'coupons', element: <AdminCoupons /> },
+      { path: 'marketing-graphics', element: <AdminMarketingGraphics /> },
       { path: 'shop', element: <AdminShop /> },
       { path: 'accounting', element: <AdminAccounting /> },
       { path: 'managers', element: <AdminManagers /> },
