@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Search, Plus, ArrowLeft, Check, Ban, Undo2, Archive, UserPlus, Trash2, Eye } from 'lucide-react';
+import { Search, Plus, ArrowLeft, Check, Ban, Undo2, Archive, UserPlus, Trash2, Eye, Mail } from 'lucide-react';
 import { setViewAs } from '../../../lib/view-as';
 import { api } from '../../../api/client';
 import { statusWord, money, dateShort, RETAILER_STATUS, type PodEvent, type PublicSettings } from '../../../lib/pod';
@@ -180,7 +180,7 @@ export function PodRetailerDetail() {
           <div className="panel"><div className="panel-head"><h3>History</h3></div><Events events={data.events} /></div>
         </div>
         <aside className="stack">
-          <div className="panel"><h3>Contact &amp; ship-to</h3><dl className="spec" style={{ marginTop: '.5rem' }}><dt>Contact</dt><dd>{r.contactName ?? '—'}</dd><dt>Email</dt><dd><a href={`mailto:${r.contactEmail}`}>{r.contactEmail}</a></dd><dt>Phone</dt><dd>{r.phone ?? '—'}</dd><dt>Address</dt><dd>{r.address ? [r.address.line1, r.address.line2, [r.address.city, r.address.region, r.address.postalCode].filter(Boolean).join(', ')].filter(Boolean).join(', ') : '—'}</dd></dl>{r.notes && <p className="dim" style={{ fontSize: '.86rem', whiteSpace: 'pre-wrap', marginTop: '.75rem' }}>{r.notes}</p>}</div>
+          <div className="panel"><h3>Contact &amp; ship-to</h3><dl className="spec" style={{ marginTop: '.5rem' }}><dt>Contact</dt><dd>{r.contactName ?? '—'}</dd><dt>Email</dt><dd>{r.contactEmail}</dd><dt>Phone</dt><dd>{r.phone ?? '—'}</dd><dt>Address</dt><dd>{r.address ? [r.address.line1, r.address.line2, [r.address.city, r.address.region, r.address.postalCode].filter(Boolean).join(', ')].filter(Boolean).join(', ') : '—'}</dd></dl>{r.contactEmail && <Link to={`/admin/email?to=${encodeURIComponent(r.contactEmail)}&name=${encodeURIComponent(r.contactName ?? r.name)}`} className="pbtn soft" style={{ marginTop: '.85rem' }} data-testid="email-retailer" data-tip="Opens a new message in the site's Email inbox, already addressed to this shop. Their answer lands in that inbox."><Mail size={16} /> Send an email</Link>}{r.notes && <p className="dim" style={{ fontSize: '.86rem', whiteSpace: 'pre-wrap', marginTop: '.75rem' }}>{r.notes}</p>}</div>
           <div className="panel"><h3>POS integration</h3>
             <dl className="spec" style={{ marginTop: '.5rem' }}>
               <dt data-tip="The point-of-sale system the shop says it runs.">System</dt><dd>{r.posSystem ? r.posSystem.replace(/_/g, ' ') : <span className="dim">not picked</span>}{r.posSystemOther ? <span> · {r.posSystemOther}</span> : null}</dd>

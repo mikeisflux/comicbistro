@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useToast, useConfirm, errorMessage } from '../../components/admin/ui';
 import { Help } from '../../components/Tips';
@@ -97,7 +97,11 @@ function InboxTab({ me }: { me: MailMe }) {
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ThreadDetail | null>(null);
-  const [composing, setComposing] = useState(false);
+  // Arriving with ?to=someone@shop.com (the "Email" buttons around admin) opens a new message addressed to them.
+  const [params, setParams] = useSearchParams();
+  const [prefill, setPrefill] = useState(() => ({ to: params.get('to') ?? '', name: params.get('name') ?? '' }));
+  const [composing, setComposing] = useState(() => prefill.to !== '');
+  useEffect(() => { if (params.has('to')) setParams({}, { replace: true }); }, [params, setParams]);
 
   const load = useCallback(async (keep?: string | null) => {
     const params = new URLSearchParams({ status, box });
@@ -174,7 +178,7 @@ function InboxTab({ me }: { me: MailMe }) {
               <button key={k} type="button" className={status === k ? 'btn sm' : 'btn secondary sm'} onClick={() => { setStatus(k); }} data-tip={k === 'open' ? 'Conversations still being worked. The number counts all open ones.' : k === 'closed' ? 'Finished conversations. A new message from the person reopens one.' : 'Open and closed together.'}>{label}</button>
             ))}
           </div>
-          <button type="button" className="btn secondary sm" onClick={() => { setComposing(true); }} data-tip="Write to someone first. It starts a conversation, so their answer lands here.">+ New email</button>
+          <button type="button" className="btn secondary sm" onClick={() => { setPrefill({ to: '', name: '' }); setComposing(true); }} data-tip="Write to someone first. It starts a conversation, so their answer lands here.">+ New email</button>
         </div>
         <form className="inbox-search" onSubmit={(e) => { e.preventDefault(); void load(null); }}>
           <input placeholder="Search name, email, subject or words in the message" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search conversations" />
@@ -210,6 +214,7 @@ function InboxTab({ me }: { me: MailMe }) {
       {composing ? (
         <ComposeCard
           from={{ mine: box === 'mine', address: box === 'mine' && me.mailbox ? me.mailbox : me.shared }}
+          initial={prefill}
           onCancel={() => setComposing(false)}
           onSent={async (t) => { setComposing(false); setSelectedId(t.id); setDetail(t); await load(t.id); }}
         />
@@ -234,10 +239,10 @@ function InboxTab({ me }: { me: MailMe }) {
   );
 }
 
-function ComposeCard({ onCancel, onSent, from }: { onCancel: () => void; onSent: (thread: ThreadDetail) => void | Promise<void>; from?: { mine: boolean; address: string } }) {
+function ComposeCard({ onCancel, onSent, from, initial }: { onCancel: () => void; onSent: (thread: ThreadDetail) => void | Promise<void>; from?: { mine: boolean; address: string }; initial?: { to: string; name: string } }) {
   const toast = useToast();
-  const [to, setTo] = useState('');
-  const [name, setName] = useState('');
+  const [to, setTo] = useState(initial?.to ?? '');
+  const [name, setName] = useState(initial?.name ?? '');
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
