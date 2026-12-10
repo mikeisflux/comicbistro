@@ -41,6 +41,7 @@ export function BistroLayout() {
       <NavLink to="/catalog">Catalog</NavLink>
       <NavLink to="/publishers">For publishers</NavLink>
       <NavLink to="/retailers">For comic shops</NavLink>
+      <NavLink to="/directory">Directory</NavLink>
       <NavLink to="/handbook">Handbook</NavLink>
       <NavLink to="/shop">Shop{inCart ? ` (${inCart})` : ''}</NavLink>
     </>
@@ -92,6 +93,7 @@ export function BistroLayout() {
             <h4>Publishers</h4>
             <ul>
               <li><Link to="/publishers">How it works</Link></li>
+              <li><Link to="/directory/publishers">Our publishers</Link></li>
               <li><Link to="/apply?as=publisher">Apply to list</Link></li>
               <li><Link to="/info?as=publisher">Request information</Link></li>
               <li><Link to="/handbook">Publisher handbook</Link></li>
@@ -105,6 +107,7 @@ export function BistroLayout() {
             <h4>Comic shops</h4>
             <ul>
               <li><Link to="/retailers">Wholesale terms</Link></li>
+              <li><Link to="/directory/shops">Shops we serve</Link></li>
               <li><Link to="/apply?as=retailer">Open an account</Link></li>
               <li><Link to="/info?as=retailer">Request information</Link></li>
               <li><Link to="/catalog">The current catalog</Link></li>

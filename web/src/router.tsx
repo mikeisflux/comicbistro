@@ -31,6 +31,7 @@ import { RequestInfo } from './pages/pod/RequestInfo';
 import { PublisherHandbook } from './pages/pod/PublisherHandbook';
 import { PodPosGuide } from './pages/pod/PodPosGuide';
 import { PodPublisherPage } from './pages/pod/PodPublisherPage';
+import { Directory } from './pages/pod/Directory';
 import { PublisherLayout, PublisherDashboard, PublisherListings, PublisherListingEdit, PublisherPurchaseOrders, PublisherStatements } from './pages/pod/PublisherPortal';
 import { PublisherFiles, PublisherProfile, PublisherBarcodes, PublisherPrintOrders, PublisherResources } from './pages/pod/PublisherPortalMore';
 import { RetailerLayout, RetailerDashboard, RetailerOrders } from './pages/pod/RetailerPortal';
@@ -94,6 +95,9 @@ export const router = createBrowserRouter([
       { path: 'publishers', element: <PrintOnDemand section="publishers" /> },
       { path: 'retailers', element: <PrintOnDemand section="retailers" /> },
       { path: 'publishers/:slug', element: <PodPublisherPage /> },
+      { path: 'directory', element: <Navigate to="/directory/publishers" replace /> },
+      { path: 'directory/publishers', element: <Directory kind="publishers" /> },
+      { path: 'directory/shops', element: <Directory kind="shops" /> },
       { path: 'distribution', element: <RedirectFromDistribution /> },
       { path: 'distribution/*', element: <RedirectFromDistribution /> },
       { path: 'print-on-demand', element: <RedirectFromDistribution /> },

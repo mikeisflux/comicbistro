@@ -4,14 +4,14 @@
  */
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { Download, FileText, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
+import { Download, FileText, ImageIcon, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import { withViewAs } from '../../lib/view-as';
 import { money, dateShort, RETURN_STATUS, CYCLE_STATUS, type PublicSettings } from '../../lib/pod';
 import { Help } from '../../components/Tips';
 import { DropZone, Empty, Kpi, Pill, TonePill, errText, useFlash, useLoad } from '../../components/pod/ui';
 
-interface Me { retailer: { id: string; name: string; contactName: string | null; contactEmail: string; phone: string | null; website: string | null; address: Record<string, string> | null; tierOverride: number | null; resaleCertStatus: string; resaleCertNumber: string | null; resaleCertState: string | null; resaleCertExpires: string | null; taxExempt: boolean; creditCents: number; taxId: string | null }; settings: PublicSettings }
+interface Me { retailer: { id: string; name: string; logoUrl: string | null; contactName: string | null; contactEmail: string; phone: string | null; website: string | null; address: Record<string, string> | null; tierOverride: number | null; resaleCertStatus: string; resaleCertNumber: string | null; resaleCertState: string | null; resaleCertExpires: string | null; taxExempt: boolean; creditCents: number; taxId: string | null }; settings: PublicSettings }
 const useMe = () => useOutletContext<{ me: Me | null; reload: () => Promise<void> }>();
 const RETURN_TIPS: Record<string, string> = { REQUESTED: 'Sent and waiting for our review.', APPROVED: 'Approved. The credit is added when the claim is finished.', REJECTED: 'Declined. Any note from us is shown under the title.', RECEIVED: 'Received by us. Crediting is the next step.', CREDITED: 'Finished. The amount is in your store credit.' };
 const CYCLE_TIPS: Record<string, string> = { PUBLISHED: 'Shops can order from this catalog until the final order cutoff.', FOC_LOCKED: 'The final order cutoff has passed. Orders for this catalog are locked.', CLOSED: 'This catalog is finished. Its files stay here for reference.' };
@@ -27,6 +27,8 @@ export function RetailerProfile() {
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...(form ?? {}), [k]: e.target.value });
   const save = async () => { if (!form) return; setBusy('save'); try { await api.patch('/pod/retailer/profile', { name: form.name, taxId: form.taxId || null, contactName: form.contactName, phone: form.phone, website: form.website, address: { line1: form.line1, line2: form.line2, city: form.city, region: form.region, postalCode: form.postalCode, country: 'US' }, resaleCertNumber: form.resaleCertNumber || null, resaleCertState: form.resaleCertState || null, resaleCertExpires: form.resaleCertExpires || null }); show('Saved'); setF(null); await reload(); } catch (e) { show(errText(e), true); } finally { setBusy(null); } };
   const uploadCert = async (file: File) => { setBusy('cert'); try { const fd = new FormData(); fd.append('file', file); if (form?.resaleCertNumber) fd.append('number', form.resaleCertNumber); if (form?.resaleCertState) fd.append('state', form.resaleCertState); await api.postForm('/pod/retailer/resale-certificate', fd); show('Certificate sent for review'); await reload(); } catch (e) { show(errText(e), true); } finally { setBusy(null); } };
+  const uploadLogo = async (file: File) => { setBusy('logo'); try { const fd = new FormData(); fd.append('file', file); await api.postForm('/pod/retailer/logo', fd); show('Logo saved'); await reload(); } catch (e) { show(errText(e), true); } finally { setBusy(null); } };
+  const removeLogo = async () => { setBusy('logo'); try { await api.del('/pod/retailer/logo'); show('Logo removed'); await reload(); } catch (e) { show(errText(e), true); } finally { setBusy(null); } };
   if (!r || !form) return <p className="dim">Loading…</p>;
   return (
     <>
@@ -49,6 +51,11 @@ export function RetailerProfile() {
           </div><p className="dim" style={{ fontSize: '.8rem', marginTop: '.5rem' }}>Orders already placed keep the address they were placed with.</p></div>
         </div>
         <aside className="stack">
+          <div className="panel" data-testid="shop-logo"><h3><ImageIcon size={16} /> Store logo<Help tip="Shown with your store's name in the list of comic shops on our website." /></h3>
+            {r.logoUrl && <div className="row" style={{ margin: '.6rem 0', gap: '.75rem' }}><img src={r.logoUrl} alt="Your logo" style={{ width: 88, height: 88, objectFit: 'contain', borderRadius: 14, background: '#fff', padding: 6, border: '1px solid var(--p-line, #e6dcc8)' }} /><button type="button" className="pbtn ghost xs" disabled={busy !== null} onClick={() => void removeLogo()}>Remove</button></div>}
+            <div style={{ marginTop: '.6rem' }}><DropZone compact accept="image/*" busy={busy === 'logo'} title={r.logoUrl ? 'Replace the logo' : 'Upload your logo'} hint="PNG, JPG or WebP. Square works best." onFile={(file) => void uploadLogo(file)} /></div>
+            <p className="dim" style={{ fontSize: '.78rem', marginTop: '.5rem' }}>Your store's name, logo, city and state appear in <Link to="/directory/shops">our list of comic shops</Link>.</p>
+          </div>
           <div className="panel accent"><h3><ShieldCheck size={16} /> Resale certificate<Help tip="Your state resale certificate. Upload it, then we review it." /></h3>
             <div className="row" style={{ margin: '.5rem 0' }}><Pill tone={r.resaleCertStatus === 'approved' ? 'green' : r.resaleCertStatus === 'submitted' ? 'amber' : r.resaleCertStatus === 'rejected' ? 'red' : 'slate'} title={r.resaleCertStatus === 'approved' ? 'We reviewed and accepted your certificate.' : r.resaleCertStatus === 'submitted' ? 'Your certificate was received and is waiting for our review.' : r.resaleCertStatus === 'rejected' ? 'The certificate was not accepted. Upload a current one.' : 'No certificate has been uploaded yet.'}>{r.resaleCertStatus.replace('_', ' ')}</Pill>{r.taxExempt && <Pill tone="green" title="Your account is marked exempt from sales tax on wholesale orders.">tax exempt</Pill>}</div>
             <div className="form-grid"><div className="field span-2"><label>Tax ID / EIN <span className="dim">private</span><Help tip="Your federal tax ID. It is kept private on your account." /></label><input value={form.taxId} onChange={set('taxId')} /></div><div className="field"><label>Certificate #<Help tip="The number printed on your resale certificate or seller's permit." /></label><input value={form.resaleCertNumber} onChange={set('resaleCertNumber')} /></div><div className="field"><label>State<Help tip="The state that issued the certificate." /></label><select value={form.resaleCertState} onChange={set('resaleCertState')}><option value="">—</option>{US.map((s) => <option key={s}>{s}</option>)}</select></div><div className="field span-2"><label>Expires<Help tip="The expiry date on the certificate. Leave blank if it has none." /></label><input type="date" value={form.resaleCertExpires} onChange={set('resaleCertExpires')} /></div></div>

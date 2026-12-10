@@ -781,12 +781,13 @@ retailer.get('/me', async (req, res) => {
   const open = cycle ? await prisma.order.findFirst({ where: { retailerId: r.id, cycleId: cycle.id, status: { notIn: ['CANCELLED', 'REFUNDED'] } }, orderBy: { createdAt: 'desc' }, select: { id: true, number: true, subtotalCents: true, wholesale: true, items: { select: { listingId: true, quantity: true } } } }) : null;
   const openCycles = (await prisma.catalogCycle.findMany({ where: { status: 'PUBLISHED' }, orderBy: { focDate: 'asc' } })).filter((c) => cycleOrderingOpen(c));
   const fromFollowed = r.followedPartnerIds.length ? await prisma.listing.findMany({ where: { partnerId: { in: r.followedPartnerIds }, status: 'LIVE' }, orderBy: { publishedAt: 'desc' }, take: 8, include: listingInclude }) : [];
+  const logo = await prisma.retailer.findUnique({ where: { id: r.id }, select: { logo: { select: { url: true } } } });
   const recentOrders = await prisma.order.findMany({ where: { retailerId: r.id }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, number: true, status: true, paymentStatus: true, subtotalCents: true, createdAt: true, cycle: { select: { name: true } } } });
   res.json({
     viewingAs: Boolean((req as Request & { viewingAs?: boolean }).viewingAs),
     fromFollowed: fromFollowed.map(presentPublicListing), recentOrders,
     openCycles: openCycles.map((c) => ({ id: c.id, slug: c.slug, name: c.name, catalogDate: c.catalogDate, focDate: c.focDate, inStoreDate: c.inStoreDate })),
-    retailer: { id: r.id, name: r.name, contactName: r.contactName, contactEmail: r.contactEmail, phone: r.phone, website: r.website, address: r.address, tierOverride: r.tierOverride, resaleCertStatus: r.resaleCertStatus, resaleCertNumber: r.resaleCertNumber, resaleCertState: r.resaleCertState, resaleCertExpires: r.resaleCertExpires, taxExempt: r.taxExempt, creditCents: r.creditCents, taxId: r.taxId, followedPartnerIds: r.followedPartnerIds },
+    retailer: { id: r.id, name: r.name, logoUrl: logo?.logo?.url ?? null, contactName: r.contactName, contactEmail: r.contactEmail, phone: r.phone, website: r.website, address: r.address, tierOverride: r.tierOverride, resaleCertStatus: r.resaleCertStatus, resaleCertNumber: r.resaleCertNumber, resaleCertState: r.resaleCertState, resaleCertExpires: r.resaleCertExpires, taxExempt: r.taxExempt, creditCents: r.creditCents, taxId: r.taxId, followedPartnerIds: r.followedPartnerIds },
     settings: publicPodSettings(s),
     cycle: cycle ? { id: cycle.id, slug: cycle.slug, name: cycle.name, catalogDate: cycle.catalogDate, focDate: cycle.focDate, inStoreDate: cycle.inStoreDate, orderingOpen: cycleOrderingOpen(cycle) } : null,
     totals: { orders: spend._count._all, wholesaleCents: spend._sum.subtotalCents ?? 0 },
@@ -941,6 +942,26 @@ retailer.post('/follow', async (req, res) => {
   const next = body.follow ? Array.from(new Set([...r.followedPartnerIds, body.partnerId])) : r.followedPartnerIds.filter((x) => x !== body.partnerId);
   await prisma.retailer.update({ where: { id: r.id }, data: { followedPartnerIds: next } });
   res.json({ followedPartnerIds: next });
+});
+
+/** The shop's logo: shown on its tile in the public shop directory. */
+retailer.post('/logo', listingFile, async (req, res) => {
+  const r = retailerOf(req);
+  if (!req.file) throw new HttpError(400, 'No file received');
+  await requireUploadType(req.file, UPLOAD_TYPES.image, 'A logo');
+  const { publishUpload } = await import('../lib/storage.js');
+  const stored = await publishUpload({ subdir: 'pod', filename: req.file.filename, localPath: req.file.path, contentType: req.file.mimetype, originalName: req.file.originalname, gated: false });
+  const media = await prisma.mediaFile.create({ data: { filename: req.file.filename, originalName: req.file.originalname, mimeType: req.file.mimetype, size: req.file.size, url: stored.url, folder: '/pod/assets', tags: ['pod-asset', 'kind:logo', `retailer:${r.id}`], uploaderId: req.session!.sub } });
+  await prisma.retailer.update({ where: { id: r.id }, data: { logoId: media.id } });
+  await recordPodEvent('retailer', r.id, 'logo', `Logo uploaded: ${req.file.originalname}`, actorOf(req));
+  res.status(201).json({ ok: true, url: stored.url });
+});
+
+retailer.delete('/logo', async (req, res) => {
+  const r = retailerOf(req);
+  await prisma.retailer.update({ where: { id: r.id }, data: { logoId: null } });
+  await recordPodEvent('retailer', r.id, 'logo', 'Logo removed', actorOf(req));
+  res.json({ ok: true });
 });
 
 retailer.post('/resale-certificate', listingFile, async (req, res) => {

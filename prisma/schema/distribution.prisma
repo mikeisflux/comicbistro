@@ -256,6 +256,9 @@ model Retailer {
   resaleCertExpires  DateTime?
   resaleCert         MediaFile?     @relation("RetailerCert", fields: [resaleCertMediaId], references: [id], onDelete: SetNull)
   resaleCertMediaId  String?
+  /// The shop's logo, shown on its tile in the public shop directory.
+  logo               MediaFile?     @relation("RetailerLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  logoId             String?
   resaleCertStatus   String         @default("not_submitted")  // not_submitted | submitted | approved | rejected
   taxExempt          Boolean        @default(false)
   applicationMessage String?

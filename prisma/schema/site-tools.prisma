@@ -35,6 +35,7 @@ model MediaFile {
   listingFiles   ListingFile[]
   listingCovers  Listing[]       @relation("ListingCover")
   retailerCerts  Retailer[]      @relation("RetailerCert")
+  retailerLogos  Retailer[]      @relation("RetailerLogo")
   partnerLogos   Partner[]       @relation("PartnerLogo")
   publisherAssets PublisherAsset[]
 

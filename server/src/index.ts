@@ -36,6 +36,7 @@ import easypostWebhookRoutes from './routes/webhooks/easypost.js';
 import fileRoutes from './routes/files.js';
 import { retailerApi } from './routes/pod.js';
 import podRoutes from './routes/pod.js';
+import podDirectoryRoutes from './routes/pod-directory.js';
 import { attachAllGuestOrders } from './lib/customer-accounts.js';
 import { backfillEmailThreads } from './lib/email-threads.js';
 
@@ -119,6 +120,7 @@ app.post('/api/errors', reportLimiter, (req, res) => {
   });
   res.status(204).end();
 });
+app.use('/api/pod/directory', podDirectoryRoutes);
 app.use('/api/pod', podRoutes);
 app.use('/api/admin', adminRoutes);
 
