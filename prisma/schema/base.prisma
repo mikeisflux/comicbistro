@@ -238,6 +238,8 @@ model Partner {
   // An owners' imprint (agreement 4.5): no distribution charge on its titles, and the card
   // processing fees on its sales come out of its own payout at cost.
   ownerImprint  Boolean @default(false)
+  // Staff switch on the publisher's page: no one-time listing fee is billed for its series.
+  listingFeeExempt Boolean @default(false)
   // Publisher profile: shown on the catalog and in the portal.
   phone         String?
   address       Json?

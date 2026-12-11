@@ -109,7 +109,7 @@ async function publisherView(id: string) {
 
 const publisherBody = z.object({
   name: str(160).optional(), contactName: opt(120), contactEmail: z.string().trim().email().nullable().optional(), website: opt(200), phone: opt(40), bio: opt(2000), printerInfo: opt(500),
-  payoutMethod: opt(60), payoutDetails: opt(500), notes: opt(5000), commissionBps: z.coerce.number().int().min(0).max(9999).nullable().optional(), ownerImprint: z.boolean().optional(), color: opt(20),
+  payoutMethod: opt(60), payoutDetails: opt(500), notes: opt(5000), commissionBps: z.coerce.number().int().min(0).max(9999).nullable().optional(), ownerImprint: z.boolean().optional(), listingFeeExempt: z.boolean().optional(), color: opt(20),
   address: z.object({ line1: opt(200), line2: opt(200), city: opt(100), region: opt(100), postalCode: opt(20), country: opt(2) }).partial().nullable().optional(),
 });
 
@@ -144,8 +144,17 @@ router.patch('/publishers/:id', async (req, res) => {
   const body = publisherBody.parse(req.body);
   const { address, ...rest } = body;
   const p = await prisma.partner.update({ where: { id: req.params.id }, data: { ...rest, ...(address === undefined ? {} : { address: address === null ? Prisma.DbNull : address }) }, select: { id: true } });
-  await recordPodEvent('partner', p.id, 'publisher-edited', Object.keys(body).join(', '), actorOf(req));
-  res.json({ publisher: await publisherView(p.id) });
+  if (body.listingFeeExempt !== undefined && Object.keys(body).length === 1) {
+    await recordPodEvent('partner', p.id, 'fee', body.listingFeeExempt ? 'Exempted from listing fees' : 'Listing fee exemption removed: new series are billed again', actorOf(req));
+  } else await recordPodEvent('partner', p.id, 'publisher-edited', Object.keys(body).join(', '), actorOf(req));
+  // Turning the exemption on also clears fees already waiting, so held series go into the catalogs.
+  let waived = 0;
+  if (body.listingFeeExempt) {
+    for (const fee of await prisma.listingFee.findMany({ where: { partnerId: p.id, status: 'DUE' }, select: { id: true } })) {
+      await waiveListingFee(fee.id, actorOf(req), 'Publisher exempted from listing fees').then(() => { waived++; }).catch(() => undefined);
+    }
+  }
+  res.json({ publisher: await publisherView(p.id), waived });
 });
 
 for (const [action, status] of [['suspend', 'SUSPENDED'], ['restore', 'ACTIVE'], ['archive', 'ARCHIVED']] as const) {

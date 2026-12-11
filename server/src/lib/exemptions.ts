@@ -10,6 +10,8 @@
  * A publisher is exempt when any of its member accounts is, or the account
  * whose email is the publisher's contact address. A publisher marked as an
  * owners' imprint (`Partner.ownerImprint`) is always exempt from commission.
+ * A publisher can also be excused from listing fees directly, with the switch
+ * on its own page in Distribution (`Partner.listingFeeExempt`).
  */
 import { prisma } from '../db.js';
 
@@ -36,6 +38,10 @@ export async function partnerExemptVia(partnerId: string, key: ExemptionKey): Pr
     const own = await prisma.partner.findUnique({ where: { id: partnerId }, select: { ownerImprint: true } });
     if (own?.ownerImprint) return "an owners' imprint";
   }
+  if (key === 'listingFee') {
+    const own = await prisma.partner.findUnique({ where: { id: partnerId }, select: { listingFeeExempt: true } });
+    if (own?.listingFeeExempt) return 'this publisher';
+  }
   const member = await prisma.user.findFirst({ where: { partnerId, active: true, exemptions: { has: key } }, select: { email: true } });
   if (member) return member.email;
   const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { contactEmail: true } });
@@ -52,6 +58,7 @@ export async function exemptPartnerIds(key: ExemptionKey): Promise<Set<string>> 
   const users = await prisma.user.findMany({ where: { active: true, exemptions: { has: key } }, select: { partnerId: true, email: true } });
   const ids = new Set(users.map((u) => u.partnerId).filter((x): x is string => !!x));
   if (key === 'commission') for (const p of await prisma.partner.findMany({ where: { ownerImprint: true }, select: { id: true } })) ids.add(p.id);
+  if (key === 'listingFee') for (const p of await prisma.partner.findMany({ where: { listingFeeExempt: true }, select: { id: true } })) ids.add(p.id);
   const emails = users.map((u) => u.email.toLowerCase());
   if (emails.length) {
     const byContact = await prisma.partner.findMany({ where: { contactEmail: { in: emails, mode: 'insensitive' } }, select: { id: true } });
